@@ -23,7 +23,7 @@ import { ControlledBoard } from "../board/ControlledBoard";
 import { EvalBar } from "../board/EvalBar";
 import { liveAnalysisShapes, reviewMoveShapes } from "../board/board-shapes";
 import { boardMoveMark } from "../board/move-mark";
-import { PlayerRow } from "../board/PlayerIdentity";
+import { PlayerRow, type PlayerEdge } from "../board/PlayerIdentity";
 import { useSavedEngineSide } from "../game/use-saved-engine-side";
 import { useYourSide } from "../profile/YourAvatar";
 import {
@@ -89,8 +89,9 @@ export function ReviewBoardStage({
   // An engine game's engine side shows the engine's picture.
   const engineSide = useSavedEngineSide(headers);
   const yourSide = useYourSide(headers.white, headers.black, source);
-  const playerRow = (player: typeof top) => (
+  const playerRow = (player: typeof top, edge: PlayerEdge) => (
     <PlayerRow
+      edge={edge}
       name={player.name}
       elo={player.elo}
       color={player.color}
@@ -102,9 +103,10 @@ export function ReviewBoardStage({
   );
   return (
     <BoardStage
+      attached
       evalBar={<EvalBar orientation={orientation} />}
-      top={playerRow(top)}
-      bottom={playerRow(bottom)}
+      top={playerRow(top, "top")}
+      bottom={playerRow(bottom, "bottom")}
     >
       <ReviewBoardSurface moves={moves} selectedMove={selectedMove} />
     </BoardStage>

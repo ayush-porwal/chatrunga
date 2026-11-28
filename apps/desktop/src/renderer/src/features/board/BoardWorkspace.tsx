@@ -371,11 +371,18 @@ function useEvalBarPlacement(): { shown: boolean; right: boolean } {
 export function BoardStage({
   top,
   bottom,
+  attached = false,
   evalBar,
   children
 }: {
   top: ReactNode;
   bottom: ReactNode;
+  /**
+   * The rows are player strips (<PlayerRow>) joined to the board's edges like a table's header and
+   * footer: no gap between them and the board, whose corners go square. The strips are 2.5rem, so
+   * the board keeps the size it has with 2rem rows and their gaps.
+   */
+  attached?: boolean;
   /** The eval bar (renders nothing while there is no evaluation). */
   evalBar?: ReactNode;
   children: ReactNode;
@@ -392,7 +399,8 @@ export function BoardStage({
     // the player rows and the eval bar line up with the board's own edges.
     <div
       className={cn(
-        "relative grid min-w-0 gap-y-2 [--board-avail:min(100cqw_-_var(--workspace-eval),100cqh_-_5rem,100rem)]",
+        "relative grid min-w-0 [--board-avail:min(100cqw_-_var(--workspace-eval),100cqh_-_5rem,100rem)]",
+        !attached && "gap-y-2",
         right ? "grid-cols-[auto_var(--workspace-eval)]" : "grid-cols-[var(--workspace-eval)_auto]"
       )}
       style={shown ? undefined : NO_EVAL_COLUMN}
@@ -412,8 +420,10 @@ export function BoardStage({
           square into the row above or the column beside it. */}
       <div
         ref={frameRef}
+        data-attached={attached ? "true" : undefined}
         className={cn(
-          "board-frame relative row-start-2 box-content size-[var(--board-size,calc(var(--board-avail)_-_2px))] rounded-lg border border-line",
+          "board-frame relative row-start-2 box-content size-[var(--board-size,calc(var(--board-avail)_-_2px))] border border-line",
+          attached ? "rounded-none" : "rounded-lg",
           boardColumn
         )}
       >

@@ -36,6 +36,12 @@
   border-radius: calc(var(--radius-lg, 0.5rem) - 1px);
 }
 
+/* Player strips joined to the board's edges (BoardStage `attached`): square corners throughout. */
+.board-frame[data-attached] .cg-wrap,
+.board-frame[data-attached] .board-resize-grip {
+  border-radius: 0;
+}
+
 /* ---------------------------------------------------------------- resize grip */
 
 /* The board's resize grip (BoardResizeGrip): three neutral diagonal lines in the frame's
