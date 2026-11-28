@@ -105,8 +105,8 @@ Panel tabs: **Moves · Chapters · Explorer · Book** (Book for book repertoires
   moves in the warn tone.
 - **Choices panel** (`CollapsibleSection`, open by default) above the tree: rows "Your move" and
   "Their replies" as SAN chips; the preferred move carries ★ (existing icon). Chip click selects; its
-  always-drawn xs ⋯ is the existing `StudyMoveMenu`. Empty rows: "No move of yours here yet — play one
-  on the board." / "No replies covered yet."
+  always-drawn xs ⋯ is the existing `StudyMoveMenu`. With no moves to list the section is its header
+  alone (no empty-state line), so the move tree under it keeps its height.
 - **Arrows**: green = your moves (preferred solid, others dashed), blue = covered replies, orange engine
   (exists). One setting: `RepertoireSettingsDialog` → Board → `Switch` "Repertoire arrows", hint "Off:
   quiz yourself while studying." Default on.

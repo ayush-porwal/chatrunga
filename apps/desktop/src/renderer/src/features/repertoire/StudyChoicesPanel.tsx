@@ -172,7 +172,11 @@ export function StudyChoicesPanel({
   const section = useCollapsible("study:choices");
   const heading = side === "player" ? "Your move" : "Their replies";
   return (
-    <section aria-label="Choices" className="shrink-0 border-b border-line-subtle px-3 pb-2">
+    // Nothing to list: the header alone, so the move tree below keeps the height.
+    <section
+      aria-label="Choices"
+      className={cn("shrink-0 border-b border-line-subtle px-3", choices.length > 0 && "pb-2")}
+    >
       <CollapsibleHeader
         open={section.open}
         onToggle={section.toggle}
@@ -195,13 +199,7 @@ export function StudyChoicesPanel({
               />
             ))}
           </ul>
-        ) : (
-          <p className="py-1 text-xs text-fg-muted">
-            {side === "player"
-              ? "No move of yours here yet — play one on the board."
-              : "No replies covered yet."}
-          </p>
-        )}
+        ) : null}
       </CollapsibleBody>
     </section>
   );
