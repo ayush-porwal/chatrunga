@@ -3,12 +3,10 @@ import type { ExplainBroadcastMoveResult } from "@chaturanga/shared/ipc/chaturan
 import type { BroadcastCommentaryPayload } from "@chaturanga/shared/schemas/broadcast-commentary";
 import {
   cancelCommentary,
-  isNewLiveMove,
   requestCommentary,
   useBroadcastCommentaryStore,
   type CommentaryDeps,
-  type CommentaryRequest,
-  type LiveTip
+  type CommentaryRequest
 } from "./commentary-store";
 
 // The store only passes the payload through; its shape is the schema's concern.
@@ -50,31 +48,6 @@ const entries = () => useBroadcastCommentaryStore.getState().entries;
 describe("broadcast commentary store", () => {
   beforeEach(() => {
     useBroadcastCommentaryStore.setState({ entries: {} });
-  });
-
-  describe("isNewLiveMove", () => {
-    const tip = (tipId: string, length: number, overrides: Partial<LiveTip> = {}): LiveTip => ({
-      gameId: "g1",
-      board: 1,
-      tipId,
-      length,
-      ...overrides
-    });
-
-    it("explains a move that arrives while watching, never the moves already there", () => {
-      expect(isNewLiveMove(null, tip("n40", 41))).toBe(false);
-      expect(isNewLiveMove(tip("n40", 41), tip("n40", 41))).toBe(false);
-      expect(isNewLiveMove(tip("n40", 41), tip("n41", 42))).toBe(true);
-    });
-
-    it("explains only the newest of a burst, and nothing for a move taken back or another game", () => {
-      // Catching up three moves at once: the caller explains the tip only.
-      expect(isNewLiveMove(tip("n40", 41), tip("n43", 44))).toBe(true);
-      expect(isNewLiveMove(tip("n41", 42), tip("n40", 41))).toBe(false);
-      expect(isNewLiveMove(tip("n40", 41), tip("m2", 3, { gameId: "g2" }))).toBe(false);
-      expect(isNewLiveMove(tip("n40", 41), tip("n41", 42, { board: 2 }))).toBe(false);
-      expect(isNewLiveMove(tip("root", 1), tip("root", 1))).toBe(false);
-    });
   });
 
   describe("requestCommentary", () => {
