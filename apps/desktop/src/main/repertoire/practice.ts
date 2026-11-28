@@ -15,6 +15,7 @@ import {
   type PracticeOutcome
 } from "@chaturanga/shared/chess/repertoire-scheduler";
 import { masteryOf } from "@chaturanga/shared/chess/repertoire-mastery";
+import { LEARN_NEW_SESSION_LIMIT } from "@chaturanga/shared/types/repertoire-practice";
 import { requireRepertoire } from "./core";
 import { fenAfterMove, normalizeUci } from "./chapter-validation";
 import { transaction } from "./repository";
@@ -57,7 +58,6 @@ import {
 import { startWeakPractice } from "./weak-practice";
 
 const DEFAULT_DUE_LIMIT = 20;
-const DEFAULT_LEARN_LIMIT = 10;
 /** Review adds at most this many new positions after the due ones (§4). */
 const REVIEW_NEW_LIMIT = 10;
 
@@ -122,7 +122,7 @@ function pickedCandidates(
       .filter((candidate) => input.mode === "review-due" || !candidate.practiced);
   }
   if (input.mode === "learn-new") {
-    return unseen.slice(0, Math.min(input.cardLimit ?? DEFAULT_LEARN_LIMIT, remainingNew));
+    return unseen.slice(0, Math.min(input.cardLimit ?? LEARN_NEW_SESSION_LIMIT, remainingNew));
   }
   if (input.mode === "practice-early") {
     // Learning cards not due yet, soonest first: they don't count as overdue reviews.

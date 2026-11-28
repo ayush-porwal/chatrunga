@@ -1,8 +1,9 @@
 import type { RepertoireColor } from "@chaturanga/shared/types/repertoire";
-import type {
-  MasteryCounts,
-  PracticeOverview,
-  RepertoirePracticeStats
+import {
+  LEARN_NEW_SESSION_LIMIT,
+  type MasteryCounts,
+  type PracticeOverview,
+  type RepertoirePracticeStats
 } from "@chaturanga/shared/types/repertoire-practice";
 import type { PracticePreset } from "../practice-setup";
 import { COLOR_LABELS, plural } from "../repertoire-chapters";
@@ -125,7 +126,8 @@ export function setActions(
         : `Nothing due. Next review ${whenText(set.nextDueAt, now)}`,
     learnNew: set.new
       ? {
-          count: Math.min(set.new, left),
+          // A session queues at most LEARN_NEW_SESSION_LIMIT, so the button never promises more.
+          count: Math.min(set.new, left, LEARN_NEW_SESSION_LIMIT),
           disabledReason:
             left === 0 ? `Daily limit reached, ${overview.newToday} of ${overview.newPerDay}` : null
         }

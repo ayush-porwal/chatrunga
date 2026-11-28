@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type {
-  PracticeOverview,
-  RepertoirePracticeStats
+import {
+  LEARN_NEW_SESSION_LIMIT,
+  type PracticeOverview,
+  type RepertoirePracticeStats
 } from "@chaturanga/shared/types/repertoire-practice";
 import { colorMastery, practiceSets, setActions, setPreset, whenText } from "./practice-sets";
 
@@ -91,6 +92,17 @@ describe("practice sets", () => {
       disabledReason: "Daily limit reached, 10 of 10"
     });
     expect(setActions(everything, { newToday: 99, newPerDay: null }, NOW).learnNew?.count).toBe(4);
+  });
+
+  it("never offers more new positions than one Learn new session queues", () => {
+    const [everything] = practiceSets(overview);
+    const many = { ...everything, new: 23 };
+    expect(setActions(many, { newToday: 0, newPerDay: null }, NOW).learnNew?.count).toBe(
+      LEARN_NEW_SESSION_LIMIT
+    );
+    expect(setActions(many, { newToday: 0, newPerDay: 50 }, NOW).learnNew?.count).toBe(
+      LEARN_NEW_SESSION_LIMIT
+    );
   });
 
   it("starts a set over its repertoires, one repertoire on its own, back to Practice", () => {

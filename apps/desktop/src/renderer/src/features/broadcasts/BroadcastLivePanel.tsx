@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { BookmarkPlus, ChevronDown, Radio, Undo2 } from "lucide-react";
 import type { BroadcastRoundDetail } from "@chaturanga/shared/types/broadcast";
 import { formatMillisecondsClock } from "@chaturanga/shared/chess/clock-display";
@@ -17,10 +17,17 @@ import { ClockFace } from "../board/PlayerIdentity";
 import { BoardThumbnail } from "../settings/board-thumbnail";
 import { backToLive, followedCopy, undoBackToLive } from "./broadcast-follow";
 import { AlertBell, LiveDot } from "./broadcast-parts";
-import { StreamersButton, StreamPlayerArea } from "./BroadcastStreams";
 import { elapsedText, resultText } from "./broadcast-text";
 import { clockToMs, dateFromSummary, LOW_TIME_MS, useSecondClock } from "./board-state";
 import { ownMoveCount } from "./live-line";
+
+// The streams menu and player load on first use, out of the renderer's startup bundle.
+const StreamersButton = lazy(() =>
+  import("./BroadcastStreams").then((module) => ({ default: module.StreamersButton }))
+);
+const StreamPlayerArea = lazy(() =>
+  import("./BroadcastStreams").then((module) => ({ default: module.StreamPlayerArea }))
+);
 
 /** The key that goes back to the live position. */
 const BACK_TO_LIVE_KEY = "L";
@@ -78,7 +85,9 @@ export function BroadcastLivePanel({
   return (
     <>
       {/* The live stream picked from the game bar's streamers, on top. */}
-      <StreamPlayerArea />
+      <Suspense fallback={null}>
+        <StreamPlayerArea />
+      </Suspense>
       <GameBar follow={followed} onOpenGame={onOpenGame} />
       {exploring ? (
         <ExploringStrip
@@ -154,7 +163,9 @@ function GameBar({
       ) : (
         <span className="min-w-0 flex-1 truncate text-fg-muted">{follow.tourName}</span>
       )}
-      <StreamersButton tourId={follow.tourId} tourName={follow.tourName} games={pairings} />
+      <Suspense fallback={null}>
+        <StreamersButton tourId={follow.tourId} tourName={follow.tourName} games={pairings} />
+      </Suspense>
       {follow.result !== "*" || !game ? null : (
         <AlertBell board={game} roundId={follow.roundId} className="size-7 opacity-100" />
       )}
