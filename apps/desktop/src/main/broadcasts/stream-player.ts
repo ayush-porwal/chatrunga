@@ -184,6 +184,8 @@ export class StreamPlayer {
       fullscreenable: false,
       backgroundColor: "#000000"
     });
+    // The constructor's alwaysOnTop doesn't hold on macOS: set it once the window exists.
+    window.setAlwaysOnTop(true, "floating");
     if (this.popOutBounds) window.setBounds(this.popOutBounds);
     window.setAspectRatio(16 / 9);
     window.contentView.addChildView(view);

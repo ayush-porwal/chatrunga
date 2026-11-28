@@ -66,6 +66,7 @@ vi.mock("electron", async () => {
     }
     setBounds() {}
     setAspectRatio() {}
+    setAlwaysOnTop() {}
     getBounds() {
       return { x: 10, y: 20, width: 480, height: 298 };
     }
