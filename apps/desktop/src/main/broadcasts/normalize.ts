@@ -15,6 +15,7 @@ import type {
   BroadcastLiveGame,
   BroadcastMove,
   BroadcastPlayer,
+  BroadcastPlayerPhoto,
   BroadcastResult,
   BroadcastRound,
   BroadcastRoundDetail,
@@ -30,8 +31,14 @@ type Json = Record<string, unknown>;
 /** Lichess ids: tournaments, rounds and games (study chapters) are 8 alphanumeric characters. */
 export const BROADCAST_ID = /^[A-Za-z0-9]{8}$/;
 const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
-/** Tournament images are only shown from Lichess's own image host (the renderer's CSP allows it). */
-const BROADCAST_IMAGE_ORIGIN = "https://image.lichess1.org";
+/**
+ * Tournament images and player photos are only shown from Lichess's own image hosts (the
+ * renderer's CSP allows them). Lichess moved from image.lichess1.org to image.lichess.org.
+ */
+const BROADCAST_IMAGE_ORIGINS = new Set([
+  "https://image.lichess.org",
+  "https://image.lichess1.org"
+]);
 const LICHESS_URL = /^https:\/\/lichess\.org\//;
 
 function asJson(value: unknown): Json {
@@ -65,7 +72,12 @@ function lichessUrl(value: unknown): string | null {
 
 function imageUrl(value: unknown): string | null {
   const url = text(value);
-  return url?.startsWith(`${BROADCAST_IMAGE_ORIGIN}/`) ? url : null;
+  if (!url) return null;
+  try {
+    return BROADCAST_IMAGE_ORIGINS.has(new URL(url).origin) ? url : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Keeps the entries `normalize` accepts; a malformed one is skipped rather than failing the list. */
@@ -227,13 +239,27 @@ function normalizeRoundGame(value: unknown): BroadcastGame | null {
   };
 }
 
+/** `photos`: `{[fideId]: {small, medium, credit}}`; an entry without a usable small image is left out. */
+function normalizePhotos(value: unknown): Partial<Record<string, BroadcastPlayerPhoto>> {
+  const photos: Partial<Record<string, BroadcastPlayerPhoto>> = {};
+  for (const [fideId, entry] of Object.entries(asJson(value))) {
+    if (!/^[1-9][0-9]{0,11}$/.test(fideId)) continue;
+    const json = asJson(entry);
+    const small = imageUrl(json.small);
+    if (!small) continue;
+    photos[fideId] = { small, medium: imageUrl(json.medium), credit: text(json.credit) };
+  }
+  return photos;
+}
+
 /** `GET /api/broadcast/-/-/{roundId}`. */
 export function normalizeRoundDetail(value: unknown): BroadcastRoundDetail {
   const json = asJson(value);
   return {
     tour: normalizeTour(json.tour),
     round: normalizeRound(json.round),
-    games: each(json.games, normalizeRoundGame)
+    games: each(json.games, normalizeRoundGame),
+    photos: normalizePhotos(json.photos)
   };
 }
 
