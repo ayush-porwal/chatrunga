@@ -8,8 +8,8 @@ name: release
 # prerelease vX.Y.Z-nightly.YYYYMMDD, the patch after the latest release. Only nightly builds
 # update to nightlies (updater-state.ts); the production app never sees them. A night with no new
 # commits on main publishes nothing, and only the newest nightlies are kept (NIGHTLIES_KEPT).
-# The Electron smoke journeys don't run here: every pull request runs them against the packaged
-# app on Linux, Windows and macOS (e2e.yml) before it can merge. Lint, typecheck and
+# The Electron smoke journeys don't run here: every pull request that changes more than docs runs
+# them against the packaged app on Linux, Windows and macOS (e2e.yml) before it can merge. Lint, typecheck and
 # tests run beside the builds (not before them) and still gate the publish.
 on:
   schedule:

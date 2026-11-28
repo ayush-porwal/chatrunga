@@ -156,7 +156,11 @@ jobs:
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
           for _ in $(seq "$E2E_LOAD"); do node -e 'for (;;);' > /dev/null 2>&1 & done
           args=(--grep-invert @perf --repeat-each "$E2E_REPEAT")
-          if [[ -n "$E2E_SHARD" ]]; then args+=(--shard "$E2E_SHARD"); fi
+          if [[ -n "$E2E_SHARD" ]]; then
+            args+=(--shard "$E2E_SHARD")
+            # A dispatch narrowed to a few spec files leaves some shards nothing to run.
+            if [[ -n "$E2E_SPEC" ]]; then args+=(--pass-with-no-tests); fi
+          fi
           if [[ -n "$E2E_SPEC" ]]; then args+=("$E2E_SPEC"); fi
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             xvfb-run -a pnpm test:e2e:run "${args[@]}"
