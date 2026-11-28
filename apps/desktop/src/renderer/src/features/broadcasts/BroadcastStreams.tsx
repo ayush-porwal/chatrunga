@@ -230,7 +230,7 @@ export function StreamPlayerArea() {
   const away = watch.where === "window";
   return (
     <section aria-label="Live stream" className="shrink-0 border-b border-line-subtle">
-      {away ? null : error ? <StreamError watch={watch} /> : <PlayerPlace />}
+      {/* The stream's name and controls head it, above the video. */}
       <div className="flex h-9 items-center gap-1 pr-2 pl-4 text-[0.8125rem]">
         <span className="min-w-0 flex-1 truncate font-medium text-fg-secondary">
           {pick.name}
@@ -269,6 +269,7 @@ export function StreamPlayerArea() {
           onClick={closeStreamWatch}
         />
       </div>
+      {away ? null : error ? <StreamError watch={watch} /> : <PlayerPlace />}
     </section>
   );
 }
