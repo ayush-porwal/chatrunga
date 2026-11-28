@@ -3,16 +3,34 @@ import type { Color } from "@chaturanga/shared/types/chess";
 import { useBroadcastStore } from "../../stores/broadcast-store";
 import { useBroadcastRoundQuery } from "../../queries/broadcasts";
 
-/** What a broadcast game's player strip adds to the PGN's name and rating: title and photo. */
-export type BroadcastSide = { title: string | null; photo: string | null };
+/**
+ * What a broadcast game's player strip shows beyond the rating: the name without its title (the
+ * board's PGN copy writes "GM Gukesh D"), the title, photo and federation flag.
+ */
+export type BroadcastSide = {
+  name: string;
+  title: string | null;
+  photo: string | null;
+  flag: string | null;
+};
 
-/** Each side's title, and photo from the round's photos (by FIDE id; null without one). */
+/** FIDE federation flags on Lichess's asset host (the renderer's CSP allows it). */
+const FLAG_URL = "https://lichess1.org/assets/fide/fed-webp/";
+
+/** A federation's flag ("IND"), or null for a code that isn't three capital letters. */
+function federationFlag(federation: string | null): string | null {
+  return federation && /^[A-Z]{3}$/.test(federation) ? `${FLAG_URL}${federation}.webp` : null;
+}
+
+/** Each side's name, title and flag, and photo from the round's photos (by FIDE id). */
 export function broadcastSides(
   players: Record<Color, BroadcastPlayer>,
   photos: BroadcastRoundDetail["photos"] | undefined
 ): Record<Color, BroadcastSide> {
   const side = (player: BroadcastPlayer): BroadcastSide => ({
+    name: player.name,
     title: player.title,
+    flag: federationFlag(player.federation),
     photo: player.fideId === null ? null : (photos?.[String(player.fideId)]?.small ?? null)
   });
   return { white: side(players.white), black: side(players.black) };
