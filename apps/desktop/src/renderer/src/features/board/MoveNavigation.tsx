@@ -2,6 +2,7 @@ import { memo, useMemo, type ReactNode } from "react";
 import { useEventCallback } from "@/lib/use-event-callback";
 import type { MoveNode } from "@chaturanga/shared/types/chess";
 import { useGameStore } from "../../stores/game-store";
+import { activeScratchLine, scratchLineNavigation } from "../game/scratch-line";
 import { blackToMove } from "./move-counter";
 import { MoveNavigationBar } from "./MoveNavigationBar";
 
@@ -15,15 +16,20 @@ export const MoveNavigation = memo(function MoveNavigation({ caption }: { captio
   const goToNode = useGameStore((state) => state.goToNode);
   const undo = useGameStore((state) => state.undo);
   const redo = useGameStore((state) => state.redo);
+  const showScratchLine = useGameStore((state) => state.showScratchLine);
+  // On a scratch line (Game review) the buttons step it, as ← → End do.
+  const scratchLine = useGameStore(activeScratchLine);
 
   const { rootId, depth, total, blackFirst, canPrevious, canNext, lastId } = useMemo(
     () => navigationAt(moveTree, currentNodeId),
     [currentNodeId, moveTree]
   );
+  const scratch = scratchLine ? scratchLineNavigation(scratchLine) : null;
 
   const goFirst = useEventCallback(() => goToNode(rootId));
   const goLast = useEventCallback(() => {
-    if (lastId && lastId !== currentNodeId) goToNode(lastId);
+    if (scratch) showScratchLine(scratch.last);
+    else if (lastId && lastId !== currentNodeId) goToNode(lastId);
   });
 
   return (
@@ -32,8 +38,8 @@ export const MoveNavigation = memo(function MoveNavigation({ caption }: { captio
       total={total}
       blackFirst={blackFirst}
       caption={caption}
-      canPrevious={canPrevious}
-      canNext={canNext}
+      canPrevious={scratch?.canPrevious ?? canPrevious}
+      canNext={scratch?.canNext ?? canNext}
       onFirst={goFirst}
       onPrevious={undo}
       onNext={redo}
