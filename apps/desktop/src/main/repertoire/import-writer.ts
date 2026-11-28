@@ -4,9 +4,8 @@
  * worker (tests, development) the same commit runs in this thread; a packaged app requires it.
  */
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import { bundledMainFile } from "../bundled-file";
 import type { ImportResult } from "@chaturanga/shared/types/repertoire";
 import { commitImportJob, type ImportCommitJob } from "./core";
 import { positionKeysOf } from "./import-job";
@@ -19,10 +18,7 @@ import {
 } from "./import-writer-protocol";
 
 /** The worker bundled next to the main entry (electron.vite.config.ts). */
-const IMPORT_WRITER_WORKER = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "repertoire-import-writer-worker.js"
-);
+const IMPORT_WRITER_WORKER = bundledMainFile(import.meta.url, "repertoire-import-writer-worker.js");
 
 /** Longest stretch of posting slices before yielding to the event loop. */
 const POST_SLICE_MS = 8;
