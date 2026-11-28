@@ -22,7 +22,7 @@ import { useEnginesQuery } from "../../queries/api";
 import { cn } from "@/lib/utils";
 import { uciFromUserMove, userMoveBetween } from "@/lib/uci";
 import { submitPuzzleMove } from "../puzzles/puzzle-session";
-import { PlayerRow } from "./PlayerIdentity";
+import { PlayerRow, type PlayerEdge } from "./PlayerIdentity";
 import { useSavedEngineSide } from "../game/use-saved-engine-side";
 import { EvalBar } from "./EvalBar";
 import { BoardMoveMarkBadge } from "./BoardMoveMarkBadge";
@@ -32,6 +32,7 @@ import { boardShowsLiveAnalysis } from "../analysis/live-analysis";
 import { BoardStage } from "./BoardWorkspace";
 import { useBroadcastStore } from "../../stores/broadcast-store";
 import { BroadcastClock } from "../broadcasts/BroadcastLivePanel";
+import { useBroadcastSides } from "../broadcasts/broadcast-sides";
 import { EngineClock } from "./EngineClock";
 import { boardClocksAt, timeControlLabel } from "./board-clocks";
 import { useBoardAppearance, useCgBoardBackground } from "./useBoardAppearance";
@@ -507,8 +508,13 @@ export function BoardView() {
   // A followed broadcast game on its live position: the side to move's clock runs.
   const broadcastRunning = (color: Color) =>
     broadcastLiveTip === currentNodeId && status.turn === color && !status.isEnd;
-  const playerRow = (player: BoardPlayer, hint?: string | null) => (
+  // A followed broadcast game's players: their titles and photos.
+  const broadcastSides = useBroadcastSides(board);
+  const playerRow = (player: BoardPlayer, edge: PlayerEdge, hint?: string | null) => (
     <PlayerRow
+      edge={edge}
+      title={broadcastSides?.[player.color].title}
+      photo={broadcastSides?.[player.color].photo}
       color={player.color}
       name={nameFor(player.color, player.name)}
       elo={player.elo}
@@ -530,9 +536,10 @@ export function BoardView() {
 
   return (
     <BoardStage
+      attached
       evalBar={<EvalBar orientation={orientation} />}
-      top={playerRow(players.top, players.hint)}
-      bottom={playerRow(players.bottom)}
+      top={playerRow(players.top, "top", players.hint)}
+      bottom={playerRow(players.bottom, "bottom")}
     >
       {/* Its own stacking context: Chessground's layers and the move mark stack within the board. */}
       <div className="relative isolate h-full w-full">

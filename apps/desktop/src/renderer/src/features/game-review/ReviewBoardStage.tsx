@@ -12,7 +12,7 @@ import { BoardMoveMarkBadge } from "../board/BoardMoveMarkBadge";
 import { EvalBar } from "../board/EvalBar";
 import { reviewMoveShapes } from "../board/board-shapes";
 import { boardMoveMark } from "../board/move-mark";
-import { PlayerRow } from "../board/PlayerIdentity";
+import { PlayerRow, type PlayerEdge } from "../board/PlayerIdentity";
 import { useSavedEngineSide } from "../game/use-saved-engine-side";
 import { useYourSide } from "../profile/YourAvatar";
 import { useInsightsReturnStore } from "../repertoire/insights/insights-return";
@@ -100,8 +100,9 @@ export function ReviewBoardStage({
   // An engine game's engine side shows the engine's picture.
   const engineSide = useSavedEngineSide(headers);
   const yourSide = useYourSide(headers.white, headers.black, source);
-  const playerRow = (player: typeof top) => (
+  const playerRow = (player: typeof top, edge: PlayerEdge) => (
     <PlayerRow
+      edge={edge}
       name={player.name}
       elo={player.elo}
       color={player.color}
@@ -113,9 +114,10 @@ export function ReviewBoardStage({
   );
   return (
     <BoardStage
+      attached
       evalBar={<EvalBar orientation={orientation} />}
-      top={playerRow(top)}
-      bottom={playerRow(bottom)}
+      top={playerRow(top, "top")}
+      bottom={playerRow(bottom, "bottom")}
     >
       {/* Its own stacking context: Chessground's layers and the move mark stack within the board. */}
       <div className="relative isolate h-full w-full">
