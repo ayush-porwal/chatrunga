@@ -124,7 +124,8 @@ function GameBar({
     );
   };
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle pr-2 pl-4 text-[0.8125rem]">
+    // Positioned: the streams menu opens across the bar's width, under it.
+    <div className="relative flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle pr-2 pl-4 text-[0.8125rem]">
       {detail && onOpenGame ? (
         // The game shown, as plain text: picking another opens it (followed in its turn).
         <div className="relative flex min-w-0 flex-1 items-center">

@@ -115,31 +115,35 @@ export function StreamersButton({
     </button>
   );
   return (
-    <div ref={rootRef} className="relative inline-flex">
-      <IconButton
-        label={label}
-        icon={<Mic />}
-        size="icon-xs"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        tooltip={!open}
-        onClick={() => setOpen(!open)}
-      />
-      {count > 0 ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-accent px-1 text-[0.625rem] leading-none font-semibold text-accent-fg tabular-nums"
-        >
-          {count}
-        </span>
-      ) : null}
+    // Not positioned itself: the menu spans the game bar (BroadcastLivePanel), not this button,
+    // so a narrow panel never clips it.
+    <div ref={rootRef} className="inline-flex">
+      <span className="relative inline-flex">
+        <IconButton
+          label={label}
+          icon={<Mic />}
+          size="icon-xs"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          tooltip={!open}
+          onClick={() => setOpen(!open)}
+        />
+        {count > 0 ? (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-accent px-1 text-[0.625rem] leading-none font-semibold text-accent-fg tabular-nums"
+          >
+            {count}
+          </span>
+        ) : null}
+      </span>
       {present ? (
         <div
           role="menu"
           aria-label="Live streams"
           data-state={state}
           className={cn(
-            "absolute top-[calc(100%+4px)] right-0 z-50 w-76",
+            "absolute top-[calc(100%-2px)] right-2 left-2 z-50",
             state === "closed" && "pointer-events-none"
           )}
         >
