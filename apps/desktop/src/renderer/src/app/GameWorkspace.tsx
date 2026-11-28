@@ -125,37 +125,44 @@ export const GameWorkspace = memo(function GameWorkspace({
         <div className="flex h-full min-h-0 flex-col">
           {/* A followed broadcast game: following live, or the way back to it. */}
           <BroadcastLivePanel onOpenGame={onOpenBroadcastGame} />
-          {engineShown ? (
-            <EngineStatusPanel
-              onOpenSettings={onOpenSettings}
-              onStartAnalysis={onStartAnalysis}
-              onStopAnalysis={onStopAnalysis}
-            />
-          ) : null}
-          {/* A followed broadcast game: the AI commentary of the move on the board, laid out as the
-              engine's section. */}
-          {followed ? (
-            <Suspense fallback={null}>
-              <BroadcastCommentary />
-            </Suspense>
-          ) : null}
-          {/* A puzzle card taller than the panel (a short window, an explanation) scrolls with the
-              moves rather than running under the footer. The tree's header sits right under the
-              engine block. */}
-          {/* The part that gives the review charts their height when they are dragged taller. */}
-          <div
-            data-panel-yields
-            className={cn(
-              "scroll-area flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3",
-              (!engineShown || puzzlePanel) && "pt-3"
-            )}
-          >
-            {puzzlePanel}
-            <section className="flex min-h-40 flex-1 flex-col" aria-label="Moves">
-              <MoveList />
-            </section>
-            {/* A puzzle isn't saved, so it can't be added to a repertoire. */}
-            {puzzleTabs === "none" ? addToRepertoireButton : null}
+          {/* A followed game's stream and bars stay put; the engine, commentary and moves scroll
+              together when they don't fit under them. */}
+          <div className={cn("flex min-h-0 flex-1 flex-col", followed && "overflow-y-auto")}>
+            {engineShown ? (
+              <EngineStatusPanel
+                onOpenSettings={onOpenSettings}
+                onStartAnalysis={onStartAnalysis}
+                onStopAnalysis={onStopAnalysis}
+              />
+            ) : null}
+            {/* A followed broadcast game: the AI commentary of the move on the board, laid out as the
+                engine's section. */}
+            {followed ? (
+              <Suspense fallback={null}>
+                <BroadcastCommentary />
+              </Suspense>
+            ) : null}
+            {/* A puzzle card taller than the panel (a short window, an explanation) scrolls with the
+                moves rather than running under the footer. The tree's header sits right under the
+                engine block. */}
+            {/* The part that gives the review charts their height when they are dragged taller. */}
+            <div
+              data-panel-yields
+              className={cn(
+                "scroll-area flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3",
+                // Under a followed game's stream, engine and commentary the moves keep room to
+                // read, and the column above scrolls instead of squeezing them to nothing.
+                followed ? "min-h-56" : "min-h-0",
+                (!engineShown || puzzlePanel) && "pt-3"
+              )}
+            >
+              {puzzlePanel}
+              <section className="flex min-h-40 flex-1 flex-col" aria-label="Moves">
+                <MoveList />
+              </section>
+              {/* A puzzle isn't saved, so it can't be added to a repertoire. */}
+              {puzzleTabs === "none" ? addToRepertoireButton : null}
+            </div>
           </div>
         </div>
       ) : (
