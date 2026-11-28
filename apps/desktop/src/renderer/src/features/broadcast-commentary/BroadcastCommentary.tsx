@@ -154,9 +154,10 @@ function MoveCommentary({ follow }: { follow: BroadcastFollow }) {
         </span>
         <div className="grid min-w-0 flex-1 gap-px">
           <h3 className="truncate text-[0.9375rem] font-semibold text-fg">Commentary</h3>
-          <p className="truncate text-xs text-fg-subtle">
-            {hasKey ? (auto ? "Explaining moves" : "Off") : "Needs your OpenRouter API key"}
-          </p>
+          {/* The switch says whether it's on; only a missing key needs saying. */}
+          {hasKey ? null : (
+            <p className="truncate text-xs text-fg-subtle">Needs your OpenRouter API key</p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {hasKey ? <AutoSwitch on={auto} /> : <AddKeyButton />}
