@@ -452,6 +452,12 @@ export type PuzzleExplanation = Pick<
   "prose" | "headline" | "generatedAt" | "providerModel"
 >;
 
+/** The AI commentator's note on one move of a followed broadcast game (kept for the session only). */
+export type BroadcastMoveCommentary = Pick<
+  ReviewCommentary,
+  "prose" | "generatedAt" | "providerModel"
+>;
+
 /** One position for {@link AnalysePositionsInput}: searched with `multipv` lines (1–5). */
 export type AnalysePositionInput = { fen: string; multipv: number };
 

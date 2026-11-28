@@ -16,7 +16,21 @@ import {
   buildPuzzleUserMessage,
   validatePuzzleProse
 } from "@chaturanga/shared/llm/puzzle-explanation";
-import type { PuzzleExplanation, ReviewCommentary } from "@chaturanga/shared/types/engine";
+import {
+  BROADCAST_COMMENTARY_SYSTEM_PROMPT,
+  buildBroadcastRetryMessage,
+  buildBroadcastUserMessage,
+  validateBroadcastProse
+} from "@chaturanga/shared/llm/broadcast-commentary";
+import {
+  broadcastCommentaryPayloadSchema,
+  type BroadcastCommentaryPayload
+} from "@chaturanga/shared/schemas/broadcast-commentary";
+import type {
+  BroadcastMoveCommentary,
+  PuzzleExplanation,
+  ReviewCommentary
+} from "@chaturanga/shared/types/engine";
 import { DEFAULT_COMMENTARY_MODEL } from "@chaturanga/shared/llm/models";
 import { isRecord } from "@chaturanga/shared/types/guards";
 import {
@@ -475,29 +489,25 @@ export type PuzzleExplanationResult = {
   cancelled?: boolean;
 };
 
+type SingleRequestOptions = Omit<OpenRouterCommentaryOptions, "report"> & { signal?: AbortSignal };
+
+/** How one on-demand request ended: the accepted answer, a safe error to show, or cancelled. */
+type SingleOutcome =
+  | { ok: true; check: Extract<CommentaryValidationResult, { ok: true }>; model: string }
+  | { ok: false; error: string | null; cancelled?: boolean };
+
 /**
- * Explains one finished puzzle (see packages/shared/src/llm/puzzle-explanation.ts): one request,
- * validated against the puzzle's facts, with the same single corrective retry as review
- * commentary. `signal` cancels it (the user moved on to another puzzle). Not reported to usage
- * analytics.
+ * One on-demand coach request (a puzzle's explanation, a broadcast move's commentary): validated
+ * against its facts, with the same single corrective retry as review commentary. `signal` cancels
+ * it (the user moved on). Not reported to usage analytics.
  */
-export async function explainPuzzleWithOpenRouter(
-  payload: PuzzleInsightPayload,
-  options: Omit<OpenRouterCommentaryOptions, "report"> & { signal?: AbortSignal }
-): Promise<PuzzleExplanationResult> {
+async function requestOnce(
+  task: Omit<CoachTask, "ply" | "redact">,
+  options: SingleRequestOptions
+): Promise<SingleOutcome> {
   const apiKey = options.apiKey?.trim();
-  if (!apiKey) return { explanation: null, error: NO_API_KEY_ERROR };
+  if (!apiKey) return { ok: false, error: NO_API_KEY_ERROR };
   const model = options.model?.trim() || DEFAULT_COMMENTARY_MODEL;
-  const task: CoachTask = {
-    ply: 0,
-    messages: [
-      { role: "system", content: PUZZLE_COACH_SYSTEM_PROMPT },
-      { role: "user", content: buildPuzzleUserMessage(payload) }
-    ],
-    validate: (raw) => validatePuzzleProse(raw, payload),
-    retryMessage: (failure) => buildRetryMessage(failure, payload),
-    redact: (text) => text
-  };
   const instrumentation: Instrumentation = {
     trace: { attempts: 0, firstAttemptValid: false },
     monotonic: options.monotonic ?? (() => performance.now()),
@@ -511,24 +521,99 @@ export async function explainPuzzleWithOpenRouter(
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       signal: options.signal
     };
-    const check = await generateOne(task, connection, instrumentation);
-    return {
-      explanation: {
-        prose: check.prose,
-        ...(check.headline ? { headline: check.headline } : {}),
-        providerModel: model,
-        generatedAt: (options.now ?? Date.now)()
-      },
-      error: null
-    };
+    const check = await generateOne(
+      { ...task, ply: 0, redact: (text) => text },
+      connection,
+      instrumentation
+    );
+    return { ok: true, check, model };
   } catch (failure) {
-    if (failure instanceof CommentaryCancelled)
-      return { explanation: null, error: null, cancelled: true };
+    if (failure instanceof CommentaryCancelled) return { ok: false, error: null, cancelled: true };
     return {
-      explanation: null,
+      ok: false,
       error: failure instanceof CommentaryFailure ? failure.message : UNREACHABLE_ERROR
     };
   }
+}
+
+/** A failed or cancelled outcome as a result's error fields. */
+function unanswered(outcome: Extract<SingleOutcome, { ok: false }>) {
+  return { error: outcome.error, ...(outcome.cancelled ? { cancelled: true } : {}) };
+}
+
+/**
+ * Explains one finished puzzle (see packages/shared/src/llm/puzzle-explanation.ts): one request,
+ * validated against the puzzle's facts. `signal` cancels it (the user moved on to another puzzle).
+ */
+export async function explainPuzzleWithOpenRouter(
+  payload: PuzzleInsightPayload,
+  options: SingleRequestOptions
+): Promise<PuzzleExplanationResult> {
+  const outcome = await requestOnce(
+    {
+      messages: [
+        { role: "system", content: PUZZLE_COACH_SYSTEM_PROMPT },
+        { role: "user", content: buildPuzzleUserMessage(payload) }
+      ],
+      validate: (raw) => validatePuzzleProse(raw, payload),
+      retryMessage: (failure) => buildRetryMessage(failure, payload)
+    },
+    options
+  );
+  if (!outcome.ok) return { explanation: null, ...unanswered(outcome) };
+  const { check, model } = outcome;
+  return {
+    explanation: {
+      prose: check.prose,
+      ...(check.headline ? { headline: check.headline } : {}),
+      providerModel: model,
+      generatedAt: (options.now ?? Date.now)()
+    },
+    error: null
+  };
+}
+
+export type BroadcastMoveCommentaryResult = {
+  commentary: BroadcastMoveCommentary | null;
+  /** A safe, user-facing status; null when it worked or was cancelled. */
+  error: string | null;
+  cancelled?: boolean;
+};
+
+/**
+ * Commentates one move of a followed broadcast game (see
+ * packages/shared/src/llm/broadcast-commentary.ts): one request, validated against the move's
+ * facts. `signal` cancels it (a newer move arrived, the follow ended).
+ */
+export async function explainBroadcastMoveWithOpenRouter(
+  payload: BroadcastCommentaryPayload,
+  options: SingleRequestOptions
+): Promise<BroadcastMoveCommentaryResult> {
+  const outcome = await requestOnce(
+    {
+      messages: [
+        { role: "system", content: BROADCAST_COMMENTARY_SYSTEM_PROMPT },
+        { role: "user", content: buildBroadcastUserMessage(payload) }
+      ],
+      validate: (raw) => validateBroadcastProse(raw, payload),
+      retryMessage: buildBroadcastRetryMessage
+    },
+    options
+  );
+  if (!outcome.ok) return { commentary: null, ...unanswered(outcome) };
+  return {
+    commentary: {
+      prose: outcome.check.prose,
+      providerModel: outcome.model,
+      generatedAt: (options.now ?? Date.now)()
+    },
+    error: null
+  };
+}
+
+/** Validate a broadcast move commentary request at the main-process boundary before any provider call. */
+export function parseBroadcastCommentaryPayload(input: unknown): BroadcastCommentaryPayload {
+  return broadcastCommentaryPayloadSchema.parse(input);
 }
 
 /** Validate a puzzle explanation request at the main-process boundary before any provider call. */

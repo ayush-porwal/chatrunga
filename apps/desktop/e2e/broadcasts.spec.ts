@@ -74,6 +74,9 @@ test("follows a broadcast game live on the analysis board, and goes back to live
   );
   const status = page.getByRole("status").filter({ hasText: "Following live" });
   await expect(status).toBeVisible();
+  // The move on the board would be explained by the commentary, which needs an OpenRouter key.
+  const commentary = page.getByRole("region", { name: "Commentary" });
+  await expect(commentary.getByText("Needs your OpenRouter API key")).toBeVisible();
   await screen(page, "5-following");
 
   // A move of your own: the board leaves the live game, which shows beside the way back.

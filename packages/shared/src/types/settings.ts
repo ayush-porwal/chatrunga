@@ -387,6 +387,11 @@ export type AppSettings = {
   reviewUseMaia: boolean;
   reviewCommentaryEnabled: boolean;
   /**
+   * A followed broadcast game's new moves are explained by AI as they are played (the Moves tab's
+   * commentary card); off, a move is explained only when asked. Its own opt-in: never on by default.
+   */
+  broadcastCommentaryAuto: boolean;
+  /**
    * Commentary is written by OpenRouter with the user's own key; the only provider. Kept as a
    * setting so rows stored by older builds ("local", "server") read and migrate cleanly.
    */
@@ -543,6 +548,7 @@ export const defaultSettings: AppSettings = {
   reviewSearchTimeMs: 1000,
   reviewUseMaia: true,
   reviewCommentaryEnabled: true,
+  broadcastCommentaryAuto: false,
   reviewCommentaryProvider: "openrouter",
   reviewCommentaryDetail: "balanced",
   playerRatings: uniformRatings(),

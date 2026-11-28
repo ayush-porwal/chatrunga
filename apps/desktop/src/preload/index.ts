@@ -197,7 +197,10 @@ const api: ChaturangaApi = {
     generate: (input) => ipcRenderer.invoke("commentary:generate", input),
     explainPuzzle: (input) => ipcRenderer.invoke("commentary:explainPuzzle", input),
     cancelPuzzleExplanation: (requestId) =>
-      ipcRenderer.invoke("commentary:cancelPuzzleExplanation", requestId)
+      ipcRenderer.invoke("commentary:cancelPuzzleExplanation", requestId),
+    explainBroadcastMove: (input) => ipcRenderer.invoke("commentary:explainBroadcastMove", input),
+    cancelBroadcastMove: (requestId) =>
+      ipcRenderer.invoke("commentary:cancelBroadcastMove", requestId)
   },
   telemetry: {
     status: () => ipcRenderer.invoke("telemetry:status"),
