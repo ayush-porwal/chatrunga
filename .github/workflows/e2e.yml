@@ -1,9 +1,11 @@
 name: e2e
-
 # Electron smoke journeys (apps/desktop/e2e): launch the real app and drive it — boot, PGN import,
 # persistence across a restart, positions, puzzles (scan worker), offline analysis — on Linux,
-# Windows and macOS, from out/ and as the packaged app. On every pull request to main (so an
-# OS-only failure shows before the merge; releases don't run them again), nightly and on demand.
+# Windows and macOS, against the packaged app (what ships: asar, packaged paths, bundled engines).
+# On every pull request whatever its base (stacked ones too, so nothing reaches main unrun; a
+# docs-only change skips them), nightly on main when it has new commits, and on demand. The
+# journeys are split over shards run side by side: two on Linux and Windows, three on macOS (the
+# slowest runner), so every OS finishes in a few minutes.
 # The timing benchmarks (tagged @perf) run nightly and on a full dispatch, last, in a step of their
 # own that reports but doesn't fail the run.
 #
@@ -11,9 +13,12 @@ name: e2e
 # `repeat` runs each of their tests that many times, and `load` busy processes slow the runner down
 # meanwhile (as a release build's busy runner is), e.g.
 #   gh workflow run e2e.yml --ref <branch> -f spec=repertoire-hub -f repeat=15 -f load=4
+
 on:
   pull_request:
-    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   schedule:
     - cron: "30 3 * * *"
   workflow_dispatch:
@@ -40,8 +45,34 @@ permissions:
   contents: read
 
 jobs:
+  # The nightly run only when main moved in the last day: a night with nothing new reruns nothing.
+  gate:
+    name: Anything to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'schedule'
+        uses: actions/checkout@v6
+      - name: Check
+        id: check
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" != "schedule" ]]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif (( $(date +%s) - $(git log -1 --format=%ct) < 86400 )); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No commit on main in the last day: nothing to run."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   smoke:
-    name: Smoke journeys (${{ matrix.name }}, built and packaged)
+    name: Smoke journeys (${{ matrix.name }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -49,21 +80,53 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Linux
+          # The benchmarks run on each OS's first shard only (they're the whole step, not split).
+          - name: Linux 1/2
+            id: Linux-1
             os: ubuntu-latest
             target: --linux
-          - name: Windows
+            shard: 1/2
+            perf: true
+          - name: Linux 2/2
+            id: Linux-2
+            os: ubuntu-latest
+            target: --linux
+            shard: 2/2
+          - name: Windows 1/2
+            id: Windows-1
             os: windows-latest
             target: --win
-          # Packaged for the runner's own CPU only (releases build arm64 and x64).
-          - name: macOS
+            shard: 1/2
+            perf: true
+          - name: Windows 2/2
+            id: Windows-2
+            os: windows-latest
+            target: --win
+            shard: 2/2
+          # Packaged for the runner's own CPU only (releases build arm64 and x64). No benchmarks:
+          # their bounds are absolute numbers calibrated on the Linux and Windows runners.
+          - name: macOS 1/3
+            id: macOS-1
             os: macos-15
             target: --mac --arm64
+            shard: 1/3
+          - name: macOS 2/3
+            id: macOS-2
+            os: macos-15
+            target: --mac --arm64
+            shard: 2/3
+          - name: macOS 3/3
+            id: macOS-3
+            os: macos-15
+            target: --mac --arm64
+            shard: 3/3
     env:
       CI: "true"
+      CHATURANGA_E2E_PACKAGED: "1"
       E2E_SPEC: ${{ inputs.spec }}
       E2E_REPEAT: ${{ inputs.repeat || 1 }}
       E2E_LOAD: ${{ inputs.load || 0 }}
+      E2E_SHARD: ${{ matrix.shard }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -89,22 +152,6 @@ jobs:
       - name: Build app
         run: pnpm --filter @chaturanga/desktop build
 
-      # Linux runners have no display: the app runs under xvfb there.
-      - name: Smoke journeys (out/ on Electron from node_modules)
-        working-directory: apps/desktop
-        shell: bash
-        run: |
-          trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
-          for _ in $(seq "$E2E_LOAD"); do node -e 'for (;;);' > /dev/null 2>&1 & done
-          args=(--grep-invert @perf --repeat-each "$E2E_REPEAT")
-          if [[ -n "$E2E_SPEC" ]]; then args+=("$E2E_SPEC"); fi
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            xvfb-run -a pnpm test:e2e:run "${args[@]}"
-          else
-            pnpm test:e2e:run "${args[@]}"
-          fi
-
-      # The same journeys against the unpacked app electron-builder makes (asar, packaged paths).
       - name: Package (unpacked, unsigned)
         working-directory: apps/desktop
         shell: bash
@@ -115,15 +162,19 @@ jobs:
       - name: Check packaged app contents
         run: node scripts/check-packaged-app.mjs
 
+      # Linux runners have no display: the app runs under xvfb there.
       - name: Smoke journeys (packaged app)
         working-directory: apps/desktop
         shell: bash
-        env:
-          CHATURANGA_E2E_PACKAGED: "1"
         run: |
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
           for _ in $(seq "$E2E_LOAD"); do node -e 'for (;;);' > /dev/null 2>&1 & done
           args=(--grep-invert @perf --repeat-each "$E2E_REPEAT")
+          if [[ -n "$E2E_SHARD" ]]; then
+            args+=(--shard "$E2E_SHARD")
+            # A dispatch narrowed to a few spec files leaves some shards nothing to run.
+            if [[ -n "$E2E_SPEC" ]]; then args+=(--pass-with-no-tests); fi
+          fi
           if [[ -n "$E2E_SPEC" ]]; then args+=("$E2E_SPEC"); fi
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             xvfb-run -a pnpm test:e2e:run "${args[@]}"
@@ -135,7 +186,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-results-${{ runner.os }}
+          name: e2e-results-${{ matrix.id }}
           path: apps/desktop/test-results/
           if-no-files-found: ignore
 
@@ -143,17 +194,13 @@ jobs:
       # passed: nightly and on a full dispatch (not on pull requests, nor on a narrowed dispatch).
       # Their bounds depend on the runner, so a miss is reported (the step shows as failed and its
       # results are uploaded) without failing the run. The timings are in the step's log.
-      # Linux and Windows only: the bounds are absolute numbers calibrated on those runners, so
-      # the macOS row runs the journeys but not the benchmarks.
       - name: Timing benchmarks (packaged app, non-blocking)
         id: perf
-        if: runner.os != 'macOS' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.spec == ''))
+        if: matrix.perf && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.spec == ''))
         continue-on-error: true
         timeout-minutes: 20
         working-directory: apps/desktop
         shell: bash
-        env:
-          CHATURANGA_E2E_PACKAGED: "1"
         run: |
           if [[ "$RUNNER_OS" == "Linux" ]]; then
             xvfb-run -a pnpm test:e2e:run --grep @perf
@@ -165,6 +212,6 @@ jobs:
         if: always() && steps.perf.outcome != 'skipped'
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-perf-results-${{ runner.os }}
+          name: e2e-perf-results-${{ matrix.id }}
           path: apps/desktop/test-results/
           if-no-files-found: ignore
