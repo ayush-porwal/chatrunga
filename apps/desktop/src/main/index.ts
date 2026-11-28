@@ -32,6 +32,7 @@ import { stopRepertoireExplorer } from "./repertoire-explorer";
 import { stopRepertoireInsights } from "./repertoire-insights";
 import { shutdownLichess } from "./lichess";
 import { shutdownBroadcasts } from "./broadcasts";
+import { hardenStreamContents, isStreamContents } from "./broadcasts/stream-player";
 import { shutdownChesscom } from "./chesscom";
 import { startAccountRatingSyncs } from "./accounts";
 import { errorMessage, logger } from "./logger";
@@ -321,6 +322,11 @@ function shutdown(): Promise<void> {
  * and no child windows or webviews are ever created.
  */
 function hardenWebContents(contents: WebContents): void {
+  // A broadcast's stream player keeps to its own player page (broadcasts/stream-player.ts).
+  if (isStreamContents(contents)) {
+    hardenStreamContents(contents);
+    return;
+  }
   contents.setWindowOpenHandler(({ url }) => {
     if (isExternalHttpUrl(url)) void shell.openExternal(url);
     return { action: "deny" };

@@ -3,6 +3,7 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import { useLongHidden } from "@/lib/use-long-hidden";
 import { ipcErrorMessage } from "@/lib/ipc-error";
 import { useBroadcastStore } from "../stores/broadcast-store";
+import { closeStreamWatch, useStreamWatchStore } from "../stores/stream-watch-store";
 
 /**
  * Lichess broadcasts (main/broadcasts). Lichess limits anonymous requests (about 30 per 3 minutes
@@ -14,7 +15,8 @@ const keys = {
   search: (query: string) => ["broadcasts", "search", query] as const,
   tournament: (tourId: string) => ["broadcasts", "tournament", tourId] as const,
   round: (roundId: string) => ["broadcasts", "round", roundId] as const,
-  players: (tourId: string) => ["broadcasts", "players", tourId] as const
+  players: (tourId: string) => ["broadcasts", "players", tourId] as const,
+  liveStreamers: ["broadcasts", "liveStreamers"] as const
 };
 
 function requireApi() {
@@ -94,9 +96,28 @@ export function useBroadcastPlayersQuery(tourId: string | null, enabled = true) 
   });
 }
 
+/** How often the live streamers are read again while a followed game shows (main keeps them too). */
+const LIVE_STREAMERS_REFRESH_MS = 90_000;
+
+/** The Lichess streamers live now, while `enabled` (a followed broadcast game shows). */
+export function useLiveStreamersQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.liveStreamers,
+    queryFn: () => requireApi().liveStreamers(),
+    enabled: enabled && Boolean(window.chaturanga),
+    staleTime: LIVE_STREAMERS_REFRESH_MS,
+    refetchInterval: LIVE_STREAMERS_REFRESH_MS
+  });
+}
+
+/** How long the panel's stream outlives its follow (switching games passes through no follow). */
+const STREAM_FOLLOW_GRACE_MS = 2000;
+
 /**
- * Feeds the broadcast store from the main process's live games. Mount once, above the views (a
- * game you asked to hear about is streamed whatever the view).
+ * Feeds the broadcast store from the main process's live games, and the stream watch from its
+ * player. A stream playing in the panel stops once no game of its tournament is followed (a
+ * popped-out one plays on). Mount once, above the views (a game you asked to hear about is streamed
+ * whatever the view).
  */
 export function useBroadcastEventSubscription() {
   useEffect(
@@ -112,6 +133,29 @@ export function useBroadcastEventSubscription() {
       }),
     []
   );
+  useEffect(
+    () =>
+      window.chaturanga?.events.onBroadcastPlayer((player) =>
+        useStreamWatchStore.getState().receivePlayer(player)
+      ),
+    []
+  );
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = useBroadcastStore.subscribe((state, previous) => {
+      if (state.follow?.tourId === previous.follow?.tourId) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const { watch } = useStreamWatchStore.getState();
+        const tourId = useBroadcastStore.getState().follow?.tourId;
+        if (watch?.where === "panel" && watch.tourId !== tourId) closeStreamWatch();
+      }, STREAM_FOLLOW_GRACE_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, []);
 }
 
 /** How long a hidden window keeps its live streams (a quick switch away doesn't drop them). */

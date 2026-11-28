@@ -20,11 +20,13 @@ import type {
   BroadcastRound,
   BroadcastRoundDetail,
   BroadcastStanding,
+  BroadcastStreamer,
   BroadcastTopPage,
   BroadcastTour,
   BroadcastTourDetail
 } from "@chaturanga/shared/types/broadcast";
 import { isOneOf, isRecord } from "@chaturanga/shared/types/guards";
+import { streamFromChannelUrl } from "./streams";
 
 type Json = Record<string, unknown>;
 
@@ -366,4 +368,40 @@ export function liveGameFromPgn(
       site: lichessUrl(headers.get("GameURL")) ?? lichessUrl(headers.get("Site"))
     }
   };
+}
+
+/** Lichess user ids: letters, digits, `_` and `-`. */
+const USER_ID = /^[a-z0-9][a-z0-9_-]{0,29}$/;
+/** Stream titles are cut to this many characters (the menu shows a line of them). */
+const MAX_STREAM_TITLE = 200;
+
+/**
+ * One entry of `GET /api/streamer/live`: `{id, name, stream: {service, status, lang}, streamer:
+ * {twitch?, youtube?, image?}}`. Left out unless its live service's channel can be read off the
+ * streamer's link for that service.
+ */
+function normalizeLiveStreamer(value: unknown): BroadcastStreamer | null {
+  const json = asJson(value);
+  const userId = text(json.id)?.toLowerCase() ?? null;
+  const name = text(json.name);
+  const live = asJson(json.stream);
+  const profile = asJson(json.streamer);
+  if (!userId || !USER_ID.test(userId) || !name) return null;
+  const service = live.service === "youtube" || live.service === "twitch" ? live.service : null;
+  const stream = service && streamFromChannelUrl(service, profile[service]);
+  if (!stream) return null;
+  const lang = text(live.lang);
+  return {
+    id: userId,
+    name: name.slice(0, 30),
+    title: (text(live.status) ?? "").slice(0, MAX_STREAM_TITLE),
+    lang: lang && /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(lang) ? lang : null,
+    image: imageUrl(profile.image),
+    stream
+  };
+}
+
+/** `GET /api/streamer/live`: the Lichess streamers live now. */
+export function normalizeLiveStreamers(value: unknown): BroadcastStreamer[] {
+  return each(value, normalizeLiveStreamer);
 }

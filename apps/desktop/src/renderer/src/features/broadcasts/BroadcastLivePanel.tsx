@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { BookmarkPlus, ChevronDown, Radio, Undo2 } from "lucide-react";
 import type { BroadcastRoundDetail } from "@chaturanga/shared/types/broadcast";
 import { formatMillisecondsClock } from "@chaturanga/shared/chess/clock-display";
@@ -17,6 +17,7 @@ import { ClockFace } from "../board/PlayerIdentity";
 import { BoardThumbnail } from "../settings/board-thumbnail";
 import { backToLive, followedCopy, undoBackToLive } from "./broadcast-follow";
 import { AlertBell, LiveDot } from "./broadcast-parts";
+import { StreamersButton, StreamPlayerArea } from "./BroadcastStreams";
 import { elapsedText, resultText } from "./broadcast-text";
 import { clockToMs, dateFromSummary, LOW_TIME_MS, useSecondClock } from "./board-state";
 import { ownMoveCount } from "./live-line";
@@ -76,6 +77,8 @@ export function BroadcastLivePanel({
   const tipNode = moveTree.find((node) => node.id === liveTip);
   return (
     <>
+      {/* The live stream picked from the game bar's streamers, on top. */}
+      <StreamPlayerArea />
       <GameBar follow={followed} onOpenGame={onOpenGame} />
       {exploring ? (
         <ExploringStrip
@@ -107,6 +110,10 @@ function GameBar({
   const save = useSaveGameMutation();
   const detail = round.data;
   const game = streamed[follow.gameId];
+  const pairings = useMemo(
+    () => (detail?.games ?? []).map((item) => ({ white: item.white.name, black: item.black.name })),
+    [detail]
+  );
   const saveCopy = () => {
     const copy = followedCopy();
     if (!copy) return;
@@ -146,6 +153,7 @@ function GameBar({
       ) : (
         <span className="min-w-0 flex-1 truncate text-fg-muted">{follow.tourName}</span>
       )}
+      <StreamersButton tourId={follow.tourId} tourName={follow.tourName} games={pairings} />
       {follow.result !== "*" || !game ? null : (
         <AlertBell board={game} roundId={follow.roundId} className="size-7 opacity-100" />
       )}

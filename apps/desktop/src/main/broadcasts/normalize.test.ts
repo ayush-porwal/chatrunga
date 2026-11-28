@@ -4,6 +4,7 @@ import { START_FEN } from "@chaturanga/shared/chess/position";
 import {
   gameIdFromUrl,
   liveGameFromPgn,
+  normalizeLiveStreamers,
   normalizeRoundDetail,
   normalizeStandings,
   normalizeTopPage,
@@ -230,5 +231,71 @@ describe("the live PGN stream", () => {
       "1jbwRQGy"
     );
     expect(gameIdFromUrl("https://lichess.org/abc")).toBeNull();
+  });
+});
+
+describe("live streamers", () => {
+  const IMAGE = "https://image.lichess.org/display?h=350&path=streamer:a.webp&sig=1";
+  const streamer = (id: string, stream: object, profile: object) => ({
+    id,
+    name: id,
+    stream: { status: "Wch game 4 commentary", lang: "en", ...stream },
+    streamer: { name: id, image: IMAGE, ...profile }
+  });
+
+  it("reads the live service's channel off the streamer's link for it", () => {
+    expect(
+      normalizeLiveStreamers([
+        streamer(
+          "Jon_Speelman",
+          { service: "twitch" },
+          { twitch: "https://www.twitch.tv/JonSpeelman", youtube: "https://www.youtube.com/@jon" }
+        ),
+        streamer(
+          "shubham-singh",
+          { service: "youtube", lang: "hi" },
+          {
+            twitch: "https://www.twitch.tv/chessanytime",
+            youtube: "https://www.youtube.com/channel/UC1lKR2X2FDtCCVpw00zanAg/live",
+            image: "https://example.com/me.png"
+          }
+        )
+      ])
+    ).toStrictEqual([
+      {
+        id: "jon_speelman",
+        name: "Jon_Speelman",
+        title: "Wch game 4 commentary",
+        lang: "en",
+        image: IMAGE,
+        stream: { service: "twitch", channel: "jonspeelman" }
+      },
+      {
+        id: "shubham-singh",
+        name: "shubham-singh",
+        title: "Wch game 4 commentary",
+        lang: "hi",
+        // Only from Lichess's image hosts.
+        image: null,
+        stream: { service: "youtube", channel: "UC1lKR2X2FDtCCVpw00zanAg" }
+      }
+    ]);
+  });
+
+  it("leaves out a streamer whose live channel can't be read, and anything malformed", () => {
+    expect(
+      normalizeLiveStreamers([
+        // Live on YouTube, but only a handle (no channel id) is known.
+        streamer("a", { service: "youtube" }, { youtube: "https://www.youtube.com/@someone" }),
+        // A Twitch login is never read off another site.
+        streamer("b", { service: "twitch" }, { twitch: "https://www.youtube.com/someone" }),
+        streamer("c", { service: "kick" }, { twitch: "https://www.twitch.tv/c" }),
+        streamer("d e", { service: "twitch" }, { twitch: "https://www.twitch.tv/d" }),
+        streamer("f", { service: "twitch" }, { twitch: "http://www.twitch.tv/f" }),
+        null,
+        "streamer"
+      ])
+    ).toStrictEqual([]);
+    expect(normalizeLiveStreamers({ error: "nope" })).toStrictEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { ipcMain, Notification } from "electron";
+import { BrowserWindow, ipcMain, Notification, shell } from "electron";
 import { appWindows } from "../app-windows";
 import type { BroadcastAlert } from "@chaturanga/shared/types/broadcast";
 import { broadcast } from "../ipc/broadcast";
@@ -6,8 +6,12 @@ import { getLichessService } from "../lichess";
 import { asObject, asString, fail } from "../ipc/fields";
 import { BroadcastService } from "./broadcast-service";
 import { BROADCAST_ID } from "./normalize";
+import { StreamPlayer } from "./stream-player";
+import { parsePlacement, parseStream, streamPageUrl } from "./streams";
 
 let service: BroadcastService | null = null;
+/** The stream player (one for the app): its changes go to every app window. */
+const streamPlayer = new StreamPlayer((player) => broadcast("broadcast:player", player));
 
 function getBroadcastService(): BroadcastService {
   // Signed in when the saved Lichess token may read studies (higher limits), else anonymous.
@@ -87,6 +91,28 @@ export function registerBroadcastIpc(): void {
   ipcMain.handle("broadcasts:notify", (_event, alert: unknown) => {
     notify(broadcastAlert(alert));
   });
+  ipcMain.handle("broadcasts:liveStreamers", () => broadcasts.liveStreamers());
+  ipcMain.handle("broadcasts:playStream", (event, stream: unknown) => {
+    const parsed = parseStream(stream);
+    const owner = BrowserWindow.fromWebContents(event.sender);
+    if (owner) streamPlayer.play(owner, parsed);
+  });
+  ipcMain.handle("broadcasts:placeStream", (_event, placement: unknown) => {
+    streamPlayer.place(parsePlacement(placement));
+  });
+  ipcMain.handle("broadcasts:popOutStream", () => {
+    streamPlayer.popOut();
+  });
+  // No arguments: anything the renderer sends along is ignored.
+  ipcMain.handle("broadcasts:dockStream", () => {
+    streamPlayer.dock();
+  });
+  ipcMain.handle("broadcasts:closeStream", () => {
+    streamPlayer.close();
+  });
+  ipcMain.handle("broadcasts:openStreamPage", (_event, stream: unknown) =>
+    shell.openExternal(streamPageUrl(parseStream(stream)))
+  );
 }
 
 /** App quit: closes the round streams, if any were opened. */
