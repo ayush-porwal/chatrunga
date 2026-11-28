@@ -27,6 +27,9 @@ export function openingFamily(name: string): string {
 export const NEW_PER_DAY_CHOICES = [5, 10, 20, 50, null] as const;
 export type NewPerDay = (typeof NEW_PER_DAY_CHOICES)[number];
 
+/** A Learn new session queues at most this many new positions, whatever is left of today's. */
+export const LEARN_NEW_SESSION_LIMIT = 10;
+
 /** The global practice settings (Practice tab's cog). */
 export type RepertoirePracticeSettings = {
   /** Positions answered for the first time per local day, across all repertoires. */

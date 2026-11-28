@@ -71,10 +71,11 @@ export function ReviewBoardStage({
   );
   const arrows = useMemo(
     () => [
-      ...insightsDecisionShapes(insightsFocus, moveTree, selectedNodeId),
+      // A BEST line owns the board: none of the error's arrows, Insights' included.
+      ...(bestLine ? [] : insightsDecisionShapes(insightsFocus, moveTree, selectedNodeId)),
       ...reviewMoveShapes(boardMove, { bestMoveArrow, planArrows })
     ],
-    [boardMove, bestMoveArrow, insightsFocus, moveTree, planArrows, selectedNodeId]
+    [bestLine, boardMove, bestMoveArrow, insightsFocus, moveTree, planArrows, selectedNodeId]
   );
   const lastMove = uciSquares(
     bestLine

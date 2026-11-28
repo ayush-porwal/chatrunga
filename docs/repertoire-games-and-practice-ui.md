@@ -198,7 +198,8 @@ in a dialog behind the tab bar's funnel (§1), not on the page:
    too." Footer: Reset (counts every game; disabled when nothing is left out), Done.
 2. **Report** (`CardTitleBar`, count = games; action "Practice weak spots" primary xs):
    - 4-segment stacked bar + legend "Forgot a move 71 · Unprepared reply 231 · Stayed in book 0 · Other
-     openings 1,399"; segment click sets the Games outcome filter.
+     openings 1,399"; the bar is decorative (each segment's count in its tooltip) and a legend entry
+     sets the Games outcome filter.
    - "Moves you forgot" (top 8, "Show all"): `49 games` (link → Games filtered) · repertoire · line with
      the expected move in accent · "You played 4…Bf5 (38), 4…Nf6 (6)" · last seen · xs "Practice" ·
      "Open".
