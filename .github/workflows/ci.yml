@@ -1,7 +1,9 @@
 name: CI
 
+# A pull request's pushes run once (as the pull request); main runs on its own pushes.
 on:
   push:
+    branches: [main]
   pull_request:
 
 concurrency:

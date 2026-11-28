@@ -1,5 +1,5 @@
-// Electron smoke journeys (e2e/*.spec.ts) against the built and the packaged app, on Linux, Windows
-// and macOS: on pull requests to main and nightly (.github/workflows/e2e.yml).
+// Electron smoke journeys (e2e/*.spec.ts). CI runs them against the packaged app on Linux, Windows
+// and macOS: on every pull request and nightly (.github/workflows/e2e.yml).
 //
 //   pnpm --filter @chaturanga/desktop test:e2e         build, then run against out/ on node_modules' Electron
 //   pnpm --filter @chaturanga/desktop test:e2e:run     run only (out/ already built)
