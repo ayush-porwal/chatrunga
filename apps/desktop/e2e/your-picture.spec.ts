@@ -27,13 +27,12 @@ const pictureCard = (page: Page) => page.locator("#settings-picture");
 const playCard = (page: Page) => page.getByRole("region", { name: "Play", exact: true });
 /** Your picture: an app copy (the image protocol), loaded. */
 const yourPicture = (scope: Page | Locator) => scope.locator('img[src^="chaturanga-image:"]');
-/** The innermost shown block holding exactly `name`: that player's row on the board. */
+/** That player's strip on the board's top or bottom edge (picture, name, clock). */
 const playerRow = (page: Page, name: string) =>
   page
-    .locator("div")
+    .locator("[data-edge]")
     .filter({ visible: true })
-    .filter({ has: page.getByText(name, { exact: true }).filter({ visible: true }) })
-    .last();
+    .filter({ has: page.getByText(name, { exact: true }).filter({ visible: true }) });
 
 async function expectLoaded(picture: Locator): Promise<void> {
   await expect(picture).toBeVisible();

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { BookmarkPlus, ChevronDown, Radio, Undo2 } from "lucide-react";
 import type { BroadcastRoundDetail } from "@chaturanga/shared/types/broadcast";
 import { formatMillisecondsClock } from "@chaturanga/shared/chess/clock-display";
@@ -20,6 +20,14 @@ import { AlertBell, LiveDot } from "./broadcast-parts";
 import { elapsedText, resultText } from "./broadcast-text";
 import { clockToMs, dateFromSummary, LOW_TIME_MS, useSecondClock } from "./board-state";
 import { ownMoveCount } from "./live-line";
+
+// The streams menu and player load on first use, out of the renderer's startup bundle.
+const StreamersButton = lazy(() =>
+  import("./BroadcastStreams").then((module) => ({ default: module.StreamersButton }))
+);
+const StreamPlayerArea = lazy(() =>
+  import("./BroadcastStreams").then((module) => ({ default: module.StreamPlayerArea }))
+);
 
 /** The key that goes back to the live position. */
 const BACK_TO_LIVE_KEY = "L";
@@ -76,6 +84,10 @@ export function BroadcastLivePanel({
   const tipNode = moveTree.find((node) => node.id === liveTip);
   return (
     <>
+      {/* The live stream picked from the game bar's streamers, on top. */}
+      <Suspense fallback={null}>
+        <StreamPlayerArea />
+      </Suspense>
       <GameBar follow={followed} onOpenGame={onOpenGame} />
       {exploring ? (
         <ExploringStrip
@@ -107,6 +119,10 @@ function GameBar({
   const save = useSaveGameMutation();
   const detail = round.data;
   const game = streamed[follow.gameId];
+  const pairings = useMemo(
+    () => (detail?.games ?? []).map((item) => ({ white: item.white.name, black: item.black.name })),
+    [detail]
+  );
   const saveCopy = () => {
     const copy = followedCopy();
     if (!copy) return;
@@ -117,7 +133,8 @@ function GameBar({
     );
   };
   return (
-    <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle pr-2 pl-4 text-[0.8125rem]">
+    // Positioned: the streams menu opens across the bar's width, under it.
+    <div className="relative flex h-11 shrink-0 items-center gap-1 border-b border-line-subtle pr-2 pl-4 text-[0.8125rem]">
       {detail && onOpenGame ? (
         // The game shown, as plain text: picking another opens it (followed in its turn).
         <div className="relative flex min-w-0 flex-1 items-center">
@@ -146,6 +163,9 @@ function GameBar({
       ) : (
         <span className="min-w-0 flex-1 truncate text-fg-muted">{follow.tourName}</span>
       )}
+      <Suspense fallback={null}>
+        <StreamersButton tourId={follow.tourId} tourName={follow.tourName} games={pairings} />
+      </Suspense>
       {follow.result !== "*" || !game ? null : (
         <AlertBell board={game} roundId={follow.roundId} className="size-7 opacity-100" />
       )}

@@ -51,7 +51,9 @@ describe("IPC channels", () => {
     expect(
       [...requested].filter((channel) => channel.startsWith("commentary:")).sort()
     ).toStrictEqual([
+      "commentary:cancelBroadcastMove",
       "commentary:cancelPuzzleExplanation",
+      "commentary:explainBroadcastMove",
       "commentary:explainPuzzle",
       "commentary:generate",
       "commentary:getOpenRouterConfig",

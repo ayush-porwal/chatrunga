@@ -97,7 +97,7 @@ export function FigurineSan({ san }: { san: string }) {
  * An engine score (from the side to move, as UCI reports it) from White's side, as the bar and
  * Lichess show it.
  */
-export function whiteScore(score: EngineScore, fen: string): EngineScore {
+function whiteScore(score: EngineScore, fen: string): EngineScore {
   return scoreFromWhitePerspective(score, fen.split(" ")[1] === "b" ? "black" : "white");
 }
 

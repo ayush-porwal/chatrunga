@@ -4,9 +4,8 @@
  * worker (tests, development) the same restore runs in this thread; a packaged app requires it.
  */
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import { bundledMainFile } from "../bundled-file";
 import {
   runRestoreJob,
   type BackupRestoreData,
@@ -17,8 +16,8 @@ import {
 import { missingWorkerError } from "./import-runner";
 
 /** The worker bundled next to the main entry (electron.vite.config.ts). */
-const BACKUP_RESTORE_WORKER = join(
-  dirname(fileURLToPath(import.meta.url)),
+const BACKUP_RESTORE_WORKER = bundledMainFile(
+  import.meta.url,
   "repertoire-backup-restore-worker.js"
 );
 

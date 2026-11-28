@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, type ReactNode } from "react";
+import { lazy, memo, Suspense, useEffect, useId, useMemo, type ReactNode } from "react";
 import { BookPlus, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -25,7 +25,6 @@ import {
   type LibraryView
 } from "../features/game/RecentGames";
 import { mainlineReviewInput, reviewEngineName } from "../features/game-review/review-utils";
-import { ReviewCharts } from "../features/game-review/ReviewCharts";
 import { reviewSideColor, useReviewSide } from "../features/game-review/review-side";
 import { moverOf } from "../features/game-review/review-summary";
 import { keyMoments } from "@chaturanga/shared/chess/key-moments";
@@ -36,6 +35,7 @@ import { ADD_NEEDS_SAVE, captureBoardSource } from "../features/repertoire/board
 import { useAddToRepertoireStore } from "../stores/add-to-repertoire-store";
 import { useAppNoticeStore } from "../stores/app-notice-store";
 import { useBoardSettingsStore } from "../stores/board-settings-store";
+import { useBroadcastStore } from "../stores/broadcast-store";
 import { useGameStore } from "../stores/game-store";
 import { useReviewStore } from "../stores/review-store";
 import { useDisplayedReviewMoves } from "../stores/review-validity";
@@ -43,11 +43,25 @@ import { DESTINATION_ICONS } from "./destination-icons";
 import { availableSideTab, showsEngine, type SideTab } from "./side-tabs";
 import { usePuzzleTabs } from "./use-puzzle-tabs";
 
+// The charts load once a reviewed (or analysed) game shows them, out of the first screen's code.
+const ReviewCharts = lazy(() =>
+  import("../features/game-review/ReviewCharts").then((module) => ({
+    default: module.ReviewCharts
+  }))
+);
+// A followed broadcast game's AI commentary loads with the game.
+const BroadcastCommentary = lazy(() =>
+  import("../features/broadcast-commentary/BroadcastCommentary").then((module) => ({
+    default: module.BroadcastCommentary
+  }))
+);
+
 /**
  * The game view (free board, Analysis, engine and Lichess games, Puzzle) rendered through the shared board
  * workspace — same geometry as Game review. Title-bar tabs: Moves · Library (a puzzle has only
  * Moves, its card atop the moves). Moves: the engine block fixed on top (not while a puzzle is
- * being solved: it would give the answer away), then the move tree, scrolling on its own.
+ * being solved: it would give the answer away), a followed broadcast game's AI commentary of the
+ * move on the board, then the move tree, scrolling on its own.
  * Footer: the charts, then move navigation.
  */
 export const GameWorkspace = memo(function GameWorkspace({
@@ -78,6 +92,8 @@ export const GameWorkspace = memo(function GameWorkspace({
   // re-renders them and not the whole workspace (tabs, panel, puzzle card).
   const panelId = useId();
   const puzzleTabs = usePuzzleTabs();
+  const board = useGameStore((state) => state.board);
+  const followed = useBroadcastStore((state) => state.follow?.board === board);
   const shownTab = availableSideTab(sideTab, puzzleTabs);
   // Kept here so the Library's filter and search outlive a visit to Moves.
   const libraryView = useLibraryView();
@@ -109,30 +125,44 @@ export const GameWorkspace = memo(function GameWorkspace({
         <div className="flex h-full min-h-0 flex-col">
           {/* A followed broadcast game: following live, or the way back to it. */}
           <BroadcastLivePanel onOpenGame={onOpenBroadcastGame} />
-          {engineShown ? (
-            <EngineStatusPanel
-              onOpenSettings={onOpenSettings}
-              onStartAnalysis={onStartAnalysis}
-              onStopAnalysis={onStopAnalysis}
-            />
-          ) : null}
-          {/* A puzzle card taller than the panel (a short window, an explanation) scrolls with the
-              moves rather than running under the footer. The tree's header sits right under the
-              engine block. */}
-          {/* The part that gives the review charts their height when they are dragged taller. */}
-          <div
-            data-panel-yields
-            className={cn(
-              "scroll-area flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3",
-              (!engineShown || puzzlePanel) && "pt-3"
-            )}
-          >
-            {puzzlePanel}
-            <section className="flex min-h-40 flex-1 flex-col" aria-label="Moves">
-              <MoveList />
-            </section>
-            {/* A puzzle isn't saved, so it can't be added to a repertoire. */}
-            {puzzleTabs === "none" ? addToRepertoireButton : null}
+          {/* A followed game's stream and bars stay put; the engine, commentary and moves scroll
+              together when they don't fit under them. */}
+          <div className={cn("flex min-h-0 flex-1 flex-col", followed && "overflow-y-auto")}>
+            {engineShown ? (
+              <EngineStatusPanel
+                onOpenSettings={onOpenSettings}
+                onStartAnalysis={onStartAnalysis}
+                onStopAnalysis={onStopAnalysis}
+              />
+            ) : null}
+            {/* A followed broadcast game: the AI commentary of the move on the board, laid out as the
+                engine's section. */}
+            {followed ? (
+              <Suspense fallback={null}>
+                <BroadcastCommentary />
+              </Suspense>
+            ) : null}
+            {/* A puzzle card taller than the panel (a short window, an explanation) scrolls with the
+                moves rather than running under the footer. The tree's header sits right under the
+                engine block. */}
+            {/* The part that gives the review charts their height when they are dragged taller. */}
+            <div
+              data-panel-yields
+              className={cn(
+                "scroll-area flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3",
+                // Under a followed game's stream, engine and commentary the moves keep room to
+                // read, and the column above scrolls instead of squeezing them to nothing.
+                followed ? "min-h-56" : "min-h-0",
+                (!engineShown || puzzlePanel) && "pt-3"
+              )}
+            >
+              {puzzlePanel}
+              <section className="flex min-h-40 flex-1 flex-col" aria-label="Moves">
+                <MoveList />
+              </section>
+              {/* A puzzle isn't saved, so it can't be added to a repertoire. */}
+              {puzzleTabs === "none" ? addToRepertoireButton : null}
+            </div>
           </div>
         </div>
       ) : (
@@ -242,25 +272,27 @@ function GameFooter() {
   return (
     <>
       {shown ? (
-        <div className="border-b border-line-subtle px-3 pb-1">
-          {/* Its top edge is the charts' splitter, against the panel content above. */}
-          <ReviewCharts
-            moves={moves}
-            variationSelected={!onMainline}
-            selectedNodeId={currentNodeId}
-            onSelectNode={goToNode}
-            reviewedSide={side}
-            evalEngine={evalEngine}
-            totalPlies={running ? mainline.length : undefined}
-            keyMomentIds={momentIds}
-            opening={opening}
-            mainline={mainline}
-            timeControl={timeControl}
-            maia={maia}
-            // No Maia data here hides the strip: reviews (and Maia) live in Game review.
-            maiaPrompt={false}
-          />
-        </div>
+        <Suspense fallback={null}>
+          <div className="border-b border-line-subtle px-3 pb-1">
+            {/* Its top edge is the charts' splitter, against the panel content above. */}
+            <ReviewCharts
+              moves={moves}
+              variationSelected={!onMainline}
+              selectedNodeId={currentNodeId}
+              onSelectNode={goToNode}
+              reviewedSide={side}
+              evalEngine={evalEngine}
+              totalPlies={running ? mainline.length : undefined}
+              keyMomentIds={momentIds}
+              opening={opening}
+              mainline={mainline}
+              timeControl={timeControl}
+              maia={maia}
+              // No Maia data here hides the strip: reviews (and Maia) live in Game review.
+              maiaPrompt={false}
+            />
+          </div>
+        </Suspense>
       ) : null}
       <MoveNavigation />
     </>

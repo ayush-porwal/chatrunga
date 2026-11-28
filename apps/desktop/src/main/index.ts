@@ -27,8 +27,12 @@ import { engineRepository, gameRepository, settingsRepository } from "./db/repos
 import { EngineManager } from "./engine/engine-manager";
 import { killAllEngineProcesses } from "./engine/uci-process";
 import { registerIpc } from "./ipc/register";
+import { stopGamePuzzleQueue } from "./game-puzzles";
+import { stopRepertoireExplorer } from "./repertoire-explorer";
+import { stopRepertoireInsights } from "./repertoire-insights";
 import { shutdownLichess } from "./lichess";
 import { shutdownBroadcasts } from "./broadcasts";
+import { hardenStreamContents, isStreamContents } from "./broadcasts/stream-player";
 import { shutdownChesscom } from "./chesscom";
 import { startAccountRatingSyncs } from "./accounts";
 import { errorMessage, logger } from "./logger";
@@ -281,6 +285,12 @@ function shutdown(): Promise<void> {
       ["chess.com", shutdownChesscom],
       ["broadcasts", shutdownBroadcasts],
       ["reviews", () => engineManager.cancelAllReviews()],
+      // Before the database closes: the game it was on goes back in the queue.
+      ["puzzle generation", stopGamePuzzleQueue],
+      // Before the database closes: the repertoire being checked goes back in the queue.
+      ["repertoire health check", stopRepertoireExplorer],
+      // Before the database closes: the games comparison stops after the chunk being written.
+      ["repertoire insights", stopRepertoireInsights],
       ["engines", () => void engineManager.dispose()],
       ["engine processes", killAllEngineProcesses],
       ["maia", disposeMaia3Evaluator],
@@ -312,6 +322,11 @@ function shutdown(): Promise<void> {
  * and no child windows or webviews are ever created.
  */
 function hardenWebContents(contents: WebContents): void {
+  // A broadcast's stream player keeps to its own player page (broadcasts/stream-player.ts).
+  if (isStreamContents(contents)) {
+    hardenStreamContents(contents);
+    return;
+  }
   contents.setWindowOpenHandler(({ url }) => {
     if (isExternalHttpUrl(url)) void shell.openExternal(url);
     return { action: "deny" };

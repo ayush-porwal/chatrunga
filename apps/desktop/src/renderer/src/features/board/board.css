@@ -36,6 +36,12 @@
   border-radius: calc(var(--radius-lg, 0.5rem) - 1px);
 }
 
+/* Player strips joined to the board's edges (BoardStage `attached`): square corners throughout. */
+.board-frame[data-attached] .cg-wrap,
+.board-frame[data-attached] .board-resize-grip {
+  border-radius: 0;
+}
+
 /* ---------------------------------------------------------------- resize grip */
 
 /* The board's resize grip (BoardResizeGrip): three neutral diagonal lines in the frame's
@@ -147,6 +153,12 @@ cg-board square.check {
 .cg-wrap svg text {
   font-family: inherit;
   font-weight: 600;
+}
+
+/* The dashed green brush (ControlledBoard's DASHED_GREEN_BRUSH): Chessground draws every arrow
+   solid, so its line is dashed here (in board units: a square is one). */
+.cg-wrap svg line[marker-end="url(#arrowhead-dg)"] {
+  stroke-dasharray: 0.22 0.14;
 }
 
 /* ---------------------------------------------------------------- coordinates */

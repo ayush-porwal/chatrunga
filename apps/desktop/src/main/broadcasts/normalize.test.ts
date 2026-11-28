@@ -4,6 +4,7 @@ import { START_FEN } from "@chaturanga/shared/chess/position";
 import {
   gameIdFromUrl,
   liveGameFromPgn,
+  normalizeLiveStreamers,
   normalizeRoundDetail,
   normalizeStandings,
   normalizeTopPage,
@@ -19,7 +20,7 @@ const TOUR = {
   url: "https://lichess.org/broadcast/knight-invitational/I0twtRcA",
   tier: 5,
   dates: [1789845989705, 1790845989705],
-  image: "https://image.lichess1.org/display?path=relay:I0twtRcA.jpg"
+  image: "https://image.lichess.org/display?fmt=webp&path=I0twtRcA.webp"
 };
 
 const ROUND = {
@@ -59,10 +60,19 @@ describe("broadcast lists and tournaments", () => {
     const page = normalizeTopPage({
       active: [
         { tour: TOUR },
-        { tour: { ...TOUR, id: "Elsewher", image: "https://example.com/banner.jpg" } }
+        {
+          tour: { ...TOUR, id: "OldHost1", image: "https://image.lichess1.org/display?path=a.jpg" }
+        },
+        { tour: { ...TOUR, id: "Elsewher", image: "https://example.com/banner.jpg" } },
+        { tour: { ...TOUR, id: "Lookalik", image: "https://image.lichess.org.example.com/a.jpg" } }
       ]
     });
-    expect(page.active.map((listing) => listing.tour.image)).toStrictEqual([TOUR.image, null]);
+    expect(page.active.map((listing) => listing.tour.image)).toStrictEqual([
+      TOUR.image,
+      "https://image.lichess1.org/display?path=a.jpg",
+      null,
+      null
+    ]);
   });
 
   it("reads a tournament's rounds and drops a default round it doesn't list", () => {
@@ -116,6 +126,27 @@ describe("a round's boards", () => {
       },
       expect.objectContaining({ id: "Finished", fen: START_FEN, thinkTimeSec: null, result: "½-½" })
     ]);
+    expect(detail.photos).toStrictEqual({});
+  });
+
+  it("keeps player photos by FIDE id from Lichess's image hosts only", () => {
+    const small = "https://image.lichess.org/display?h=100&path=a.webp";
+    const medium = "https://image.lichess.org/display?h=500&path=a.webp";
+    const detail = normalizeRoundDetail({
+      tour: TOUR,
+      round: ROUND,
+      games: [],
+      photos: {
+        "123": { small, medium, credit: "A. Photographer" },
+        "456": { small, medium: "https://example.com/b.webp" },
+        "789": { small: "https://example.com/c.webp", medium },
+        notAnId: { small, medium }
+      }
+    });
+    expect(detail.photos).toStrictEqual({
+      "123": { small, medium, credit: "A. Photographer" },
+      "456": { small, medium: null, credit: null }
+    });
   });
 
   it("reads standings, taking the first rating change and performance Lichess lists", () => {
@@ -200,5 +231,71 @@ describe("the live PGN stream", () => {
       "1jbwRQGy"
     );
     expect(gameIdFromUrl("https://lichess.org/abc")).toBeNull();
+  });
+});
+
+describe("live streamers", () => {
+  const IMAGE = "https://image.lichess.org/display?h=350&path=streamer:a.webp&sig=1";
+  const streamer = (id: string, stream: object, profile: object) => ({
+    id,
+    name: id,
+    stream: { status: "Wch game 4 commentary", lang: "en", ...stream },
+    streamer: { name: id, image: IMAGE, ...profile }
+  });
+
+  it("reads the live service's channel off the streamer's link for it", () => {
+    expect(
+      normalizeLiveStreamers([
+        streamer(
+          "Jon_Speelman",
+          { service: "twitch" },
+          { twitch: "https://www.twitch.tv/JonSpeelman", youtube: "https://www.youtube.com/@jon" }
+        ),
+        streamer(
+          "shubham-singh",
+          { service: "youtube", lang: "hi" },
+          {
+            twitch: "https://www.twitch.tv/chessanytime",
+            youtube: "https://www.youtube.com/channel/UC1lKR2X2FDtCCVpw00zanAg/live",
+            image: "https://example.com/me.png"
+          }
+        )
+      ])
+    ).toStrictEqual([
+      {
+        id: "jon_speelman",
+        name: "Jon_Speelman",
+        title: "Wch game 4 commentary",
+        lang: "en",
+        image: IMAGE,
+        stream: { service: "twitch", channel: "jonspeelman" }
+      },
+      {
+        id: "shubham-singh",
+        name: "shubham-singh",
+        title: "Wch game 4 commentary",
+        lang: "hi",
+        // Only from Lichess's image hosts.
+        image: null,
+        stream: { service: "youtube", channel: "UC1lKR2X2FDtCCVpw00zanAg" }
+      }
+    ]);
+  });
+
+  it("leaves out a streamer whose live channel can't be read, and anything malformed", () => {
+    expect(
+      normalizeLiveStreamers([
+        // Live on YouTube, but only a handle (no channel id) is known.
+        streamer("a", { service: "youtube" }, { youtube: "https://www.youtube.com/@someone" }),
+        // A Twitch login is never read off another site.
+        streamer("b", { service: "twitch" }, { twitch: "https://www.youtube.com/someone" }),
+        streamer("c", { service: "kick" }, { twitch: "https://www.twitch.tv/c" }),
+        streamer("d e", { service: "twitch" }, { twitch: "https://www.twitch.tv/d" }),
+        streamer("f", { service: "twitch" }, { twitch: "http://www.twitch.tv/f" }),
+        null,
+        "streamer"
+      ])
+    ).toStrictEqual([]);
+    expect(normalizeLiveStreamers({ error: "nope" })).toStrictEqual([]);
   });
 });

@@ -23,9 +23,14 @@ import { ControlledBoard } from "../board/ControlledBoard";
 import { EvalBar } from "../board/EvalBar";
 import { liveAnalysisShapes, reviewMoveShapes } from "../board/board-shapes";
 import { boardMoveMark } from "../board/move-mark";
-import { PlayerRow } from "../board/PlayerIdentity";
+import { PlayerRow, type PlayerEdge } from "../board/PlayerIdentity";
 import { useSavedEngineSide } from "../game/use-saved-engine-side";
 import { useYourSide } from "../profile/YourAvatar";
+import {
+  useInsightsReturnStore,
+  type InsightsReviewFocus
+} from "../repertoire/insights/insights-return";
+import { insightsDecisionShapes } from "../repertoire/insights/insights-review";
 import {
   previewShapes,
   shownPreview,
@@ -84,8 +89,9 @@ export function ReviewBoardStage({
   // An engine game's engine side shows the engine's picture.
   const engineSide = useSavedEngineSide(headers);
   const yourSide = useYourSide(headers.white, headers.black, source);
-  const playerRow = (player: typeof top) => (
+  const playerRow = (player: typeof top, edge: PlayerEdge) => (
     <PlayerRow
+      edge={edge}
       name={player.name}
       elo={player.elo}
       color={player.color}
@@ -97,9 +103,10 @@ export function ReviewBoardStage({
   );
   return (
     <BoardStage
+      attached
       evalBar={<EvalBar orientation={orientation} />}
-      top={playerRow(top)}
-      bottom={playerRow(bottom)}
+      top={playerRow(top, "top")}
+      bottom={playerRow(bottom, "bottom")}
     >
       <ReviewBoardSurface moves={moves} selectedMove={selectedMove} />
     </BoardStage>
@@ -123,6 +130,7 @@ function ReviewBoardSurface({
   const selectedNodeId = useGameStore((state) => state.currentNodeId);
   const boardFen = useGameStore((state) => state.currentFen);
   const orientation = useGameStore((state) => state.orientation);
+  const gameId = useGameStore((state) => state.gameId);
   // A BEST or scratch line on the board: the panels stay on the game's move, the board shows the
   // line's position (its move highlighted, none of the game move's arrows or mark).
   const bestLine = useGameStore(activeBestLine);
@@ -131,10 +139,17 @@ function ReviewBoardSurface({
   // A move or square the coach's text names, while the pointer rests on it (or it has focus): the
   // board only shows it (no moves, no drawings, no sound).
   const preview = useBoardPreviewStore((state) => shownPreview(state.active, boardFen));
+  // A game opened from Insights: at the position where it left the repertoire, the repertoire's
+  // move and the one played (or the reply it doesn't answer).
+  const insightsFocus = useInsightsReturnStore((state) =>
+    state.gameId !== null && state.gameId === gameId ? state.focus : null
+  );
   const autoShapes = useReviewAutoShapes({
     preview,
     scratch: Boolean(scratch),
-    boardMove: offGame ? null : (selectedMove ?? null)
+    boardMove: offGame ? null : (selectedMove ?? null),
+    // A line on the board owns it: none of the game move's arrows, Insights' included.
+    insightsFocus: offGame ? null : insightsFocus
   });
   const lastMove = uciSquares(
     offGame ? bestLineStep(offGame).uci : gameMoveUci(moveTree, selectedNodeId, selectedMove)
@@ -195,18 +210,21 @@ function gameMoveUci(
 /**
  * The shapes the board draws itself: a preview's move or square, else on a scratch line the live
  * analysis's arrows (its position's search, see useReviewScratchAnalysis), else the reviewed
- * move's arrows (`boardMove`), under the engine arrow settings shared with Analyze (its best move,
+ * move's arrows (`boardMove`, after a game from Insights' decision arrows), under the engine arrow settings shared with Analyze (its best move,
  * or its line numbered; the played move's arrow always shows).
  */
 function useReviewAutoShapes({
   preview,
   scratch,
-  boardMove
+  boardMove,
+  insightsFocus
 }: {
   preview: BoardPreview | null;
   scratch: boolean;
   boardMove: MoveReview | null;
+  insightsFocus: InsightsReviewFocus | null;
 }): DrawShape[] {
+  const moveTree = useGameStore((state) => state.moveTree);
   const board = useGameStore(
     useShallow((state) => ({
       mode: state.mode,
@@ -226,8 +244,22 @@ function useReviewAutoShapes({
     const options = { bestMoveArrow, planArrows };
     if (scratch)
       return liveAnalysisShapes(board.currentFen, liveLine ? liveLine.split(" ") : [], options);
-    return reviewMoveShapes(boardMove, options);
-  }, [board.currentFen, boardMove, bestMoveArrow, liveLine, planArrows, preview, scratch]);
+    return [
+      ...insightsDecisionShapes(insightsFocus, moveTree, board.currentNodeId),
+      ...reviewMoveShapes(boardMove, options)
+    ];
+  }, [
+    board.currentFen,
+    board.currentNodeId,
+    boardMove,
+    bestMoveArrow,
+    insightsFocus,
+    liveLine,
+    moveTree,
+    planArrows,
+    preview,
+    scratch
+  ]);
 }
 
 const NO_ARROWS: BoardArrow[] = [];

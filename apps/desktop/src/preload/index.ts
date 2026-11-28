@@ -5,6 +5,9 @@ import type {
   WindowGlassState
 } from "@chaturanga/shared/ipc/chaturanga-api";
 import type { BookProgressEvent } from "@chaturanga/shared/types/books";
+import type { GamePuzzleGenerationEvent } from "@chaturanga/shared/types/game-puzzles";
+import type { RepertoireHealthEvent } from "@chaturanga/shared/types/repertoire-health";
+import type { InsightsComparerStatus } from "@chaturanga/shared/types/repertoire-insights";
 import { isRecord } from "@chaturanga/shared/types/guards";
 import {
   IMPORT_CANCELLED_MESSAGE,
@@ -136,6 +139,46 @@ const api: ChaturangaApi = {
     themeStats: (limit) => ipcRenderer.invoke("puzzles:themeStats", limit),
     failedPuzzles: (sourceId, limit) => ipcRenderer.invoke("puzzles:failedPuzzles", sourceId, limit)
   },
+  // Puzzles from the user's games (main/game-puzzles): the queue and the "From my games" set.
+  gamePuzzles: {
+    summary: () => ipcRenderer.invoke("gamePuzzles:summary"),
+    countGames: (settings) => ipcRenderer.invoke("gamePuzzles:countGames", settings),
+    start: (settings) => ipcRenderer.invoke("gamePuzzles:start", settings),
+    pause: () => ipcRenderer.invoke("gamePuzzles:pause"),
+    resume: () => ipcRenderer.invoke("gamePuzzles:resume"),
+    cancel: () => ipcRenderer.invoke("gamePuzzles:cancel"),
+    status: () => ipcRenderer.invoke("gamePuzzles:status"),
+    list: (query) => ipcRenderer.invoke("gamePuzzles:list", query),
+    next: (query) => ipcRenderer.invoke("gamePuzzles:next", query),
+    recordAttempt: (input) => ipcRenderer.invoke("gamePuzzles:recordAttempt", input),
+    lastSettings: () => ipcRenderer.invoke("gamePuzzles:lastSettings"),
+    onGenerationProgress: subscribe<GamePuzzleGenerationEvent>("gamePuzzles:progress")
+  },
+  // Study's explorer and the repertoire health check.
+  repertoireExplorer: {
+    games: (input) => ipcRenderer.invoke("repertoireExplorer:games", input),
+    maiaMoves: (input) => ipcRenderer.invoke("repertoireExplorer:maiaMoves", input),
+    healthFlags: (repertoireId) =>
+      ipcRenderer.invoke("repertoireExplorer:healthFlags", repertoireId),
+    healthSummaries: () => ipcRenderer.invoke("repertoireExplorer:healthSummaries"),
+    healthStatus: () => ipcRenderer.invoke("repertoireExplorer:healthStatus"),
+    checkHealth: (repertoireIds) =>
+      ipcRenderer.invoke("repertoireExplorer:checkHealth", repertoireIds),
+    pauseHealth: () => ipcRenderer.invoke("repertoireExplorer:pauseHealth"),
+    resumeHealth: () => ipcRenderer.invoke("repertoireExplorer:resumeHealth"),
+    cancelHealth: () => ipcRenderer.invoke("repertoireExplorer:cancelHealth"),
+    onHealthProgress: subscribe<RepertoireHealthEvent>("repertoireExplorer:healthProgress")
+  },
+  // Repertoire Insights.
+  repertoireInsights: {
+    report: (query) => ipcRenderer.invoke("repertoireInsights:report", query),
+    games: (query) => ipcRenderer.invoke("repertoireInsights:games", query),
+    filters: () => ipcRenderer.invoke("repertoireInsights:filters"),
+    setFilters: (filters) => ipcRenderer.invoke("repertoireInsights:setFilters", filters),
+    status: () => ipcRenderer.invoke("repertoireInsights:status"),
+    weakSpots: () => ipcRenderer.invoke("repertoireInsights:weakSpots"),
+    onProgress: subscribe<InsightsComparerStatus>("repertoireInsights:progress")
+  },
   files: {
     openPgnFile: () => ipcRenderer.invoke("files:openPgnFile"),
     savePgnFile: (defaultName, contents) =>
@@ -154,7 +197,10 @@ const api: ChaturangaApi = {
     generate: (input) => ipcRenderer.invoke("commentary:generate", input),
     explainPuzzle: (input) => ipcRenderer.invoke("commentary:explainPuzzle", input),
     cancelPuzzleExplanation: (requestId) =>
-      ipcRenderer.invoke("commentary:cancelPuzzleExplanation", requestId)
+      ipcRenderer.invoke("commentary:cancelPuzzleExplanation", requestId),
+    explainBroadcastMove: (input) => ipcRenderer.invoke("commentary:explainBroadcastMove", input),
+    cancelBroadcastMove: (requestId) =>
+      ipcRenderer.invoke("commentary:cancelBroadcastMove", requestId)
   },
   telemetry: {
     status: () => ipcRenderer.invoke("telemetry:status"),
@@ -174,6 +220,7 @@ const api: ChaturangaApi = {
     onUpdateState: subscribe<EventPayload<"onUpdateState">>("updates:state"),
     onLichessEvent: subscribe<EventPayload<"onLichessEvent">>("lichess:event"),
     onBroadcastEvent: subscribe<EventPayload<"onBroadcastEvent">>("broadcast:event"),
+    onBroadcastPlayer: subscribe<EventPayload<"onBroadcastPlayer">>("broadcast:player"),
     onChesscomEvent: subscribe<EventPayload<"onChesscomEvent">>("chesscom:event"),
     onSettingsChanged: subscribe<EventPayload<"onSettingsChanged">>("settings:changed")
   },
@@ -186,7 +233,14 @@ const api: ChaturangaApi = {
     players: (tourId) => ipcRenderer.invoke("broadcasts:players", tourId),
     watchRound: (roundId) => ipcRenderer.invoke("broadcasts:watchRound", roundId),
     unwatchRound: (roundId) => ipcRenderer.invoke("broadcasts:unwatchRound", roundId),
-    notify: (alert) => ipcRenderer.invoke("broadcasts:notify", alert)
+    notify: (alert) => ipcRenderer.invoke("broadcasts:notify", alert),
+    liveStreamers: () => ipcRenderer.invoke("broadcasts:liveStreamers"),
+    playStream: (stream) => ipcRenderer.invoke("broadcasts:playStream", stream),
+    placeStream: (placement) => ipcRenderer.invoke("broadcasts:placeStream", placement),
+    popOutStream: () => ipcRenderer.invoke("broadcasts:popOutStream"),
+    dockStream: () => ipcRenderer.invoke("broadcasts:dockStream"),
+    closeStream: () => ipcRenderer.invoke("broadcasts:closeStream"),
+    openStreamPage: (stream) => ipcRenderer.invoke("broadcasts:openStreamPage", stream)
   },
   profile: {
     picture: () => ipcRenderer.invoke("profile:picture"),
@@ -288,6 +342,10 @@ const api: ChaturangaApi = {
     endPractice: (sessionId) => ipcRenderer.invoke("repertoires:endPractice", sessionId),
     saveWorkspace: (input) => ipcRenderer.invoke("repertoires:saveWorkspace", input),
     getDueSummary: () => ipcRenderer.invoke("repertoires:getDueSummary"),
+    // Practice home.
+    openingOf: (input) => ipcRenderer.invoke("repertoires:openingOf", input),
+    bookOpenings: () => ipcRenderer.invoke("repertoires:bookOpenings"),
+    practiceOverview: () => ipcRenderer.invoke("repertoires:practiceOverview"),
     onChanged: subscribe<RepertoireChangedEvent>("repertoires:changed"),
     onImportProgress: subscribe<ImportProgressEvent>("repertoires:importProgress")
   },

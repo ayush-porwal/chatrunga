@@ -63,9 +63,9 @@ test("the Analyze board shows an imported castled game's depth, score and lines 
   await expect(panel.getByRole("button", { name: "Go to Rb1 position" })).toBeVisible({
     timeout: 15_000
   });
-  await expect(panel).toContainText(/Depth\s*\d+/);
-  await expect(panel).toContainText(/Score\s*\+0\.35/);
-  await expect(panel).toContainText(/Best\s*Rb1/);
+  // The status line says how deep it is; the first line carries the score.
+  await expect(panel).toContainText(/depth \d+/);
+  await expect(panel).toContainText("+0.35");
   await expect(panel).not.toContainText("stopped with an error");
 
   // Both castles went to the engine as the king's two-square move.
@@ -96,13 +96,12 @@ test("the Analysis switch off pauses: the lines stay, on another move too, and o
   await analysis.click();
   await expect(rb1).toBeVisible({ timeout: 15_000 });
 
-  // Off: paused, the lines and the Depth / Score / Best strip stay as they were.
+  // Off: paused, the lines stay as they were.
   await analysis.click();
   await expect(analysis).toHaveAttribute("aria-checked", "false");
   await expect(panel).toContainText(/Paused at depth \d+/);
   await expect(rb1).toBeVisible();
-  await expect(panel).toContainText(/Best\s*Rb1/);
-  await expect(panel).toContainText(/Score\s*\+0\.35/);
+  await expect(panel).toContainText("+0.35");
   // The engine was stopped (its process stays warm for the switch on again).
   await expect.poll(() => engineCommands(log).at(-1)).toBe("stop");
 
@@ -110,7 +109,6 @@ test("the Analysis switch off pauses: the lines stay, on another move too, and o
   await moves.getByRole("button", { name: "hxg4", exact: true }).click();
   await expect(panel).toContainText("Paused · after 8… O-O-O");
   await expect(rb1).toBeVisible();
-  await expect(panel).toContainText(/Best\s*Rb1/);
 
   // Back on it and switched on: the search resumes from its lines, which never go meanwhile.
   await moves.getByRole("button", { name: "O-O-O", exact: true }).click();
@@ -127,7 +125,7 @@ test("the Analysis switch off pauses: the lines stay, on another move too, and o
   await expect(analysis).toHaveAttribute("aria-checked", "true");
   await expect(panel).toContainText("Analysing");
   await expect(rb1).toBeVisible();
-  await expect(panel).toContainText(/Depth\s*\d+/);
+  await expect(panel).toContainText(/depth \d+/);
   expect(
     await page.evaluate(() => (window as unknown as { linesEmptied?: boolean }).linesEmptied)
   ).toBe(false);
@@ -267,11 +265,11 @@ test("an engine game in progress shows its opponent's row but none of its search
   });
   const panel = page.getByRole("region", { name: "Engine" });
   await expect(panel.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
-  // Its score, best move and line would be outside help.
-  await expect(panel).not.toContainText(/Depth|Score|Best/);
-  await expect(panel.getByRole("button", { name: /^Go to / })).toHaveCount(0);
+  // Its score, best move and line would be outside help: no lines at all, nor the +0.30 it found.
+  await expect(panel.getByRole("list")).toHaveCount(0);
+  await expect(panel).not.toContainText("+0.30");
 
   await page.getByRole("button", { name: "Resign" }).click();
-  // Decided, its Depth / Score / Best strip is back.
-  await expect(panel).toContainText(/Depth.*Score.*Best/);
+  // Decided, its lines block is back (empty until analysis runs).
+  await expect(panel.getByRole("list")).toBeVisible();
 });

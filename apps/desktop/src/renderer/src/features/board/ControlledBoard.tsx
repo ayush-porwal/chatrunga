@@ -29,6 +29,7 @@ import {
 import {
   annotationsFromShapes,
   chessgroundMovableColor,
+  DASHED_GREEN_BRUSH,
   movableDests,
   shapesFromAnnotations,
   type BoardMovable
@@ -46,7 +47,10 @@ export type ControlledBoardProps = {
   highlights?: readonly BoardHighlight[];
   /** Enables right-click drawing; called with every change. Omit to disable drawing. */
   onShapesChange?: (arrows: BoardArrow[], highlights: BoardHighlight[]) => void;
-  /** Shapes the app draws (engine arrows, a previewed move), apart from the user's drawings. */
+  /**
+   * Shapes the app draws apart from the user's drawings, which drawing never edits (engine arrows,
+   * a previewed move, Study's repertoire arrows).
+   */
   autoShapes?: readonly DrawShape[];
   /**
    * Plays a move's sound when the board steps one move forward (default). Off where the game
@@ -132,6 +136,11 @@ export function ControlledBoard({
       premovable: { enabled: false }
     });
     groundRef.current = ground;
+    // The dashed green of autoShapes: Chessground's green, which board.css dashes by its key.
+    ground.state.drawable.brushes[DASHED_GREEN_BRUSH] = {
+      ...ground.state.drawable.brushes.green,
+      key: "dg"
+    };
     // Chessground caches the board's screen position; re-read it on every press so a board that
     // moved without resizing (a sidebar collapsing) still takes clicks on the right square.
     const refreshBounds = () => ground.state.dom.bounds.clear();

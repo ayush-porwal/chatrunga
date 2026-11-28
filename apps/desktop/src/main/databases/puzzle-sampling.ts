@@ -4,8 +4,8 @@
  */
 import { app } from "electron";
 import { readFile, stat } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { bundledMainFile } from "../bundled-file";
 import {
   externalDatabaseSources,
   type InstalledDatabase,
@@ -101,7 +101,7 @@ const fullScanQueue: SamplePool[] = [];
 let runningFullScans = 0;
 
 /** The worker bundled next to the main entry (see electron.vite.config.ts). */
-const SCAN_WORKER = join(dirname(fileURLToPath(import.meta.url)), "puzzle-scan-worker.js");
+const SCAN_WORKER = bundledMainFile(import.meta.url, "puzzle-scan-worker.js");
 let scanner: PuzzleScanner = workerScanner(SCAN_WORKER);
 
 /** Replaces the worker scanner (tests run scans in their own thread); null restores the worker. */

@@ -5,9 +5,8 @@
  * worker instead (see missingWorkerError).
  */
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
+import { bundledMainFile } from "../bundled-file";
 import {
   ImportCancelledError,
   runImport,
@@ -19,7 +18,7 @@ import {
 } from "./import-job";
 
 /** The worker bundled next to the main entry (electron.vite.config.ts). */
-const IMPORT_WORKER = join(dirname(fileURLToPath(import.meta.url)), "repertoire-import-worker.js");
+const IMPORT_WORKER = bundledMainFile(import.meta.url, "repertoire-import-worker.js");
 
 /** How long a cancelled worker may take to stop by itself before it is terminated. */
 const CANCEL_GRACE_MS = 200;

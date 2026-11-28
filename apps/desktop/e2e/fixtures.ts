@@ -242,6 +242,21 @@ export function writeBroadcastFixtures(dir: string): Record<string, string> {
     [`https://lichess.org/api/broadcast/-/-/${roundId}`]: { tour, round, games },
     // Lichess's search matches event names only: players are found in the rounds read.
     "https://lichess.org/api/broadcast/search?q=gukesh": { currentPageResults: [] },
+    // Live Lichess streamers: one on this tournament (its title names it), one elsewhere.
+    "https://lichess.org/api/streamer/live": [
+      {
+        id: "commentator",
+        name: "Commentator",
+        stream: { service: "twitch", status: "Grand Swiss round 7 live with GMs", lang: "en" },
+        streamer: { name: "Commentator", twitch: "https://www.twitch.tv/commentator" }
+      },
+      {
+        id: "blitzer",
+        name: "Blitzer",
+        stream: { service: "twitch", status: "Titled Arena blitz", lang: "en" },
+        streamer: { name: "Blitzer", twitch: "https://www.twitch.tv/blitzer" }
+      }
+    ],
     [`https://lichess.org/broadcast/${tourId}/players`]: [
       { name: "Gukesh D", title: "GM", rating: 2787, fed: "IND", score: 5.5, played: 6, rank: 1 },
       {

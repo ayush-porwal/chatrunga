@@ -48,7 +48,8 @@ const round = (games: BroadcastGame[]): BroadcastRoundDetail => ({
     ongoing: false,
     finished: true
   },
-  games
+  games,
+  photos: {}
 });
 
 /** A cell as a crosstable prints it: colour, opponent's place, score ("w2 1"); "-" for none. */

@@ -74,6 +74,9 @@ test("follows a broadcast game live on the analysis board, and goes back to live
   );
   const status = page.getByRole("status").filter({ hasText: "Following live" });
   await expect(status).toBeVisible();
+  // The move on the board would be explained by the commentary, which needs an OpenRouter key.
+  const commentary = page.getByRole("region", { name: "Commentary" });
+  await expect(commentary.getByText("Needs your OpenRouter API key")).toBeVisible();
   await screen(page, "5-following");
 
   // A move of your own: the board leaves the live game, which shows beside the way back.
@@ -150,6 +153,20 @@ test("follows a player, rings a board, switches games and keeps a copy", async (
     .selectOption("Game0002");
   await expect(page.getByRole("status").filter({ hasText: "Following live" })).toBeVisible();
   await expect(page.getByText("Nakamura, Hikaru").first()).toBeVisible();
+
+  // The game bar's live streams: the official channels, then the Lichess streamers on this
+  // tournament; a stream that can't load says so.
+  await page.getByRole("button", { name: "Live streams (1 Lichess streamer)" }).click();
+  await expect(
+    page.getByRole("group", { name: "Official channels" }).getByRole("menuitem", { name: /FIDE/ })
+  ).toBeVisible();
+  const streamers = page.getByRole("group", { name: "Lichess streamers" }).getByRole("menuitem");
+  await expect(streamers).toHaveCount(1);
+  await streamers.filter({ hasText: "Commentator" }).click();
+  const stream = page.getByRole("region", { name: "Live stream" });
+  await expect(stream.getByRole("alert")).toHaveText(/The stream couldn't be loaded/);
+  await stream.getByRole("button", { name: "Close the stream" }).click();
+  await expect(stream).toBeHidden();
 
   // A copy for the library; the board goes on following.
   await page.getByRole("button", { name: "Save a copy to the library" }).click();

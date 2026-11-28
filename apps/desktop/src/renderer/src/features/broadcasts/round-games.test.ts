@@ -44,7 +44,8 @@ const ROUND = {
     game("Game0001", "Carlsen, Magnus", "Gukesh D", "1-0"),
     game("Game0002", "Firouzja, Alireza", "Caruana, Fabiano", "*"),
     game("Game0003", "Nakamura, Hikaru", "Gukesh D", "*")
-  ]
+  ],
+  photos: {}
 } satisfies BroadcastRoundDetail;
 
 describe("round games", () => {

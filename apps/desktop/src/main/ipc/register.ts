@@ -79,6 +79,13 @@ import { asAbsolutePath, asId, asObject, asString } from "./fields";
 import { broadcast } from "./broadcast";
 import { registerRepertoireIpc } from "./repertoire-handler";
 import { registerPuzzleIpc } from "./puzzle-handler";
+import { registerGamePuzzleIpc } from "./game-puzzles-handler";
+import { gamePuzzleEnginesChanged, noteReviewedGame, startGamePuzzleQueue } from "../game-puzzles";
+import { startRepertoireExplorer } from "../repertoire-explorer";
+import { registerRepertoireExplorerIpc } from "./repertoire-explorer-handler";
+// Repertoire Insights: the background game comparer and its report.
+import { insightsGamesChanged, startRepertoireInsights } from "../repertoire-insights";
+import { registerRepertoireInsightsIpc } from "./repertoire-insights-handler";
 import { engineImages, registerEngineCrudIpc } from "./engine-handler";
 import { isRecord } from "@chaturanga/shared/types/guards";
 import { RASTER_PICTURE_FILE_EXTENSIONS } from "@chaturanga/shared/types/pictures";
@@ -158,6 +165,15 @@ export function registerIpc(engineManager: EngineManager): void {
   registerTelemetryIpc();
   registerRepertoireIpc();
   registerPuzzleIpc();
+  // Resumes a queue persisted from the last run.
+  registerGamePuzzleIpc(startGamePuzzleQueue(engineManager));
+  // Study's explorer and the repertoire health check (it waits for the puzzle queue's games); it
+  // loads in the background.
+  startRepertoireExplorer(engineManager, startGamePuzzleQueue(engineManager));
+  registerRepertoireExplorerIpc();
+  // Insights compares the user's games with their repertoires in the background (loaded alike).
+  startRepertoireInsights();
+  registerRepertoireInsightsIpc();
   // Match clocks run on the renderer's monotonic clock, which may stop while the computer sleeps.
   // Main keeps the total it missed; the renderer reads it synchronously whenever it checks a clock,
   // so a move handled right after waking already sees it (an event could arrive too late).
@@ -187,7 +203,7 @@ function refuseMaiaEvaluation(engineId: string, use: string): void {
 
 function registerEngineIpc(engineManager: EngineManager): void {
   ipcMain.handle("engines:list", () => listAllEngines());
-  registerEngineCrudIpc();
+  registerEngineCrudIpc(gamePuzzleEnginesChanged);
   ipcMain.handle("engines:test", (_event, idOrInput: unknown) =>
     engineManager.testEngine(testConfigFor(idOrInput))
   );
@@ -210,6 +226,7 @@ function registerEngineIpc(engineManager: EngineManager): void {
   ipcMain.handle("engines:reviewGame", (_event, value: unknown) => {
     const input = parseReviewGameInput(value);
     refuseMaiaEvaluation(input.engineId, "a review's evaluation");
+    noteReviewedGame(input.reviewId, input.gameId);
     return runGameReview(engineManager, input);
   });
   ipcMain.handle("engines:cancelReview", (_event, reviewId: unknown) =>
@@ -263,6 +280,7 @@ function registerAssetIpc(): void {
     syncAssetsToEngineRegistry()
       .then(async (removed) => {
         broadcast("engines:changed", undefined);
+        gamePuzzleEnginesChanged();
         noteEngineReadiness(false);
         const images = engineImages();
         await Promise.all(removed.map((id) => images.exclusive(id, () => images.prune(id, null))));
@@ -387,22 +405,29 @@ function registerLibraryIpc(): void {
     const game = asId(gameId, "game id");
     const review = asId(reviewId, "review id");
     await retryOnceIfBusy(() => gameRepository.removeReview(game, review));
+    insightsGamesChanged();
   });
   ipcMain.handle("games:removeReviews", async (_event, gameId: unknown) => {
     const game = asId(gameId, "game id");
     await retryOnceIfBusy(() => gameRepository.removeReviews(game));
+    insightsGamesChanged();
   });
-  ipcMain.handle("games:save", (_event, value: unknown) => {
+  ipcMain.handle("games:save", async (_event, value: unknown) => {
+    const input = parseSaveGameInput(value);
     // A save landing while the import writer or a backup restore holds the write lock gets one
     // more try.
-    return saveGameRetrying(parseSaveGameInput(value), (gameId) =>
+    const saved = await saveGameRetrying(input, (gameId) =>
       wasRecentlyDeleted(gameId) ? new Error(SAVE_SUPPRESSED_AFTER_DELETE) : null
     );
+    // An imported or synced game (its moves, players or analyses) is compared again.
+    insightsGamesChanged(input.source);
+    return saved;
   });
   ipcMain.handle("games:remove", async (_event, value: unknown) => {
     const id = asId(value, "game id");
     recentlyDeletedGames.set(id, Date.now());
     await retryOnceIfBusy(() => gameRepository.remove(id));
+    insightsGamesChanged();
   });
   ipcMain.handle("games:importPgn", (_event, input: unknown): ImportedGame => {
     const imported = importPgnText(parsePgnText(input));
@@ -548,33 +573,58 @@ function registerCommentaryIpc(): void {
       report
     });
   });
-  // A finished puzzle's explanation; the renderer cancels it when the user moves to another puzzle.
-  const puzzleRequests = new Map<string, AbortController>();
-  ipcMain.handle("commentary:explainPuzzle", async (_event, input: unknown) => {
-    const fields = asObject(input, "puzzle explanation");
-    const requestId = asId(fields.requestId, "request id");
+  // On-demand requests (a finished puzzle's explanation, a broadcast move's commentary), each
+  // cancelled by its id when the user moves on.
+  const requests = new Map<string, AbortController>();
+  const cancellable = async <T>(requestId: string, work: (signal: AbortSignal) => Promise<T>) => {
     // Registered before the coach loads, so a cancel sent meanwhile still reaches this request.
     const controller = new AbortController();
-    puzzleRequests.get(requestId)?.abort();
-    puzzleRequests.set(requestId, controller);
+    requests.get(requestId)?.abort();
+    requests.set(requestId, controller);
     try {
+      return await work(controller.signal);
+    } finally {
+      if (requests.get(requestId) === controller) requests.delete(requestId);
+    }
+  };
+  const cancel = (requestId: unknown) => requests.get(asId(requestId, "request id"))?.abort();
+  ipcMain.handle("commentary:explainPuzzle", async (_event, input: unknown) => {
+    const fields = asObject(input, "puzzle explanation");
+    return cancellable(asId(fields.requestId, "request id"), async (signal) => {
       const commentary = await coach();
       const payload = commentary.parsePuzzleExplanationPayload(fields.payload);
       const store = getOpenRouterConfigStore();
       const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
       if (config.hasApiKey && !apiKey)
         return { explanation: null, error: commentary.UNREADABLE_API_KEY_ERROR };
-      return await commentary.explainPuzzleWithOpenRouter(payload, {
+      return commentary.explainPuzzleWithOpenRouter(payload, {
         apiKey,
         model: config.model,
-        signal: controller.signal
+        signal
       });
-    } finally {
-      if (puzzleRequests.get(requestId) === controller) puzzleRequests.delete(requestId);
-    }
+    });
   });
   ipcMain.handle("commentary:cancelPuzzleExplanation", (_event, requestId: unknown) => {
-    puzzleRequests.get(asId(requestId, "request id"))?.abort();
+    cancel(requestId);
+  });
+  ipcMain.handle("commentary:explainBroadcastMove", async (_event, input: unknown) => {
+    const fields = asObject(input, "broadcast move commentary");
+    return cancellable(asId(fields.requestId, "request id"), async (signal) => {
+      const commentary = await coach();
+      const payload = commentary.parseBroadcastCommentaryPayload(fields.payload);
+      const store = getOpenRouterConfigStore();
+      const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
+      if (config.hasApiKey && !apiKey)
+        return { commentary: null, error: commentary.UNREADABLE_API_KEY_ERROR };
+      return commentary.explainBroadcastMoveWithOpenRouter(payload, {
+        apiKey,
+        model: config.model,
+        signal
+      });
+    });
+  });
+  ipcMain.handle("commentary:cancelBroadcastMove", (_event, requestId: unknown) => {
+    cancel(requestId);
   });
 }
 

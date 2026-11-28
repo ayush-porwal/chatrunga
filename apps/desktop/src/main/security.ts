@@ -47,8 +47,9 @@ export const PRODUCTION_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  // Lichess broadcast banners (main/broadcasts only passes on images from this host).
-  "img-src 'self' data: chaturanga-image: https://image.lichess1.org",
+  // Lichess broadcast banners and player photos (main/broadcasts only passes on these hosts), and
+  // FIDE federation flags from Lichess's assets (features/broadcasts/broadcast-sides).
+  "img-src 'self' data: chaturanga-image: https://image.lichess.org https://image.lichess1.org https://lichess1.org",
   "font-src 'self' data:",
   "media-src 'self'",
   "connect-src 'self'",

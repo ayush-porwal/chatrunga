@@ -24,6 +24,7 @@ import type {
 import type {
   AnalysePositionsInput,
   AnalysePositionsResult,
+  BroadcastMoveCommentary,
   CreateEngineInput,
   EngineBestMove,
   EngineConfig,
@@ -52,12 +53,17 @@ import type {
   BroadcastAlert,
   BroadcastEvent,
   BroadcastListing,
+  BroadcastStreamPlayer,
+  BroadcastStreamPlacement,
   BroadcastRoundDetail,
   BroadcastStanding,
+  BroadcastStream,
+  BroadcastStreamer,
   BroadcastTopPage,
   BroadcastTourDetail
 } from "../types/broadcast";
 import type { PuzzleInsightPayload } from "../schemas/puzzle-insight";
+import type { BroadcastCommentaryPayload } from "../schemas/broadcast-commentary";
 import type { UpdateState } from "../types/updates";
 import type {
   LichessAiChallengeInput,
@@ -83,6 +89,31 @@ import type {
   PuzzleSample,
   PuzzleSampleInput
 } from "../types/database";
+import type {
+  GamePuzzle,
+  GamePuzzleAttemptInput,
+  GamePuzzleGameCount,
+  GamePuzzleGenerationEvent,
+  GamePuzzleList,
+  GamePuzzleProgress,
+  GamePuzzleQuery,
+  GamePuzzleQueueStatus,
+  GamePuzzleSettings,
+  GamePuzzleSummary
+} from "../types/game-puzzles";
+// Study's explorer and the health check.
+import type {
+  ExplorerGames,
+  ExplorerMaiaInput,
+  ExplorerMaiaMoves,
+  ExplorerPositionInput
+} from "../types/repertoire-explorer";
+import type {
+  RepertoireHealthEvent,
+  RepertoireHealthFlag,
+  RepertoireHealthQueueStatus,
+  RepertoireHealthSummary
+} from "../types/repertoire-health";
 import type {
   FailedPuzzle,
   PuzzleAttemptResult,
@@ -144,6 +175,17 @@ import type {
   UpdateDecisionInput,
   UpdateRepertoireMetadataInput
 } from "../types/repertoire";
+import type { BookOpening, OpeningOfInput, PracticeOverview } from "../types/repertoire-practice";
+// Repertoire Insights.
+import type {
+  InsightsComparerStatus,
+  InsightsFilters,
+  InsightsGamesPage,
+  InsightsGamesQuery,
+  InsightsReport,
+  InsightsReportQuery,
+  InsightsWeakSpotSummary
+} from "../types/repertoire-insights";
 
 export type Unsubscribe = () => void;
 
@@ -186,6 +228,19 @@ export type ExplainPuzzleInput = {
 export type ExplainPuzzleResult = {
   explanation: PuzzleExplanation | null;
   /** A safe, user-facing reason when there is no explanation (null when it was cancelled). */
+  error: string | null;
+  cancelled?: boolean;
+};
+
+export type ExplainBroadcastMoveInput = {
+  /** Cancels it through `commentary.cancelBroadcastMove`. */
+  requestId: string;
+  payload: BroadcastCommentaryPayload;
+};
+
+export type ExplainBroadcastMoveResult = {
+  commentary: BroadcastMoveCommentary | null;
+  /** A safe, user-facing reason when there is no commentary (null when it was cancelled). */
   error: string | null;
   cancelled?: boolean;
 };
@@ -339,6 +394,78 @@ export type ChaturangaApi = {
     /** Puzzles whose latest try failed (of one database source, or all), most recent first. */
     failedPuzzles(sourceId: string | null, limit?: number): Promise<FailedPuzzle[]>;
   };
+  /**
+   * Puzzles from the user's own games (main/game-puzzles, types/game-puzzles.ts): a background
+   * queue finds them, Puzzles trains them as the "From my games" set. Attempts never touch the
+   * puzzle rating.
+   */
+  gamePuzzles: {
+    /** The "My games" card: games per source, processed, puzzles found and due. */
+    summary(): Promise<GamePuzzleSummary>;
+    /** How many games `settings` would queue (the dialog shows it before starting). */
+    countGames(settings: GamePuzzleSettings): Promise<GamePuzzleGameCount>;
+    /** Queues the matching games (newest first) and remembers `settings` as the last used. */
+    start(settings: GamePuzzleSettings): Promise<GamePuzzleQueueStatus>;
+    /** Stops after the current search; the paused state survives a restart. */
+    pause(): Promise<GamePuzzleQueueStatus>;
+    resume(): Promise<GamePuzzleQueueStatus>;
+    /** Empties the queue (the game being processed is dropped; puzzles already found stay). */
+    cancel(): Promise<GamePuzzleQueueStatus>;
+    status(): Promise<GamePuzzleQueueStatus>;
+    /** The "From my games" set in queue order, filtered. */
+    list(query: GamePuzzleQuery): Promise<GamePuzzleList>;
+    /** The set's next puzzle (leaving out `excludeIds`); null when none is left. */
+    next(query: GamePuzzleQuery): Promise<GamePuzzle | null>;
+    /** Schedules the puzzle after a finished attempt and returns its new progress. */
+    recordAttempt(input: GamePuzzleAttemptInput): Promise<GamePuzzleProgress>;
+    /** The dialog's last-used settings (the defaults when it was never used). */
+    lastSettings(): Promise<GamePuzzleSettings>;
+    /** Every change of the queue: progress, pause / resume, and each game it finishes. */
+    onGenerationProgress(callback: (event: GamePuzzleGenerationEvent) => void): Unsubscribe;
+  };
+  /**
+   * Study's explorer and the repertoire health check (main/repertoire-explorer,
+   * docs/repertoire-games-and-practice.md §6): the user's games and Maia 3 at a position, and the
+   * health queue with its flags.
+   */
+  repertoireExplorer: {
+    /** The moves of the user's games at a position, under the Insights filters. */
+    games(input: ExplorerPositionInput): Promise<ExplorerGames>;
+    /** Maia 3's likely moves at a position (`installed: false` without the model). */
+    maiaMoves(input: ExplorerMaiaInput): Promise<ExplorerMaiaMoves>;
+    /** A repertoire's latest health flags, at positions it still has. */
+    healthFlags(repertoireId: string): Promise<RepertoireHealthFlag[]>;
+    /** Insights' Repertoire health card: each repertoire's flag counts and last check. */
+    healthSummaries(): Promise<RepertoireHealthSummary[]>;
+    healthStatus(): Promise<RepertoireHealthQueueStatus>;
+    /** Run check: the no-answer flags now, the engine pass queued (a paused queue resumes). */
+    checkHealth(repertoireIds: string[]): Promise<RepertoireHealthQueueStatus>;
+    /** Stops after the current search; the paused state survives a restart. */
+    pauseHealth(): Promise<RepertoireHealthQueueStatus>;
+    resumeHealth(): Promise<RepertoireHealthQueueStatus>;
+    /** Empties the queue (flags already found stay). */
+    cancelHealth(): Promise<RepertoireHealthQueueStatus>;
+    /** Every change of the queue, and each repertoire whose flags were rewritten. */
+    onHealthProgress(callback: (event: RepertoireHealthEvent) => void): Unsubscribe;
+  };
+  /**
+   * Repertoire Insights (main/repertoire-insights, docs/repertoire-games-and-practice.md §5): the
+   * user's games compared with their repertoires in the background, under the saved filters.
+   */
+  repertoireInsights: {
+    /** The report, with score by line at `lineMove`. */
+    report(query: InsightsReportQuery): Promise<InsightsReport>;
+    /** A page of the games list (newest first). */
+    games(query: InsightsGamesQuery): Promise<InsightsGamesPage>;
+    filters(): Promise<InsightsFilters>;
+    /** Saves the filters (the report, weak-spots practice and the Study explorer use them). */
+    setFilters(filters: InsightsFilters): Promise<InsightsFilters>;
+    status(): Promise<InsightsComparerStatus>;
+    /** The Practice tab's banner: forgotten positions under the filters. */
+    weakSpots(): Promise<InsightsWeakSpotSummary>;
+    /** The comparer's progress through a pass (and its end). */
+    onProgress(callback: (status: InsightsComparerStatus) => void): Unsubscribe;
+  };
   files: {
     openPgnFile(): Promise<{ path: string; contents: string } | null>;
     savePgnFile(defaultName: string, contents: string): Promise<string | null>;
@@ -358,6 +485,9 @@ export type ChaturangaApi = {
     /** Explains a finished puzzle (one grounded answer; never saved). */
     explainPuzzle(input: ExplainPuzzleInput): Promise<ExplainPuzzleResult>;
     cancelPuzzleExplanation(requestId: string): Promise<void>;
+    /** Commentates one move of a followed broadcast game (one grounded answer; never saved). */
+    explainBroadcastMove(input: ExplainBroadcastMoveInput): Promise<ExplainBroadcastMoveResult>;
+    cancelBroadcastMove(requestId: string): Promise<void>;
   };
   /** Optional usage analytics (docs/telemetry.md); the renderer only reports a few interactions. */
   telemetry: {
@@ -383,6 +513,8 @@ export type ChaturangaApi = {
     onLichessEvent(callback: (event: LichessEvent) => void): Unsubscribe;
     /** Live games of the watched broadcast rounds (main/broadcasts). */
     onBroadcastEvent(callback: (event: BroadcastEvent) => void): Unsubscribe;
+    /** The broadcast stream player's changes (started, popped out, failed, closed). */
+    onBroadcastPlayer(callback: (player: BroadcastStreamPlayer) => void): Unsubscribe;
     /** Chess.com account and import events (main/chesscom). */
     onChesscomEvent(callback: (event: ChesscomEvent) => void): Unsubscribe;
     /** Settings the main process changed itself (the accounts' ratings sync): read them again. */
@@ -452,6 +584,24 @@ export type ChaturangaApi = {
      * the app to the front. Nothing where the system has no notifications.
      */
     notify(alert: BroadcastAlert): Promise<void>;
+    /** The Lichess streamers live now (kept a minute or two: Lichess limits anonymous requests). */
+    liveStreamers(): Promise<BroadcastStreamer[]>;
+    /**
+     * Plays `stream` in the panel (replacing one already playing), hidden until `placeStream` gives
+     * it an area. Changes arrive as `onBroadcastPlayer` events.
+     */
+    playStream(stream: BroadcastStream): Promise<void>;
+    placeStream(placement: BroadcastStreamPlacement): Promise<void>;
+    /** Moves the playing stream into a small window kept above the others. */
+    popOutStream(): Promise<void>;
+    /**
+     * Moves the popped-out stream back into the panel, still playing (closing its window does the
+     * same); it stops when no panel places it soon after.
+     */
+    dockStream(): Promise<void>;
+    closeStream(): Promise<void>;
+    /** Opens the stream's page (YouTube or Twitch) in the browser. */
+    openStreamPage(stream: BroadcastStream): Promise<void>;
   };
 
   /**
@@ -595,6 +745,13 @@ export type ChaturangaApi = {
     saveWorkspace(input: SaveWorkspaceInput): Promise<void>;
     /** Due decisions across active repertoires, and where to continue studying (Home card). */
     getDueSummary(): Promise<RepertoireDueSummary>;
+    /* Practice home (docs/repertoire-games-and-practice.md §2, §4). */
+    /** The opening the bundled book names at the deepest position of a line; null: none. */
+    openingOf(input: OpeningOfInput): Promise<BookOpening | null>;
+    /** Every named opening of the bundled book, by name (Opening fields' suggestions). */
+    bookOpenings(): Promise<BookOpening[]>;
+    /** The Practice tab's numbers: each active repertoire's standing and today's new positions. */
+    practiceOverview(): Promise<PracticeOverview>;
     onChanged(callback: (event: RepertoireChangedEvent) => void): Unsubscribe;
     /** Progress of `previewImport` jobs; the preview itself still resolves with the result. */
     onImportProgress(callback: (event: ImportProgressEvent) => void): Unsubscribe;
