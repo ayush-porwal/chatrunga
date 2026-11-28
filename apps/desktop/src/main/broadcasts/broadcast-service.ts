@@ -18,6 +18,7 @@ import type {
   BroadcastLiveGame,
   BroadcastRoundDetail,
   BroadcastStanding,
+  BroadcastStreamer,
   BroadcastTopPage,
   BroadcastTourDetail
 } from "@chaturanga/shared/types/broadcast";
@@ -31,6 +32,7 @@ import {
 import { LichessClient, LichessHttpError, type FetchLike } from "../lichess/http";
 import {
   liveGameFromPgn,
+  normalizeLiveStreamers,
   normalizeRoundDetail,
   normalizeSearch,
   normalizeStandings,
@@ -40,6 +42,12 @@ import {
 
 /** A request with the token that may read studies, or an anonymous one. */
 type SignedIn = { token: string } | { auth: false };
+
+/**
+ * How long the live streamers' list is kept: every open broadcast panel asks for it, and Lichess
+ * limits anonymous requests (it refreshes the list itself every 15 s or so).
+ */
+export const LIVE_STREAMERS_TTL_MS = 90_000;
 
 /** Lichess sends a keep-alive space after 60 s of silence on a broadcast stream. */
 const STREAM_IDLE_TIMEOUT_MS = 100_000;
@@ -68,6 +76,8 @@ export class BroadcastService extends EventEmitter<{ event: [BroadcastEvent] }> 
   private readonly watches = new Map<string, RoundWatch>();
   /** The token Lichess refused here (401): anonymous while it is the one saved. */
   private refusedToken: string | null = null;
+  /** The live streamers' list being read or last read, and when it was asked for. */
+  private streamers: { at: number; list: Promise<BroadcastStreamer[]> } | null = null;
 
   constructor(private readonly options: BroadcastServiceOptions = {}) {
     super();
@@ -97,6 +107,22 @@ export class BroadcastService extends EventEmitter<{ event: [BroadcastEvent] }> 
 
   async players(tourId: string): Promise<BroadcastStanding[]> {
     return normalizeStandings(await this.json(`/broadcast/${tourId}/players`));
+  }
+
+  /** The Lichess streamers live now, read at most once per LIVE_STREAMERS_TTL_MS (a failure isn't kept). */
+  liveStreamers(): Promise<BroadcastStreamer[]> {
+    const now = Date.now();
+    if (this.streamers && now - this.streamers.at < LIVE_STREAMERS_TTL_MS)
+      return this.streamers.list;
+    const entry = {
+      at: now,
+      list: this.json("/api/streamer/live").then(normalizeLiveStreamers)
+    };
+    this.streamers = entry;
+    entry.list.catch(() => {
+      if (this.streamers === entry) this.streamers = null;
+    });
+    return entry.list;
   }
 
   /**

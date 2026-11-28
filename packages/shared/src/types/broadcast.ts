@@ -180,3 +180,63 @@ export type BroadcastEvent =
 
 /** A desktop notification about a broadcast game ("Carlsen – Gukesh: 1–0"). */
 export type BroadcastAlert = { title: string; body: string };
+
+/** Where a live stream plays. */
+export type BroadcastStreamService = "youtube" | "twitch";
+
+/**
+ * A live stream: its service and channel (a YouTube channel id, a Twitch login). The main process
+ * builds every player and page URL from it.
+ */
+export type BroadcastStream = { service: BroadcastStreamService; channel: string };
+
+/** A Lichess streamer live now (`GET /api/streamer/live`). */
+export type BroadcastStreamer = {
+  /** Their Lichess user id. */
+  id: string;
+  name: string;
+  /** The stream's title. */
+  title: string;
+  /** The stream's language ("en"), or null. */
+  lang: string | null;
+  /** Their picture on Lichess's image host, or null. */
+  image: string | null;
+  stream: BroadcastStream;
+};
+
+/** The stream player's area in the app window, in CSS pixels. */
+export type BroadcastStreamBounds = { x: number; y: number; width: number; height: number };
+
+/**
+ * Where the panel's stream player goes: its area; "covered" while something opens over it (hidden,
+ * still heard); or null while its place isn't on screen (hidden and muted).
+ */
+export type BroadcastStreamPlacement = BroadcastStreamBounds | "covered" | null;
+
+/**
+ * The stream playing, if any (null: none): in the panel or its own window, and why it stopped
+ * (`error`, shown in the panel) if it did.
+ */
+export type BroadcastStreamPlayer = {
+  stream: BroadcastStream;
+  where: "panel" | "window";
+  error: string | null;
+} | null;
+
+/** A chess channel offered beside every broadcast: picking it plays whatever it streams live now. */
+export type OfficialStreamChannel = { name: string; stream: BroadcastStream };
+
+/**
+ * The official channels the streams menu lists first, in order. Ids checked against each channel's
+ * own pages (2026-11-28): FIDE's from fide.com, ChessBase India's from chessbase.in, Chess.com's
+ * from chess.com, Chess.com India's from its channel (linking chess.com), Lichess's from lila.
+ */
+export const OFFICIAL_STREAM_CHANNELS: readonly OfficialStreamChannel[] = [
+  { name: "FIDE", stream: { service: "youtube", channel: "UC9B47GnzCRFHTT1BIBWvStQ" } },
+  { name: "ChessBase India", stream: { service: "youtube", channel: "UCIsEhwBMPkRHsEgqYAPQHsA" } },
+  { name: "Chess.com", stream: { service: "youtube", channel: "UC5kS0l76kC0xOzMPtOmSFGw" } },
+  { name: "Chess.com", stream: { service: "twitch", channel: "chess" } },
+  { name: "Chess.com India", stream: { service: "youtube", channel: "UCnqNvZFw6EuigqlaiIunMWg" } },
+  { name: "Lichess", stream: { service: "youtube", channel: "UCr6RfQga70yMM9-nuzAYTsA" } },
+  { name: "Lichess", stream: { service: "twitch", channel: "lichessdotorg" } }
+];

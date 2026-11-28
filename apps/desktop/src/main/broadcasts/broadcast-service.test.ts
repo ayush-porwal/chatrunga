@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BroadcastEvent } from "@chaturanga/shared/types/broadcast";
 import { fakeFetch, fakeStream, json, type FakeStream } from "../lichess/__fixtures__/fake-lichess";
-import { BroadcastService } from "./broadcast-service";
+import { BroadcastService, LIVE_STREAMERS_TTL_MS } from "./broadcast-service";
 
 vi.mock("electron", () => ({}));
 
@@ -100,6 +100,33 @@ describe("BroadcastService", () => {
     token = "lip_new";
     await service.top();
     expect(requests.at(-1)?.headers.authorization).toBe("Bearer lip_new");
+  });
+
+  it("reads the live streamers at most once a while, and again after a failure", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const refused = () => json({ error: "Too many requests" }, 429);
+    let respond = refused;
+    const { service, requests } = setup({ "GET /api/streamer/live": () => respond() });
+    await expect(service.liveStreamers()).rejects.toThrow("Lichess is limiting requests");
+    respond = () =>
+      json([
+        {
+          id: "jon_speelman",
+          name: "Jon_Speelman",
+          stream: { service: "twitch", status: "Wch game 4", lang: "en" },
+          streamer: { twitch: "https://www.twitch.tv/jonspeelman" }
+        }
+      ]);
+    const [first] = await service.liveStreamers();
+    expect(first.stream).toStrictEqual({ service: "twitch", channel: "jonspeelman" });
+    // Kept: every panel asking within the while gets the same list without a request.
+    await service.liveStreamers();
+    vi.advanceTimersByTime(LIVE_STREAMERS_TTL_MS - 1);
+    await service.liveStreamers();
+    expect(requests).toHaveLength(2);
+    vi.advanceTimersByTime(1);
+    await service.liveStreamers();
+    expect(requests).toHaveLength(3);
   });
 
   it("rejects with a readable message when Lichess limits requests", async () => {

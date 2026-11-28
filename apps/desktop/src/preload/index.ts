@@ -220,6 +220,7 @@ const api: ChaturangaApi = {
     onUpdateState: subscribe<EventPayload<"onUpdateState">>("updates:state"),
     onLichessEvent: subscribe<EventPayload<"onLichessEvent">>("lichess:event"),
     onBroadcastEvent: subscribe<EventPayload<"onBroadcastEvent">>("broadcast:event"),
+    onBroadcastPlayer: subscribe<EventPayload<"onBroadcastPlayer">>("broadcast:player"),
     onChesscomEvent: subscribe<EventPayload<"onChesscomEvent">>("chesscom:event"),
     onSettingsChanged: subscribe<EventPayload<"onSettingsChanged">>("settings:changed")
   },
@@ -232,7 +233,14 @@ const api: ChaturangaApi = {
     players: (tourId) => ipcRenderer.invoke("broadcasts:players", tourId),
     watchRound: (roundId) => ipcRenderer.invoke("broadcasts:watchRound", roundId),
     unwatchRound: (roundId) => ipcRenderer.invoke("broadcasts:unwatchRound", roundId),
-    notify: (alert) => ipcRenderer.invoke("broadcasts:notify", alert)
+    notify: (alert) => ipcRenderer.invoke("broadcasts:notify", alert),
+    liveStreamers: () => ipcRenderer.invoke("broadcasts:liveStreamers"),
+    playStream: (stream) => ipcRenderer.invoke("broadcasts:playStream", stream),
+    placeStream: (placement) => ipcRenderer.invoke("broadcasts:placeStream", placement),
+    popOutStream: () => ipcRenderer.invoke("broadcasts:popOutStream"),
+    dockStream: () => ipcRenderer.invoke("broadcasts:dockStream"),
+    closeStream: () => ipcRenderer.invoke("broadcasts:closeStream"),
+    openStreamPage: (stream) => ipcRenderer.invoke("broadcasts:openStreamPage", stream)
   },
   profile: {
     picture: () => ipcRenderer.invoke("profile:picture"),

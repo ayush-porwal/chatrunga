@@ -53,17 +53,21 @@ import type {
   BroadcastAlert,
   BroadcastEvent,
   BroadcastListing,
+  BroadcastStreamPlayer,
+  BroadcastStreamPlacement,
   BroadcastRoundDetail,
   BroadcastStanding,
+  BroadcastStream,
+  BroadcastStreamer,
   BroadcastTopPage,
   BroadcastTourDetail
 } from "../types/broadcast";
 import type { PuzzleInsightPayload } from "../schemas/puzzle-insight";
+import type { BroadcastCommentaryPayload } from "../schemas/broadcast-commentary";
 import type { UpdateState } from "../types/updates";
 import type {
   LichessAiChallengeInput,
   LichessChallenge,
-import type { BroadcastCommentaryPayload } from "../schemas/broadcast-commentary";
   LichessChallengeInput,
   LichessEvent,
   LichessPlayingGame,
@@ -228,10 +232,6 @@ export type ExplainPuzzleResult = {
   cancelled?: boolean;
 };
 
-/**
- * Window translucency ("glass"): macOS vibrancy behind the sidebar and titlebar. The renderer
- * mirrors `active` as the `glass` class on <html>, which makes the chrome surfaces translucent.
- */
 export type ExplainBroadcastMoveInput = {
   /** Cancels it through `commentary.cancelBroadcastMove`. */
   requestId: string;
@@ -245,6 +245,10 @@ export type ExplainBroadcastMoveResult = {
   cancelled?: boolean;
 };
 
+/**
+ * Window translucency ("glass"): macOS vibrancy behind the sidebar and titlebar. The renderer
+ * mirrors `active` as the `glass` class on <html>, which makes the chrome surfaces translucent.
+ */
 export type WindowGlassState = {
   /** The platform can show it (macOS). */
   supported: boolean;
@@ -481,13 +485,13 @@ export type ChaturangaApi = {
     /** Explains a finished puzzle (one grounded answer; never saved). */
     explainPuzzle(input: ExplainPuzzleInput): Promise<ExplainPuzzleResult>;
     cancelPuzzleExplanation(requestId: string): Promise<void>;
+    /** Commentates one move of a followed broadcast game (one grounded answer; never saved). */
+    explainBroadcastMove(input: ExplainBroadcastMoveInput): Promise<ExplainBroadcastMoveResult>;
+    cancelBroadcastMove(requestId: string): Promise<void>;
   };
   /** Optional usage analytics (docs/telemetry.md); the renderer only reports a few interactions. */
   telemetry: {
     status(): Promise<TelemetryStatus>;
-    /** Commentates one move of a followed broadcast game (one grounded answer; never saved). */
-    explainBroadcastMove(input: ExplainBroadcastMoveInput): Promise<ExplainBroadcastMoveResult>;
-    cancelBroadcastMove(requestId: string): Promise<void>;
     /**
      * Fire-and-forget: main validates and may ignore it (a repeat). Resolves whether collection is
      * on, so the renderer doesn't spend its throttles on reports nobody records.
@@ -509,6 +513,8 @@ export type ChaturangaApi = {
     onLichessEvent(callback: (event: LichessEvent) => void): Unsubscribe;
     /** Live games of the watched broadcast rounds (main/broadcasts). */
     onBroadcastEvent(callback: (event: BroadcastEvent) => void): Unsubscribe;
+    /** The broadcast stream player's changes (started, popped out, failed, closed). */
+    onBroadcastPlayer(callback: (player: BroadcastStreamPlayer) => void): Unsubscribe;
     /** Chess.com account and import events (main/chesscom). */
     onChesscomEvent(callback: (event: ChesscomEvent) => void): Unsubscribe;
     /** Settings the main process changed itself (the accounts' ratings sync): read them again. */
@@ -578,6 +584,24 @@ export type ChaturangaApi = {
      * the app to the front. Nothing where the system has no notifications.
      */
     notify(alert: BroadcastAlert): Promise<void>;
+    /** The Lichess streamers live now (kept a minute or two: Lichess limits anonymous requests). */
+    liveStreamers(): Promise<BroadcastStreamer[]>;
+    /**
+     * Plays `stream` in the panel (replacing one already playing), hidden until `placeStream` gives
+     * it an area. Changes arrive as `onBroadcastPlayer` events.
+     */
+    playStream(stream: BroadcastStream): Promise<void>;
+    placeStream(placement: BroadcastStreamPlacement): Promise<void>;
+    /** Moves the playing stream into a small window kept above the others. */
+    popOutStream(): Promise<void>;
+    /**
+     * Moves the popped-out stream back into the panel, still playing (closing its window does the
+     * same); it stops when no panel places it soon after.
+     */
+    dockStream(): Promise<void>;
+    closeStream(): Promise<void>;
+    /** Opens the stream's page (YouTube or Twitch) in the browser. */
+    openStreamPage(stream: BroadcastStream): Promise<void>;
   };
 
   /**
