@@ -368,6 +368,11 @@ test("a board move is staged, explained and added as one undoable edit; leaving 
   await tree.getByRole("button", { name: "Bc4", exact: true }).click();
   await clickSquare(page, "g8");
   await clickSquare(page, "f6");
+  // White's reply only once the board has taken Black's move (a click before it is lost).
+  await expect(tree.getByRole("button", { name: "Nf6", exact: true })).toHaveAttribute(
+    "aria-current",
+    "step"
+  );
   await clickSquare(page, "f3");
   await clickSquare(page, "g5");
   await expect(tree.getByRole("button", { name: "Ng5", exact: true })).toHaveAttribute(
