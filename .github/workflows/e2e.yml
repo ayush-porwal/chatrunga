@@ -3,8 +3,9 @@ name: e2e
 # persistence across a restart, positions, puzzles (scan worker), offline analysis — on Linux,
 # Windows and macOS, against the packaged app (what ships: asar, packaged paths, bundled engines).
 # On every pull request whatever its base (stacked ones too, so nothing reaches main unrun; a
-# docs-only change skips them), nightly on main when it has new commits, and on demand. macOS, the
-# slowest runner, splits the journeys over three shards so it finishes with the others.
+# docs-only change skips them), nightly on main when it has new commits, and on demand. The
+# journeys are split over shards run side by side: two on Linux and Windows, three on macOS (the
+# slowest runner), so every OS finishes in a few minutes.
 # The timing benchmarks (tagged @perf) run nightly and on a full dispatch, last, in a step of their
 # own that reports but doesn't fail the run.
 #
@@ -79,16 +80,29 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Linux
-            id: Linux
+          # The benchmarks run on each OS's first shard only (they're the whole step, not split).
+          - name: Linux 1/2
+            id: Linux-1
             os: ubuntu-latest
             target: --linux
+            shard: 1/2
             perf: true
-          - name: Windows
-            id: Windows
+          - name: Linux 2/2
+            id: Linux-2
+            os: ubuntu-latest
+            target: --linux
+            shard: 2/2
+          - name: Windows 1/2
+            id: Windows-1
             os: windows-latest
             target: --win
+            shard: 1/2
             perf: true
+          - name: Windows 2/2
+            id: Windows-2
+            os: windows-latest
+            target: --win
+            shard: 2/2
           # Packaged for the runner's own CPU only (releases build arm64 and x64). No benchmarks:
           # their bounds are absolute numbers calibrated on the Linux and Windows runners.
           - name: macOS 1/3
