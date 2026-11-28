@@ -270,13 +270,17 @@ test("feedback for a wrong move survives a refused write and shows in practice",
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  // The first card is 1. e4's: a wrong 1. d4 is graded with the feedback.
+  // The first card is 1. e4's: a wrong 1. d4 is refused with the move to play and the feedback
+  // saved for d4 (not 1... e5's "Knight first").
   await practise(page);
   await expectFreshSession(page, 3);
   await clickSquare(page, "d2");
   await clickSquare(page, "d4");
-  await expect(practicePanel(page)).toContainText("This move is outside your repertoire.");
+  await expect(practicePanel(page)).toContainText(
+    "Not 1.d4. Your move here is 1.e4. Play it to continue."
+  );
   await expect(practicePanel(page)).toContainText("We open with 1.e4");
+  await expect(practicePanel(page)).not.toContainText("Knight first");
 });
 
 test("a variation is promoted with P and the promotion undone and redone from the keyboard", async ({

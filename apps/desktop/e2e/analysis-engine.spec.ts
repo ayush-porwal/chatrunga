@@ -265,8 +265,9 @@ test("an engine game in progress shows its opponent's row but none of its search
   });
   const panel = page.getByRole("region", { name: "Engine" });
   await expect(panel.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
-  // Its score, best move and line would be outside help: no lines at all.
+  // Its score, best move and line would be outside help: no lines at all, nor the +0.30 it found.
   await expect(panel.getByRole("list")).toHaveCount(0);
+  await expect(panel).not.toContainText("+0.30");
 
   await page.getByRole("button", { name: "Resign" }).click();
   // Decided, its lines block is back (empty until analysis runs).

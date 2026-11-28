@@ -186,7 +186,8 @@ test("Back from a chapter whose edits can't be saved stays on it", async ({ laun
   await chapter("Scotch").click();
   await expect(chapter("Scotch")).toHaveAttribute("aria-current", "true");
 
-  // Every save of the chapter now fails; a new move (1.d4) makes an edit to save.
+  // Every save of the chapter now fails; a new move (1.d4), added to the chapter, makes an edit
+  // to save.
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler("repertoires:saveChapter");
     ipcMain.handle("repertoires:saveChapter", () => {
@@ -195,6 +196,10 @@ test("Back from a chapter whose edits can't be saved stays on it", async ({ laun
   });
   await clickSquare(page, "d2");
   await clickSquare(page, "d4");
+  // A board move is only staged beside the chapter (nothing to save yet); Add makes it an edit.
+  const newMoves = studyPanel(page).getByRole("status", { name: "New moves" });
+  await expect(newMoves).toContainText("1.d4");
+  await newMoves.getByRole("button", { name: "Add 1 move", exact: true }).click();
   await expect(studyPanel(page)).toContainText("E2E simulated chapter write failure");
 
   await back(page).click();
