@@ -606,6 +606,8 @@ export async function closeApp(
   // Windows `app.process()` is the shell that started Electron): all of them are listed, then
   // killed.
   const processes = pid === undefined ? [] : processTree(pid);
+  // Where a stuck process is waiting, before it goes: each of its threads' native stack.
+  const stacks = pid === undefined ? "" : nativeStacks(pid);
   if (pid !== undefined) killProcesses([pid, ...processes.map((entry) => entry.pid)]);
   await closed;
   const listed = processes
@@ -616,8 +618,29 @@ export async function closeApp(
     : `The app hadn't finished quitting ${quitTimeoutMs / 1000} s after it was asked to`;
   throw new Error(
     `${what}, so it was killed.\nIts processes then:\n${listed || "(none)"}` +
-      (await quitDiagnostics(app))
+      (await quitDiagnostics(app, stacks))
   );
+}
+
+/**
+ * Every thread's native stack in process `pid`, sampled for two seconds (macOS's `sample`): what a
+ * process that quit but never exited is waiting on. "" where there is no such tool (Linux, Windows:
+ * the hang has only been seen on macOS) or the sample fails.
+ */
+function nativeStacks(pid: number): string {
+  if (process.platform !== "darwin") return "";
+  const file = join(tmpdir(), `chaturanga-e2e-sample-${pid}.txt`);
+  const sampled = spawnSync("sample", [String(pid), "2", "-mayDie", "-file", file], {
+    stdio: "ignore",
+    timeout: 20_000
+  });
+  try {
+    return sampled.status === 0 ? readFileSync(file, "utf8") : "";
+  } catch {
+    return "";
+  } finally {
+    rmSync(file, { force: true });
+  }
 }
 
 /** Kills a stuck app's processes; on Windows with their children (`taskkill /T`). */
@@ -703,7 +726,7 @@ function processTree(root: number): { pid: number; parent: number; command: stri
 }
 
 /** The dialogs and the log of a launch that hung quitting, attached to the running test. */
-async function quitDiagnostics(app: ElectronApplication): Promise<string> {
+async function quitDiagnostics(app: ElectronApplication, stacks = ""): Promise<string> {
   const launch = launches.get(app);
   if (!launch) return "";
   const read = (name: string) => {
@@ -717,7 +740,8 @@ async function quitDiagnostics(app: ElectronApplication): Promise<string> {
   const dialogs = read(DIALOG_LOG).trim();
   const attachments: [string, string][] = [
     ["main.log", log],
-    ["console", launch.output.join("\n")]
+    ["console", launch.output.join("\n")],
+    ["native stacks", stacks]
   ];
   try {
     for (const [name, body] of attachments)
@@ -726,7 +750,8 @@ async function quitDiagnostics(app: ElectronApplication): Promise<string> {
     // Not inside a test: the message below still says it.
   }
   const tail = log.trimEnd().split("\n").slice(-30).join("\n");
-  return `\nDialogs shown:\n${dialogs || "(none)"}\nThe end of main.log:\n${tail || "(empty)"}`;
+  const sampled = stacks ? "\nIts threads' native stacks are attached (native stacks)." : "";
+  return `\nDialogs shown:\n${dialogs || "(none)"}\nThe end of main.log:\n${tail || "(empty)"}${sampled}`;
 }
 
 /**
