@@ -48,5 +48,6 @@
       "project": ["src/**/*.ts"]
     }
   },
-  "ignoreBinaries": ["typecheck"]
+  // `sample`: macOS's own stack sampler, which the e2e harness runs on an app stuck exiting.
+  "ignoreBinaries": ["typecheck", "sample"]
 }
