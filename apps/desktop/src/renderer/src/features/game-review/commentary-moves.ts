@@ -1,7 +1,7 @@
 import { applySan, fenAfterUci } from "@chaturanga/shared/chess/position";
 import { isSquare } from "@chaturanga/shared/chess/square";
 import type { MoveNode, Square } from "@chaturanga/shared/types/chess";
-import type { MoveReview } from "@chaturanga/shared/types/engine";
+import type { AnalysisLine, MoveReview } from "@chaturanga/shared/types/engine";
 import { uciToSan } from "./review-utils";
 
 /**
@@ -53,11 +53,31 @@ type ResolvedCommentaryMove = MoveNavigationTarget & {
   fenAfter: string;
 };
 
+/** An engine line as the resolver reads it: its rank and moves (UCI). */
+type ResolverLine = Pick<AnalysisLine, "multipv" | "pv">;
+
+/**
+ * What the resolver reads of the move a commentary is about: a review's MoveReview, or a followed
+ * broadcast move's facts (its commentary card) with the engine lines it was explained with.
+ */
+export type CommentaryMoveFacts = Pick<
+  MoveReview,
+  | "nodeId"
+  | "ply"
+  | "fenBefore"
+  | "fenAfter"
+  | "playedMove"
+  | "bestMove"
+  | "bestLine"
+  | "moverPrediction"
+  | "humanPredictions"
+> & { topLines: readonly ResolverLine[]; replyLines?: readonly ResolverLine[] };
+
 export type CommentaryMoveContext = {
-  /** The reviewed move the commentary is about. */
-  move: MoveReview;
+  /** The move the commentary is about. */
+  move: CommentaryMoveFacts;
   /** Every reviewed move of the game (used for the older "reply = next ply's best line" fallback). */
-  moves: readonly MoveReview[];
+  moves: readonly Pick<MoveReview, "ply" | "fenBefore" | "bestLine">[];
   moveTree: readonly MoveNode[];
 };
 
@@ -207,7 +227,10 @@ function looksLikeSquareReference(prose: string, start: number, end: number): bo
  * The engine's best continuation for the opponent after the played move: the stored `replyLines`
  * (newer reviews) or, for older reviews, the next ply's best line when it starts from `fenAfter`.
  */
-export function replyLineUcis(move: MoveReview, moves: readonly MoveReview[]): string[] {
+export function replyLineUcis(
+  move: CommentaryMoveFacts,
+  moves: CommentaryMoveContext["moves"]
+): string[] {
   const stored = move.replyLines?.find((line) => line.multipv === 1) ?? move.replyLines?.[0];
   if (stored?.pv.length) return stored.pv;
   const next = moves.find((item) => item.ply === move.ply + 1);
@@ -295,7 +318,7 @@ function gameMainline(moveTree: readonly MoveNode[]) {
  * first), else on its own from its parent.
  */
 function playedPasses(
-  move: MoveReview,
+  move: CommentaryMoveFacts,
   mainline: CandidateLine,
   playedIndex: number,
   parentId: string | null
@@ -322,7 +345,7 @@ function playedPasses(
 type Candidate = { kind: LineKind; line: CandidateLine };
 
 /** The engine's lines from before the move (its parent): the best line, then each other one. */
-function engineCandidates(move: MoveReview, parentId: string): Candidate[] {
+function engineCandidates(move: CommentaryMoveFacts, parentId: string): Candidate[] {
   const fromParent = (ucis: readonly string[]) =>
     lineFromUcis(parentId, move.ply - 1, move.fenBefore, ucis);
   const best = move.bestLine.length ? move.bestLine : move.bestMove ? [move.bestMove] : [];
@@ -338,7 +361,7 @@ function engineCandidates(move: MoveReview, parentId: string): Candidate[] {
 
 /** The engine's other replies to the played move (its node), after the reply line itself. */
 function otherReplyCandidates(
-  move: MoveReview,
+  move: CommentaryMoveFacts,
   nodeId: string,
   reply: readonly string[]
 ): Candidate[] {
@@ -356,7 +379,7 @@ function otherReplyCandidates(
  * Maia's human moves from before the move (its parent): the top five at the mover's rating (Maia
  * 3), then at each rating of the curve, each move once.
  */
-function humanCandidates(move: MoveReview, parentId: string): Candidate[] {
+function humanCandidates(move: CommentaryMoveFacts, parentId: string): Candidate[] {
   const predictions = [
     ...(move.moverPrediction ? [move.moverPrediction] : []),
     ...(move.humanPredictions ?? [])

@@ -85,6 +85,7 @@ const SETTING_CHECKS: { [K in keyof AppSettings]: Check<AppSettings[K]> } = {
   reviewSearchTimeMs: number(10, 600_000),
   reviewUseMaia: bool,
   reviewCommentaryEnabled: bool,
+  broadcastCommentaryAuto: bool,
   reviewCommentaryProvider: oneOf("openrouter"),
   reviewCommentaryDetail: oneOf("concise", "balanced", "detailed"),
   playerRatings: isPlayerRatings,

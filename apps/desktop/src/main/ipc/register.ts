@@ -573,33 +573,58 @@ function registerCommentaryIpc(): void {
       report
     });
   });
-  // A finished puzzle's explanation; the renderer cancels it when the user moves to another puzzle.
-  const puzzleRequests = new Map<string, AbortController>();
-  ipcMain.handle("commentary:explainPuzzle", async (_event, input: unknown) => {
-    const fields = asObject(input, "puzzle explanation");
-    const requestId = asId(fields.requestId, "request id");
+  // On-demand requests (a finished puzzle's explanation, a broadcast move's commentary), each
+  // cancelled by its id when the user moves on.
+  const requests = new Map<string, AbortController>();
+  const cancellable = async <T>(requestId: string, work: (signal: AbortSignal) => Promise<T>) => {
     // Registered before the coach loads, so a cancel sent meanwhile still reaches this request.
     const controller = new AbortController();
-    puzzleRequests.get(requestId)?.abort();
-    puzzleRequests.set(requestId, controller);
+    requests.get(requestId)?.abort();
+    requests.set(requestId, controller);
     try {
+      return await work(controller.signal);
+    } finally {
+      if (requests.get(requestId) === controller) requests.delete(requestId);
+    }
+  };
+  const cancel = (requestId: unknown) => requests.get(asId(requestId, "request id"))?.abort();
+  ipcMain.handle("commentary:explainPuzzle", async (_event, input: unknown) => {
+    const fields = asObject(input, "puzzle explanation");
+    return cancellable(asId(fields.requestId, "request id"), async (signal) => {
       const commentary = await coach();
       const payload = commentary.parsePuzzleExplanationPayload(fields.payload);
       const store = getOpenRouterConfigStore();
       const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
       if (config.hasApiKey && !apiKey)
         return { explanation: null, error: commentary.UNREADABLE_API_KEY_ERROR };
-      return await commentary.explainPuzzleWithOpenRouter(payload, {
+      return commentary.explainPuzzleWithOpenRouter(payload, {
         apiKey,
         model: config.model,
-        signal: controller.signal
+        signal
       });
-    } finally {
-      if (puzzleRequests.get(requestId) === controller) puzzleRequests.delete(requestId);
-    }
+    });
   });
   ipcMain.handle("commentary:cancelPuzzleExplanation", (_event, requestId: unknown) => {
-    puzzleRequests.get(asId(requestId, "request id"))?.abort();
+    cancel(requestId);
+  });
+  ipcMain.handle("commentary:explainBroadcastMove", async (_event, input: unknown) => {
+    const fields = asObject(input, "broadcast move commentary");
+    return cancellable(asId(fields.requestId, "request id"), async (signal) => {
+      const commentary = await coach();
+      const payload = commentary.parseBroadcastCommentaryPayload(fields.payload);
+      const store = getOpenRouterConfigStore();
+      const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
+      if (config.hasApiKey && !apiKey)
+        return { commentary: null, error: commentary.UNREADABLE_API_KEY_ERROR };
+      return commentary.explainBroadcastMoveWithOpenRouter(payload, {
+        apiKey,
+        model: config.model,
+        signal
+      });
+    });
+  });
+  ipcMain.handle("commentary:cancelBroadcastMove", (_event, requestId: unknown) => {
+    cancel(requestId);
   });
 }
 

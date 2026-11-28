@@ -35,6 +35,7 @@ import { ADD_NEEDS_SAVE, captureBoardSource } from "../features/repertoire/board
 import { useAddToRepertoireStore } from "../stores/add-to-repertoire-store";
 import { useAppNoticeStore } from "../stores/app-notice-store";
 import { useBoardSettingsStore } from "../stores/board-settings-store";
+import { useBroadcastStore } from "../stores/broadcast-store";
 import { useGameStore } from "../stores/game-store";
 import { useReviewStore } from "../stores/review-store";
 import { useDisplayedReviewMoves } from "../stores/review-validity";
@@ -48,12 +49,19 @@ const ReviewCharts = lazy(() =>
     default: module.ReviewCharts
   }))
 );
+// A followed broadcast game's AI commentary loads with the game.
+const BroadcastCommentary = lazy(() =>
+  import("../features/broadcast-commentary/BroadcastCommentary").then((module) => ({
+    default: module.BroadcastCommentary
+  }))
+);
 
 /**
  * The game view (free board, Analysis, engine and Lichess games, Puzzle) rendered through the shared board
  * workspace — same geometry as Game review. Title-bar tabs: Moves · Library (a puzzle has only
  * Moves, its card atop the moves). Moves: the engine block fixed on top (not while a puzzle is
- * being solved: it would give the answer away), then the move tree, scrolling on its own.
+ * being solved: it would give the answer away), a followed broadcast game's AI commentary of the
+ * move on the board, then the move tree, scrolling on its own.
  * Footer: the charts, then move navigation.
  */
 export const GameWorkspace = memo(function GameWorkspace({
@@ -84,6 +92,8 @@ export const GameWorkspace = memo(function GameWorkspace({
   // re-renders them and not the whole workspace (tabs, panel, puzzle card).
   const panelId = useId();
   const puzzleTabs = usePuzzleTabs();
+  const board = useGameStore((state) => state.board);
+  const followed = useBroadcastStore((state) => state.follow?.board === board);
   const shownTab = availableSideTab(sideTab, puzzleTabs);
   // Kept here so the Library's filter and search outlive a visit to Moves.
   const libraryView = useLibraryView();
@@ -121,6 +131,13 @@ export const GameWorkspace = memo(function GameWorkspace({
               onStartAnalysis={onStartAnalysis}
               onStopAnalysis={onStopAnalysis}
             />
+          ) : null}
+          {/* A followed broadcast game: the AI commentary of the move on the board, laid out as the
+              engine's section. */}
+          {followed ? (
+            <Suspense fallback={null}>
+              <BroadcastCommentary />
+            </Suspense>
           ) : null}
           {/* A puzzle card taller than the panel (a short window, an explanation) scrolls with the
               moves rather than running under the footer. The tree's header sits right under the

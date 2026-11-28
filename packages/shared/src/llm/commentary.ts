@@ -510,10 +510,14 @@ function describeValidationFailure(
   }
 }
 
-/** User-turn text for the single retry after a rejected answer. */
+/**
+ * User-turn text for the single retry after a rejected answer. `answerShape` is the JSON object
+ * the task asks for (the coach's headline and body by default).
+ */
 export function buildRetryMessage(
   failure: CommentaryValidationFailure,
-  payload?: Pick<ReviewInsightPayload, "commentaryDetail">
+  payload?: Pick<ReviewInsightPayload, "commentaryDetail">,
+  answerShape = '{"headline": "...", "body": "..."}'
 ): string {
-  return `PREVIOUS RESPONSE WAS INVALID. Fix the problem described below and answer again with only the JSON object.\nProblem: ${describeValidationFailure(failure, payload)}\nRewrite the whole answer with that fixed, keeping the same facts, and return only the JSON object {"headline": "...", "body": "..."}.`;
+  return `PREVIOUS RESPONSE WAS INVALID. Fix the problem described below and answer again with only the JSON object.\nProblem: ${describeValidationFailure(failure, payload)}\nRewrite the whole answer with that fixed, keeping the same facts, and return only the JSON object ${answerShape}.`;
 }

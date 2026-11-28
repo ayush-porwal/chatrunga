@@ -24,6 +24,7 @@ import type {
 import type {
   AnalysePositionsInput,
   AnalysePositionsResult,
+  BroadcastMoveCommentary,
   CreateEngineInput,
   EngineBestMove,
   EngineConfig,
@@ -62,6 +63,7 @@ import type { UpdateState } from "../types/updates";
 import type {
   LichessAiChallengeInput,
   LichessChallenge,
+import type { BroadcastCommentaryPayload } from "../schemas/broadcast-commentary";
   LichessChallengeInput,
   LichessEvent,
   LichessPlayingGame,
@@ -230,6 +232,19 @@ export type ExplainPuzzleResult = {
  * Window translucency ("glass"): macOS vibrancy behind the sidebar and titlebar. The renderer
  * mirrors `active` as the `glass` class on <html>, which makes the chrome surfaces translucent.
  */
+export type ExplainBroadcastMoveInput = {
+  /** Cancels it through `commentary.cancelBroadcastMove`. */
+  requestId: string;
+  payload: BroadcastCommentaryPayload;
+};
+
+export type ExplainBroadcastMoveResult = {
+  commentary: BroadcastMoveCommentary | null;
+  /** A safe, user-facing reason when there is no commentary (null when it was cancelled). */
+  error: string | null;
+  cancelled?: boolean;
+};
+
 export type WindowGlassState = {
   /** The platform can show it (macOS). */
   supported: boolean;
@@ -470,6 +485,9 @@ export type ChaturangaApi = {
   /** Optional usage analytics (docs/telemetry.md); the renderer only reports a few interactions. */
   telemetry: {
     status(): Promise<TelemetryStatus>;
+    /** Commentates one move of a followed broadcast game (one grounded answer; never saved). */
+    explainBroadcastMove(input: ExplainBroadcastMoveInput): Promise<ExplainBroadcastMoveResult>;
+    cancelBroadcastMove(requestId: string): Promise<void>;
     /**
      * Fire-and-forget: main validates and may ignore it (a repeat). Resolves whether collection is
      * on, so the renderer doesn't spend its throttles on reports nobody records.

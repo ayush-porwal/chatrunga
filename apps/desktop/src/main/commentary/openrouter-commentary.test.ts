@@ -4,8 +4,10 @@ import type { PuzzleInsightPayload } from "@chaturanga/shared/schemas/puzzle-ins
 import {
   NO_API_KEY_ERROR,
   type CommentaryReport,
+  explainBroadcastMoveWithOpenRouter,
   explainPuzzleWithOpenRouter,
   generateOpenRouterCommentary,
+  parseBroadcastCommentaryPayload,
   parseCommentaryPayloads,
   parsePuzzleExplanationPayload
 } from "./openrouter-commentary";
@@ -409,5 +411,106 @@ describe("explainPuzzleWithOpenRouter", () => {
     expect(() =>
       parsePuzzleExplanationPayload({ ...puzzlePayload(), outcome: "failed_wrong_move" })
     ).toThrow(/mistake is required for failed_wrong_move/);
+  });
+});
+
+/** 3...a6 in a Ruy Lopez, as the Commentary tab sends it. */
+function broadcastPayload() {
+  return parseBroadcastCommentaryPayload({
+    schemaVersion: 1,
+    players: {
+      white: { name: "Carlsen, Magnus", title: "GM", rating: 2830 },
+      black: { name: "Gukesh D", title: "GM", rating: 2790 }
+    },
+    move: {
+      moveNumberSan: "3...",
+      san: "a6",
+      uci: "a7a6",
+      mover: "black",
+      fenBefore: "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+      fenAfter: "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4"
+    },
+    recentMoves: [{ moveNumberSan: "3.", san: "Bb5" }],
+    engine: { before: "equal", after: "equal", replyLineSan: ["Ba4", "Nf6"] }
+  });
+}
+
+const BROADCAST_ANSWER = JSON.stringify({
+  body: "Gukesh asks the bishop on b5 where it is going with a6, and Ba4 keeps the balance."
+});
+
+describe("explainBroadcastMoveWithOpenRouter", () => {
+  it("sends the commentator prompt and returns the validated commentary", async () => {
+    const fetchImpl = vi.fn<FetchLike>().mockResolvedValue(completion(BROADCAST_ANSWER));
+    const result = await explainBroadcastMoveWithOpenRouter(broadcastPayload(), {
+      apiKey: "unit-test-key",
+      model: "openai/test-model",
+      fetchImpl,
+      now: () => 7
+    });
+    const init = fetchImpl.mock.calls[0][1];
+    const body = JSON.parse(bodyText(init)) as { messages: { content: string }[] };
+    expect(body.messages[0].content).toContain("live broadcast");
+    expect(body.messages[1].content).toContain("Commentate 3... a6 by Gukesh D");
+    expect(sentSettings(init)).toStrictEqual(uncapped("openai/test-model"));
+    expect(result).toStrictEqual({
+      commentary: {
+        prose: expect.stringContaining("Ba4") as string,
+        providerModel: "openai/test-model",
+        generatedAt: 7
+      },
+      error: null
+    });
+  });
+
+  it("retries once with a body-only correction, then reports an ungrounded answer", async () => {
+    const bad = JSON.stringify({ body: "Carlsen can now play Bxc6 and win a pawn." });
+    const fetchImpl = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(completion(bad))
+      .mockResolvedValueOnce(completion(BROADCAST_ANSWER));
+    const retried = await explainBroadcastMoveWithOpenRouter(broadcastPayload(), {
+      apiKey: "unit-test-key",
+      fetchImpl
+    });
+    expect(fetchImpl.mock.calls[1][1]?.body).toContain("You wrote the move Bxc6");
+    expect(fetchImpl.mock.calls[1][1]?.body).toContain('{\\"body\\": \\"...\\"}');
+    expect(retried.commentary?.prose).toContain("Ba4");
+
+    const always = vi.fn().mockImplementation(async () => completion(bad));
+    expect(
+      await explainBroadcastMoveWithOpenRouter(broadcastPayload(), {
+        apiKey: "unit-test-key",
+        fetchImpl: always
+      })
+    ).toStrictEqual({ commentary: null, error: expect.stringContaining("didn't match") as string });
+  });
+
+  it("is cancelled by its signal, and needs a key before any provider call", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchImpl = vi.fn();
+    expect(
+      await explainBroadcastMoveWithOpenRouter(broadcastPayload(), {
+        apiKey: "unit-test-key",
+        fetchImpl,
+        signal: controller.signal
+      })
+    ).toStrictEqual({ commentary: null, error: null, cancelled: true });
+    expect(
+      await explainBroadcastMoveWithOpenRouter(broadcastPayload(), { apiKey: null, fetchImpl })
+    ).toStrictEqual({ commentary: null, error: NO_API_KEY_ERROR });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("validates the payload at the boundary", () => {
+    const valid = broadcastPayload();
+    expect(() =>
+      parseBroadcastCommentaryPayload({ ...valid, move: { ...valid.move, uci: "a7" } })
+    ).toThrow(/"uci"/);
+    expect(() => parseBroadcastCommentaryPayload({ ...valid, schemaVersion: 2 })).toThrow(
+      /"schemaVersion"/
+    );
+    expect(() => parseBroadcastCommentaryPayload("3...a6")).toThrow(/Expected object/);
   });
 });
