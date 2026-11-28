@@ -19,7 +19,7 @@ const TOUR = {
   url: "https://lichess.org/broadcast/knight-invitational/I0twtRcA",
   tier: 5,
   dates: [1789845989705, 1790845989705],
-  image: "https://image.lichess1.org/display?path=relay:I0twtRcA.jpg"
+  image: "https://image.lichess.org/display?fmt=webp&path=I0twtRcA.webp"
 };
 
 const ROUND = {
@@ -59,10 +59,19 @@ describe("broadcast lists and tournaments", () => {
     const page = normalizeTopPage({
       active: [
         { tour: TOUR },
-        { tour: { ...TOUR, id: "Elsewher", image: "https://example.com/banner.jpg" } }
+        {
+          tour: { ...TOUR, id: "OldHost1", image: "https://image.lichess1.org/display?path=a.jpg" }
+        },
+        { tour: { ...TOUR, id: "Elsewher", image: "https://example.com/banner.jpg" } },
+        { tour: { ...TOUR, id: "Lookalik", image: "https://image.lichess.org.example.com/a.jpg" } }
       ]
     });
-    expect(page.active.map((listing) => listing.tour.image)).toStrictEqual([TOUR.image, null]);
+    expect(page.active.map((listing) => listing.tour.image)).toStrictEqual([
+      TOUR.image,
+      "https://image.lichess1.org/display?path=a.jpg",
+      null,
+      null
+    ]);
   });
 
   it("reads a tournament's rounds and drops a default round it doesn't list", () => {
@@ -116,6 +125,27 @@ describe("a round's boards", () => {
       },
       expect.objectContaining({ id: "Finished", fen: START_FEN, thinkTimeSec: null, result: "½-½" })
     ]);
+    expect(detail.photos).toStrictEqual({});
+  });
+
+  it("keeps player photos by FIDE id from Lichess's image hosts only", () => {
+    const small = "https://image.lichess.org/display?h=100&path=a.webp";
+    const medium = "https://image.lichess.org/display?h=500&path=a.webp";
+    const detail = normalizeRoundDetail({
+      tour: TOUR,
+      round: ROUND,
+      games: [],
+      photos: {
+        "123": { small, medium, credit: "A. Photographer" },
+        "456": { small, medium: "https://example.com/b.webp" },
+        "789": { small: "https://example.com/c.webp", medium },
+        notAnId: { small, medium }
+      }
+    });
+    expect(detail.photos).toStrictEqual({
+      "123": { small, medium, credit: "A. Photographer" },
+      "456": { small, medium: null, credit: null }
+    });
   });
 
   it("reads standings, taking the first rating change and performance Lichess lists", () => {

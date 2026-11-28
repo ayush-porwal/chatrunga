@@ -25,7 +25,7 @@ export type BroadcastTour = {
   id: string;
   name: string;
   slug: string;
-  /** Banner image on Lichess's image host (https://image.lichess1.org/…), or null. */
+  /** Banner image on Lichess's image host (https://image.lichess.org/…), or null. */
   image: string | null;
   /** The organiser's description (Markdown), or null. */
   description: string | null;
@@ -105,10 +105,22 @@ export type BroadcastGame = {
   result: BroadcastResult;
 };
 
+/** A player's photo on Lichess's image host, as the tournament's organiser gave it. */
+export type BroadcastPlayerPhoto = {
+  /** About 100px square. */
+  small: string;
+  /** About 500px square, or null. */
+  medium: string | null;
+  /** Whom to credit for it, or null. */
+  credit: string | null;
+};
+
 export type BroadcastRoundDetail = {
   tour: BroadcastTour;
   round: BroadcastRound;
   games: BroadcastGame[];
+  /** Player photos by FIDE id (as a string); players without one are absent. */
+  photos: Partial<Record<string, BroadcastPlayerPhoto>>;
 };
 
 /** A player's line in a tournament's standings. */
