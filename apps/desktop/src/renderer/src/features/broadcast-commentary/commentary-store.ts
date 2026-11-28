@@ -158,16 +158,3 @@ export async function requestCommentary(
     patchEntry(key, requestId, { phase: "error", requestId: null, error: REQUEST_ERROR });
   }
 }
-
-/** The followed game's live position, as the Moves tab's commentary last saw it. */
-export type LiveTip = { gameId: string; board: number; tipId: string; length: number };
-
-/**
- * Whether the live line moved on by a move since `previous` was seen on the same board and game:
- * then its newest move is the one to explain. The first sight of a game (joining it mid-way, the
- * Moves tab opening) and a move taken back explain nothing; a burst of moves explains only its last.
- */
-export function isNewLiveMove(previous: LiveTip | null, next: LiveTip): boolean {
-  if (!previous || previous.gameId !== next.gameId || previous.board !== next.board) return false;
-  return next.tipId !== previous.tipId && next.length > 1 && next.length >= previous.length;
-}

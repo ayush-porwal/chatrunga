@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { GraduationCap, KeyRound, RefreshCw } from "lucide-react";
 import { defaultSettings } from "@chaturanga/shared/types/settings";
 import type { MoveNode } from "@chaturanga/shared/types/chess";
@@ -28,19 +28,17 @@ import {
 } from "./commentary-facts";
 import {
   cancelCommentary,
-  isNewLiveMove,
   requestCommentary,
   useBroadcastCommentaryStore,
   type CommentaryEntry,
-  type CommentaryLines,
-  type LiveTip
+  type CommentaryLines
 } from "./commentary-store";
 
 /**
  * The Moves tab's AI commentary of a broadcast game followed on the board: the commentator's note
  * on the move on the board (one of the game's own moves). With "Explain new moves" on (its own
- * setting, off by default) and an OpenRouter key, each live move is explained as it arrives
- * (turning it on explains the move on the board); off, nothing is explained.
+ * setting, off by default) and an OpenRouter key, the commentary follows the board: the move on
+ * it is explained (a new live move as it arrives, or one you step to); off, nothing is.
  * Another board or game cancels what is still being written; leaving the tab doesn't, and what was
  * written stays.
  */
@@ -82,23 +80,22 @@ function requestMove(nodeId: string, auto: boolean): void {
   });
 }
 
+/** How long a move stays on the board before it is explained (stepping through skips the rest). */
+const SETTLE_MS = 400;
+
 /**
- * With `autoOn`, explains each new live move as it arrives (only the newest of a burst; none of
- * the moves already there when the Moves tab opened). Cancels the game's running requests when the
+ * With `autoOn`, the commentary follows the board: the live move on it is explained once it has
+ * stayed there a moment (a new live move the board follows, or one you stepped to). A newer one
+ * cancels the explanation still running for the last. Cancels the game's running requests when the
  * game or board changes (not when the tab closes: their answers still land).
  */
-function useLiveCommentary(follow: BroadcastFollow, autoOn: boolean): void {
+function useLiveCommentary(follow: BroadcastFollow, autoOn: boolean, currentId: string | null) {
   const { gameId, board } = follow;
-  const tipId = follow.liveIds.at(-1) ?? "root";
-  const length = follow.liveIds.length;
-  const seen = useRef<LiveTip | null>(null);
-  // Before paint, so a new move shows as being written rather than flashing "Explain" first.
-  useLayoutEffect(() => {
-    const tip: LiveTip = { gameId, board, tipId, length };
-    const previous = seen.current;
-    seen.current = tip;
-    if (autoOn && isNewLiveMove(previous, tip)) requestMove(tipId, true);
-  }, [autoOn, board, gameId, length, tipId]);
+  useEffect(() => {
+    if (!autoOn || !currentId) return;
+    const timer = window.setTimeout(() => requestMove(currentId, true), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoOn, currentId]);
   // Another game or board cancels what is still being written. Only closing the tab doesn't: the
   // answer lands in the store and shows when you come back.
   useEffect(
@@ -138,14 +135,14 @@ function useCurrentLiveMove(follow: BroadcastFollow): MoveNode | null {
 function MoveCommentary({ follow }: { follow: BroadcastFollow }) {
   const { configReady, auto, hasKey, autoOn } = useCommentaryConfig();
   useEffect(() => watchPanelEngine(), []);
-  useLiveCommentary(follow, autoOn);
   const current = useCurrentLiveMove(follow);
+  useLiveCommentary(follow, autoOn, current?.id ?? null);
   const entry = useBroadcastCommentaryStore((state) =>
     current ? state.entries[commentaryKey(follow.gameId, current)] : undefined
   );
   if (!configReady && !entry) return null;
   // Laid out as the engine's section above it: a heading row (tile, name, status, the switch), then
-  // the move on the board's commentary as a line under it.
+  // the move on the board's commentary under it.
   return (
     <section
       aria-label="Commentary"
@@ -158,20 +155,11 @@ function MoveCommentary({ follow }: { follow: BroadcastFollow }) {
         <div className="grid min-w-0 flex-1 gap-px">
           <h3 className="truncate text-[0.9375rem] font-semibold text-fg">Commentary</h3>
           <p className="truncate text-xs text-fg-subtle">
-            {hasKey ? (auto ? "Explaining new moves" : "Off") : "Needs your OpenRouter API key"}
+            {hasKey ? (auto ? "Explaining moves" : "Off") : "Needs your OpenRouter API key"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {hasKey ? (
-            <AutoSwitch
-              on={auto}
-              onTurnOn={() => {
-                if (current && !entry) requestMove(current.id, false);
-              }}
-            />
-          ) : (
-            <AddKeyButton />
-          )}
+          {hasKey ? <AutoSwitch on={auto} /> : <AddKeyButton />}
         </div>
       </div>
       {current && entry ? <CommentaryLine entry={entry} node={current} /> : null}
@@ -180,30 +168,19 @@ function MoveCommentary({ follow }: { follow: BroadcastFollow }) {
 }
 
 /**
- * Each new move explained as it is played (its own setting, off by default). Turning it on also
- * explains the move on the board (`onTurnOn`), so it answers at once.
+ * The commentary follows the board's moves (its own setting, off by default). It shows the saved
+ * value: a write that fails leaves it as it was.
  */
-function AutoSwitch({ on, onTurnOn }: { on: boolean; onTurnOn: () => void }) {
+function AutoSwitch({ on }: { on: boolean }) {
   const update = useUpdateSettingMutation();
   return (
     <Switch
       checked={on}
-      aria-label="Explain new moves"
-      title="Explain new moves"
-      onCheckedChange={(value) => {
-        update.mutate({ key: "broadcastCommentaryAuto", value });
-        if (value) onTurnOn();
-      }}
+      disabled={update.isPending}
+      aria-label="Explain moves"
+      title="Explain moves"
+      onCheckedChange={(value) => update.mutate({ key: "broadcastCommentaryAuto", value })}
     />
-  );
-}
-
-/** The move a line is about, in the engine lines' pill shape. */
-function MovePill({ label }: { label: string }) {
-  return (
-    <span className="inline-flex h-6 min-w-14 items-center justify-center rounded-md bg-control px-2 font-mono text-[0.78125rem] font-semibold whitespace-nowrap text-fg">
-      {label}
-    </span>
   );
 }
 
@@ -220,8 +197,8 @@ function AddKeyButton() {
 }
 
 /**
- * The move's commentary as one of the engine's lines: the move in the pill, then its text (its
- * moves link to the board), the placeholder while it is written, or why it failed.
+ * The move on the board's commentary, as plain text under the heading (its moves link to the
+ * board), the placeholder while it is written, or why it failed.
  */
 function CommentaryLine({ entry, node }: { entry: CommentaryEntry; node: MoveNode }) {
   const moveTree = useGameStore((state) => state.moveTree);
@@ -237,15 +214,14 @@ function CommentaryLine({ entry, node }: { entry: CommentaryEntry; node: MoveNod
     [goToLine]
   );
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg py-1 pr-1 pl-1.5 text-[0.8125rem] leading-6">
-      <MovePill label={entry.label} />
+    <div className="px-0.5 pb-0.5">
       {entry.phase === "writing" ? (
-        <div className="grid gap-1.5 pt-1.5" role="status" aria-label="Writing commentary">
+        <div className="grid gap-2 py-1" role="status" aria-label="Writing commentary">
           <Skeleton className="h-3 w-full rounded" />
           <Skeleton className="h-3 w-4/5 rounded" />
         </div>
       ) : entry.phase === "ready" && entry.commentary ? (
-        <p className="min-w-0 animate-fade-in text-fg-secondary">
+        <p className="animate-fade-in text-sm leading-[1.65] text-pretty text-fg-secondary">
           <CommentaryProse
             prose={entry.commentary.prose}
             context={moveContext}
