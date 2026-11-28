@@ -2,9 +2,7 @@ import { engineDisplayName } from "@chaturanga/shared/engine/managed";
 import { useMemo, type ReactNode } from "react";
 import { CircleAlert, Cpu, Download, Lock, RotateCcw, Settings } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { formatScore } from "../game-review/review-score";
 import type { GoToLine } from "../game-review/MoveLinks";
-import { uciLineToSan } from "../game-review/review-utils";
 import { useGameStore } from "../../stores/game-store";
 import type { EngineConfig, EngineInfo, EngineStatus } from "@chaturanga/shared/types/engine";
 import { useAnalysisStore } from "../../stores/analysis-store";
@@ -22,18 +20,10 @@ import {
 } from "./live-analysis";
 import { isMaiaEngine } from "../play/engine-game";
 import { EngineAvatar } from "./EngineAvatar";
-import {
-  EngineLines,
-  FigurineSan,
-  useLineInteractions,
-  usePieceSetClass,
-  whiteScore,
-  type LinesPosition
-} from "./EngineLines";
+import { EngineLines, useLineInteractions, type LinesPosition } from "./EngineLines";
 import { Notice } from "@/components/ui/notice";
 import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
-import { StatCell, StatStrip } from "@/components/ui/stat-strip";
 import { cn } from "@/lib/utils";
 
 const goToLine: GoToLine = (target) => {
@@ -96,19 +86,14 @@ function useEngineReadout() {
   );
 }
 
-/** The principal line (with MultiPV the latest info can be line 2/3) and its best move in SAN. */
+/** The principal line (with MultiPV the latest info can be line 2/3) and its best move. */
 function usePrincipalLine(
-  fen: string,
   readout: Pick<ReturnType<typeof useEngineReadout>, "topLines" | "latestInfo" | "bestMove">
 ) {
   const { topLines, latestInfo, bestMove } = readout;
   const primary = topLines.find((line) => (line.multipv ?? 1) === 1) ?? latestInfo;
   const best = bestMove ?? primary?.pv?.[0] ?? null;
-  const bestSan = useMemo(
-    () => (best ? (uciLineToSan(fen, [best])[0] ?? null) : null),
-    [best, fen]
-  );
-  return { primary, best, bestSan };
+  return { primary, best };
 }
 
 /**
@@ -198,7 +183,7 @@ function EngineStatusPanelContent({
   // An engine game asks for one line; live analysis (running or stopped) for as many as its settings say.
   const reservedLines = engineGame ? 1 : analysisSettings.analysisLines;
   const interactions = useLineInteractions(fen);
-  const { primary, best } = usePrincipalLine(fen, readout);
+  const { primary, best } = usePrincipalLine(readout);
   const hasData = Boolean(latestInfo || topLines.length || best);
   const idle = searchStopped(status);
   // Nothing to analyse with: say so and point to Settings instead of an error with no way out.
@@ -475,7 +460,7 @@ function BoardEngine({
   const engine = useRowEngine(engineGame);
   const maiaName = useMaiaGameName(engine, engineGame);
   const interactions = useLineInteractions(fen);
-  const { primary, bestSan } = usePrincipalLine(fen, readout);
+  const { primary } = usePrincipalLine(readout);
   const failed = status === "error";
   // An engine game asks for one line; live analysis for as many as its settings say.
   const reservedLines = engineGame ? 1 : analysisSettings.analysisLines;
@@ -491,6 +476,9 @@ function BoardEngine({
             off={off}
             paused={paused ? pausedLabel(paused, board, primary) : null}
             depth={primary?.depth}
+            depthTarget={
+              analysisSettings.analysisLimit === "depth" ? analysisSettings.analysisDepth : null
+            }
           />
         </EngineHeading>
         <div className="flex shrink-0 items-center gap-2">
@@ -514,16 +502,6 @@ function BoardEngine({
       ) : null}
       {off || gameOn ? null : (
         <div className={cn("grid gap-2.5", failed && "opacity-45")}>
-          <EngineStats
-            primary={primary}
-            fen={fen}
-            depthTarget={
-              (analysing || paused) && analysisSettings.analysisLimit === "depth"
-                ? analysisSettings.analysisDepth
-                : null
-            }
-            bestSan={bestSan}
-          />
           <EngineLines
             position={position}
             lines={topLines}
@@ -622,13 +600,16 @@ function BoardEngineStatus({
   analysing,
   off,
   paused,
-  depth
+  depth,
+  depthTarget
 }: {
   status: EngineStatus;
   analysing: boolean;
   off: boolean;
   paused: string | null;
   depth: number | undefined;
+  /** The depth a depth-limited search goes to (null: limited otherwise). */
+  depthTarget: number | null;
 }) {
   if (status === "error")
     return (
@@ -648,56 +629,16 @@ function BoardEngineStatus({
           className="size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_rgb(143_182_111/0.2)] motion-safe:animate-pulse"
         />
         Analysing
+        {depth ? (
+          <span className="tabular-nums">
+            · depth {depth}
+            {depthTarget ? `/${depthTarget}` : ""}
+          </span>
+        ) : null}
       </>
     );
   return ENGINE_STATUS_WORDS[status];
 }
-
-/**
- * The engine's Depth (and the depth it searches to) / Score / Best strip, from the principal line
- * searched in `fen`.
- */
-function EngineStats({
-  primary,
-  fen,
-  depthTarget,
-  bestSan
-}: {
-  primary: EngineInfo | null | undefined;
-  fen: string;
-  depthTarget: number | null;
-  bestSan: string | null;
-}) {
-  const pieceSet = usePieceSetClass();
-  return (
-    // The board's piece set, so the best move's figurine is the board's piece.
-    <StatStrip className={cn("grid-cols-3", pieceSet)} style={FIGURINE_GRID_STYLE}>
-      <StatCell label="Depth">
-        {primary?.depth ?? "–"}
-        {depthTarget ? (
-          <span className="ml-0.5 text-xs font-medium text-fg-subtle">/{depthTarget}</span>
-        ) : null}
-      </StatCell>
-      <StatCell label="Score">
-        {primary?.score ? formatScore(whiteScore(primary.score, fen), 2) : "–"}
-      </StatCell>
-      <StatCell label="Best">
-        {bestSan ? (
-          // Read out (and found) as its SAN; the figurine is decorative.
-          <>
-            <span className="sr-only">{bestSan}</span>
-            <span aria-hidden="true">
-              <FigurineSan san={bestSan} />
-            </span>
-          </>
-        ) : (
-          "–"
-        )}
-      </StatCell>
-    </StatStrip>
-  );
-}
-const FIGURINE_GRID_STYLE = { display: "grid", containerType: "normal" } as const;
 
 /**
  * The Analysis switch: on while live analysis runs (the game store's analysis mode, which the
