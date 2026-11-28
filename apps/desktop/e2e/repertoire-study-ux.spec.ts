@@ -71,6 +71,14 @@ function seedSicilian(
 
 const studyPanel = (page: Page) => page.getByRole("complementary", { name: "Repertoire study" });
 const practicePanel = (page: Page) => page.getByRole("complementary", { name: "Practice" });
+/** A fresh session's counters: nothing due or done yet, `fresh` new positions to ask. */
+async function expectFreshSession(page: Page, fresh: number) {
+  const counter = (label: string) =>
+    practicePanel(page).getByText(label, { exact: true }).locator("xpath=following-sibling::span");
+  await expect(counter("Due")).toHaveText("0");
+  await expect(counter("New")).toHaveText(String(fresh));
+  await expect(counter("Done")).toHaveText("0");
+}
 const titlebar = (page: Page) => page.getByRole("banner", { name: "Titlebar" });
 /** The study footer's one-click fix when the chapter practises nothing. */
 const includeButton = (page: Page) =>
@@ -150,7 +158,7 @@ test("a chapter of reference moves says why, offers no dead buttons, and is prac
   // Practice now asks the four decisions (nothing is due: the new ones); the first is answered
   // on the board.
   await practiceButton(page).click();
-  await expect(practicePanel(page)).toContainText("1 of 4");
+  await expectFreshSession(page, 4);
   await clickSquare(page, "e2");
   await clickSquare(page, "e4");
   await expect(practicePanel(page).getByText("You played e4.")).toBeVisible();
@@ -214,37 +222,49 @@ test("practice explains a repertoire with nothing to practise and leads back to 
   ).toBeVisible();
 });
 
-test("an empty review explains itself and Learn new starts from the same screen", async ({
+/**
+ * Answers every new position of the repertoire once, as first sight shows it (set-up, not the
+ * journey): each comes back for review only later in the sitting.
+ */
+function learnEverything(page: Page) {
+  return page.evaluate(async (name) => {
+    const api = (window as unknown as { chaturanga: ChaturangaApi }).chaturanga.repertoires;
+    const [repertoire] = await api.list({ query: name });
+    const session = await api.startPractice({ repertoireId: repertoire.id, mode: "learn-new" });
+    for (const [index, card] of session.cards.entries()) {
+      if (!card.preview) throw new Error("expected a first-sight card");
+      await api.recordAttempt({
+        sessionId: session.sessionId,
+        queueItemId: card.queueItemId,
+        attemptId: `e2e-learn-${index}`,
+        uci: card.preview.uci
+      });
+    }
+    await api.endPractice(session.sessionId);
+    return session.cards.length;
+  }, REPERTOIRE);
+}
+
+test("an empty review explains itself, and Learn new from there says nothing is left to learn", async ({
   launch
 }) => {
   const { page } = await launch();
   await skipWelcome(page);
   await seedSicilian(page, { reference: false });
+  expect(await learnEverything(page)).toBe(4);
   await openStudy(page);
 
-  // Positions with no new cards (the repertoire settings): only due ones, and none is due yet.
-  await page.getByRole("button", { name: "Repertoire settings", exact: true }).click();
-  const settings = page.getByRole("dialog", { name: "Repertoire settings" });
-  await expect(settings.getByRole("radio", { name: "Positions", exact: true })).toHaveAttribute(
-    "aria-checked",
-    "true"
-  );
-  await settings.getByRole("spinbutton", { name: /^New cards/ }).fill("0");
-  await settings.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(settings).toBeHidden();
+  // Every position was just learned: none is due yet and none is new.
   await practiceButton(page).click();
   await expect(page.getByText("No reviews due", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Everything in this scope is scheduled for later.", { exact: false })
   ).toBeVisible();
-  // The settings it started with are a click away, as saved.
-  await page.getByRole("button", { name: "Practice settings", exact: true }).click();
-  await expect(settings.getByRole("spinbutton", { name: /^New cards/ })).toHaveValue("0");
-  await settings.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(settings).toBeHidden();
+  await expect(page.getByRole("status", { name: "Starting practice" })).toHaveCount(0);
 
+  // Learn new is offered from the same screen, and says why it has nothing to ask either.
   await page.getByRole("button", { name: "Learn new", exact: true }).click();
-  await expect(practicePanel(page)).toContainText("1 of 4");
+  await expect(page.getByText("Nothing new to learn", { exact: true })).toBeVisible();
 });
 
 test("rehearsing the chapter knows about paused decisions", async ({ launch }) => {

@@ -116,6 +116,14 @@ async function refuseInvoke(app: ElectronApplication, channel: string, message: 
 const titlebar = (page: Page) => page.getByRole("banner", { name: "Titlebar" });
 const studyPanel = (page: Page) => page.getByRole("complementary", { name: "Repertoire study" });
 const practicePanel = (page: Page) => page.getByRole("complementary", { name: "Practice" });
+/** A fresh session's counters: nothing due or done yet, `fresh` new positions to ask. */
+async function expectFreshSession(page: Page, fresh: number) {
+  const counter = (label: string) =>
+    practicePanel(page).getByText(label, { exact: true }).locator("xpath=following-sibling::span");
+  await expect(counter("Due")).toHaveText("0");
+  await expect(counter("New")).toHaveText(String(fresh));
+  await expect(counter("Done")).toHaveText("0");
+}
 
 async function openStudy(page: Page) {
   await sidebar(page).getByRole("button", { name: "Repertoire", exact: true }).click();
@@ -191,7 +199,7 @@ test("a paused decision is left out of practice, and resuming brings it back", a
 
   // Two of the chapter's three decisions: the first card is 2. Nf3's, after its lead-up.
   await practise(page);
-  await expect(practicePanel(page)).toContainText("1 of 2");
+  await expectFreshSession(page, 2);
   await practicePanel(page).getByRole("button", { name: "End session", exact: true }).click();
 
   await openStudy(page);
@@ -202,7 +210,7 @@ test("a paused decision is left out of practice, and resuming brings it back", a
   );
   await expect(titlebar(page)).toContainText("Saved");
   await practise(page);
-  await expect(practicePanel(page)).toContainText("1 of 3");
+  await expectFreshSession(page, 3);
 });
 
 test("feedback for a wrong move survives a refused write and shows in practice", async ({
@@ -264,7 +272,7 @@ test("feedback for a wrong move survives a refused write and shows in practice",
 
   // The first card is 1. e4's: a wrong 1. d4 is graded with the feedback.
   await practise(page);
-  await expect(practicePanel(page)).toContainText("1 of 3");
+  await expectFreshSession(page, 3);
   await clickSquare(page, "d2");
   await clickSquare(page, "d4");
   await expect(practicePanel(page)).toContainText("This move is outside your repertoire.");

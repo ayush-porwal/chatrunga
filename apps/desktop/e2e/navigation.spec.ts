@@ -178,7 +178,8 @@ test("Back from a chapter whose edits can't be saved stays on it", async ({ laun
   await page.getByRole("tab", { name: "Chapters", exact: true }).click();
   const list = page.getByRole("list", { name: "Chapters" });
   const chapter = (title: string) =>
-    list.getByRole("button", { name: new RegExp(`^${title} \\d+ moves?`) });
+    // "Italian C50 · Italian Game · 5 moves": the title, its detected opening, its size.
+    list.getByRole("button", { name: new RegExp(`^${title} .*\\d+ moves?$`) });
   // Two chapter steps, so Back's target is another chapter whatever the hub opened.
   await chapter("Italian").click();
   await expect(chapter("Italian")).toHaveAttribute("aria-current", "true");

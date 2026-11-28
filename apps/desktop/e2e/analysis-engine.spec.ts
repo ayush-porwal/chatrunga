@@ -265,10 +265,10 @@ test("an engine game in progress shows its opponent's row but none of its search
   });
   const panel = page.getByRole("region", { name: "Engine" });
   await expect(panel.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
-  // Its score, best move and line would be outside help.
-  await expect(panel.getByRole("button", { name: /^Go to / })).toHaveCount(0);
+  // Its score, best move and line would be outside help: no lines at all.
+  await expect(panel.getByRole("list")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Resign" }).click();
-  // Decided, its lines are back.
-  await expect(panel.getByRole("button", { name: /^Go to / }).first()).toBeVisible();
+  // Decided, its lines block is back (empty until analysis runs).
+  await expect(panel.getByRole("list")).toBeVisible();
 });

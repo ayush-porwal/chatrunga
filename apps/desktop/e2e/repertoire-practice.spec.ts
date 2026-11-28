@@ -130,7 +130,10 @@ test("practice shows an answer's notes only after grading, waits for Next, and r
   await expect(counter(panel, "New")).toHaveText("2");
   // Space is Next (focus is on the board, not on a button).
   await page.keyboard.press("Space");
-  await expect(panel.getByText("New · White practice (White) · Italian")).toBeVisible();
+  // The card's heading sits above the board.
+  await expect(
+    page.getByRole("region", { name: "Board" }).getByText("New · White practice (White) · Italian")
+  ).toBeVisible();
 
   // A wrong answer names the move to play, but keeps its comment and the position's explanation
   // hidden...
