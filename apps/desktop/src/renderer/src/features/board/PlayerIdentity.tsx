@@ -64,7 +64,7 @@ function PlayerPicture({
 /** A FIDE/Lichess title ("GM", "WIM", "BOT") before a player's name. */
 function TitleBadge({ title }: { title: string }) {
   return (
-    <span className="shrink-0 rounded-[4px] bg-mark-blunder/15 px-1 text-[0.6875rem] leading-4 font-bold text-mark-blunder">
+    <span className="grid h-4 shrink-0 place-items-center rounded-[4px] bg-mark-blunder/15 px-1 text-[0.6875rem] leading-none font-bold text-mark-blunder">
       {title}
     </span>
   );
@@ -107,26 +107,48 @@ export function ClockFace({
   );
 }
 
-/** The strip's text: title and name, then rating and hint beneath when there are any. */
+/** A federation's flag before the rating; gone when it doesn't load (an unknown code). */
+function FederationFlag({ src }: { src: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (failed === src) return null;
+  return (
+    <img
+      className="h-3 w-[1.125rem] shrink-0 rounded-[2px] object-cover"
+      src={src}
+      alt=""
+      decoding="async"
+      draggable={false}
+      onError={() => setFailed(src)}
+    />
+  );
+}
+
+/**
+ * The strip's text, two lines on one left edge: the title badge and name, then the flag, rating and
+ * hint beneath when there are any. Each line is one 1rem row, its items centred on it.
+ */
 function PlayerText({
   name,
   title,
+  flag,
   elo,
   hint
 }: {
   name: string;
   title: string | null;
+  flag: string | null;
   elo: string | null;
   hint: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col justify-center gap-px px-2.5 text-sm">
-      <span className="flex min-w-0 items-center gap-1.5">
+    <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-2.5">
+      <span className="flex h-4 min-w-0 items-center gap-1.5">
         {title ? <TitleBadge title={title} /> : null}
-        <span className="truncate leading-4 font-semibold text-fg">{name}</span>
+        <span className="truncate text-sm leading-4 font-semibold text-fg">{name}</span>
       </span>
-      {elo || hint ? (
-        <span className="flex min-w-0 items-center gap-1.5 text-xs leading-4 text-fg-subtle">
+      {flag || elo || hint ? (
+        <span className="flex h-4 min-w-0 items-center gap-1.5 text-xs leading-4 text-fg-subtle">
+          {flag ? <FederationFlag src={flag} /> : null}
           {elo ? <span className="shrink-0 tabular-nums">{elo}</span> : null}
           {hint ? <span className="truncate">{hint}</span> : null}
         </span>
@@ -138,7 +160,7 @@ function PlayerText({
 /**
  * One player strip joined to the board's top or bottom edge (BoardStage `attached`), like a
  * table's header and footer: the player's picture filling its square slot on the left, the title,
- * name and rating (with the hint), and the clock on the right when there is one. Fixed height
+ * name, flag and rating (with the hint), and the clock on the right when there is one. Fixed height
  * whether or not a clock is shown, so the board never shifts between modes. `clock` is a PGN clock
  * string or a ready clock element (the live <EngineClock>). Shared by the game board (BoardView)
  * and the game review board.
@@ -150,6 +172,7 @@ export const PlayerRow = memo(function PlayerRow({
   elo = null,
   title = null,
   photo = null,
+  flag = null,
   engine = null,
   you = false,
   hint = null,
@@ -164,6 +187,8 @@ export const PlayerRow = memo(function PlayerRow({
   title?: string | null;
   /** The player's photo (a broadcast's, on Lichess's image host), or null. */
   photo?: string | null;
+  /** The player's federation flag (a broadcast's), or null. */
+  flag?: string | null;
   engine?: EngineIdentity | null;
   you?: boolean;
   hint?: ReactNode;
@@ -179,7 +204,7 @@ export const PlayerRow = memo(function PlayerRow({
       )}
     >
       <PlayerPicture engine={engine} you={you} photo={photo} bot={title === "BOT"} />
-      <PlayerText name={name} title={title} elo={elo} hint={hint} />
+      <PlayerText name={name} title={title} flag={flag} elo={elo} hint={hint} />
       <div className="flex shrink-0 items-center pr-1.5">
         {typeof clock === "string" ? (
           clock ? (

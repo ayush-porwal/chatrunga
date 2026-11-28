@@ -515,8 +515,9 @@ export function BoardView() {
       edge={edge}
       title={broadcastSides?.[player.color].title}
       photo={broadcastSides?.[player.color].photo}
+      flag={broadcastSides?.[player.color].flag}
       color={player.color}
-      name={nameFor(player.color, player.name)}
+      name={broadcastSides?.[player.color].name ?? nameFor(player.color, player.name)}
       elo={player.elo}
       clock={
         liveClocks ? (
