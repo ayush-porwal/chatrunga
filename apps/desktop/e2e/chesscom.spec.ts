@@ -216,13 +216,14 @@ test("a chess.com account imports its games under their own source, in the libra
   const saved = picker.getByRole("list", { name: "Saved games" }).getByRole("listitem");
   await expect(saved).toHaveCount(3);
   await expect(saved.first().getByRole("img", { name: "Chess.com" })).toBeVisible();
-  // The refresh (only chess.com is connected) imports a game played since, newest on top.
+  // The refresh (only chess.com is connected) imports a game played since: imports list by play
+  // date, so it goes above the older ones, under the game reviewed (saved) just now.
   await serveNewGame(app, profile);
   const refresh = picker.getByRole("button", { name: "Refresh games from Chess.com", exact: true });
   await refresh.click();
   await expect(saved).toHaveCount(4, { timeout: 20_000 });
   await expect(
-    saved.first().getByRole("button", { name: "knight_rider vs ayush_p64", exact: true })
+    saved.nth(1).getByRole("button", { name: "knight_rider vs ayush_p64", exact: true })
   ).toBeVisible();
   await expect(refresh).toHaveAttribute("aria-busy", "false");
   // Search stays within the source.

@@ -2,7 +2,7 @@ import { bookPageOf, stripBookPage } from "@chaturanga/shared/books/book-page";
 import type { MoveNode } from "@chaturanga/shared/types/chess";
 import { ERROR_MARKS, type MoveReview } from "@chaturanga/shared/types/engine";
 import { uciLineSteps, type LineStep } from "../game-review/review-utils";
-import type { TreeModel, VariationRow } from "./move-tree-model";
+import { mainlinePath, type TreeModel, type VariationRow } from "./move-tree-model";
 
 /*
  * The move list's pure parts: each move's piece and bare SAN, the BEST line under a marked error,
@@ -90,14 +90,7 @@ export function bestLineText(moves: readonly BestLineMove[]): string {
  */
 export function scratchRowNodeId(nodes: readonly MoveNode[], originNodeId: string): string {
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const mainline = new Set<string>();
-  const root = nodes.find((node) => node.parentId === null);
-  for (
-    let cursor = root;
-    cursor && !mainline.has(cursor.id);
-    cursor = byId.get(cursor.children[0] ?? "")
-  )
-    mainline.add(cursor.id);
+  const mainline = new Set(mainlinePath(nodes).map((node) => node.id));
   const seen = new Set<string>();
   let cursor = byId.get(originNodeId);
   while (cursor && !mainline.has(cursor.id) && !seen.has(cursor.id)) {

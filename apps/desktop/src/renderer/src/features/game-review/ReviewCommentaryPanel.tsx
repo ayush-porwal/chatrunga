@@ -26,7 +26,7 @@ import { ScorePill } from "../analysis/EngineLines";
 import type { CommentaryMoveContext } from "./commentary-moves";
 import type { CommentaryStatus } from "./useGameReviewCommentary";
 import { CommentaryProse } from "./CommentaryProse";
-import { VariationAnchorNote, type GoToLine } from "./MoveLinks";
+import { VariationAnchorNote, type GoToLine, type VariationAnchor } from "./MoveLinks";
 import { ReviewMoveHeader, usePiecePanel } from "./ReviewMoveParts";
 import { isRapidNavigation } from "../board/board-motion";
 import "./review.css";
@@ -85,7 +85,7 @@ export function ReviewCommentaryPanel({
   /** Jump to a position (board, move tree and graph follow the game store). */
   onGoToLine?: GoToLine;
   /** Set while the board shows an unreviewed variation; `move` is then its nearest reviewed ancestor. */
-  variationAnchor: { label: string; onBack: () => void } | null;
+  variationAnchor: VariationAnchor | null;
   /** Set when the explanation was written before the current move marks (see useGameReviewCommentary). */
   rewrite: Rewrite | null;
 }) {
@@ -121,9 +121,7 @@ export function ReviewCommentaryPanel({
     <div key={move.nodeId} className={panel.className} style={panel.style}>
       <ReviewMoveHeader move={move} />
 
-      {variationAnchor ? (
-        <VariationAnchorNote label={variationAnchor.label} onBack={variationAnchor.onBack} />
-      ) : null}
+      {variationAnchor ? <VariationAnchorNote {...variationAnchor} /> : null}
 
       <EvalChange move={move} />
       <BestLine move={move} />

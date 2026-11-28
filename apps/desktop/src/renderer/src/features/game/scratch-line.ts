@@ -30,6 +30,23 @@ export function activeScratchLine(state: {
   return line.moves[line.index]?.fenAfter === state.currentFen ? line : null;
 }
 
+/**
+ * What the move buttons can do on a shown scratch line: Previous always (before its first move:
+ * the game move it hangs off), Next until its last move, Last to that move.
+ */
+export function scratchLineNavigation(line: ScratchLine): {
+  canPrevious: true;
+  canNext: boolean;
+  last: ScratchLine;
+} {
+  const lastIndex = line.moves.length - 1;
+  return {
+    canPrevious: true,
+    canNext: line.index < lastIndex,
+    last: { ...line, index: lastIndex }
+  };
+}
+
 /** The game move `steps` moves before `nodeId` (towards the start; it stops at the start). */
 export function nodeBefore(moveTree: readonly MoveNode[], nodeId: string, steps: number): string {
   const byId = new Map(moveTree.map((node) => [node.id, node]));
