@@ -75,16 +75,12 @@ export function unstartedGame(
 ): BroadcastLiveGame | null {
   const game = detail.games.find((item) => item.id === gameId);
   if (!game || game.lastMove !== null || game.result !== "*") return null;
+  // The summary's id, players, position, last move (none) and result (*), as the stream's.
   return {
-    id: game.id,
+    ...game,
     roundId: detail.round.id,
-    white: game.white,
-    black: game.black,
     initialFen: game.fen,
     moves: [],
-    fen: game.fen,
-    lastMove: null,
-    result: "*",
     headers: {
       event: detail.tour.name,
       round: detail.round.name,
