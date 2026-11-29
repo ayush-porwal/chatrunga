@@ -20,8 +20,8 @@ vi.mock("./engine-config", () => ({
 
 const { EngineManager } = await import("./engine-manager");
 
-/** A scripted engine logging the commands it receives to `log`. */
-function fakeEngine(id: string, log: string): void {
+/** A scripted engine logging the commands it receives to `log` (`mode`: see the fake's modes). */
+function fakeEngine(id: string, log: string, mode?: string): void {
   engines.set(id, {
     id,
     name: id,
@@ -29,7 +29,7 @@ function fakeEngine(id: string, log: string): void {
     workingDirectory: null,
     weightsPath: null,
     imagePath: null,
-    args: [FAKE, log],
+    args: mode ? [FAKE, log, mode] : [FAKE, log],
     protocol: "uci",
     runtime: "custom-uci",
     isAvailable: true,
@@ -117,6 +117,35 @@ describe("EngineManager with several engines analysing together", () => {
     expect(received("b")).toContain("quit");
     await expectEventually(() => threadsSent("a").at(-1) === "setoption name Threads value 2");
   });
+
+  it("an engine added again just after it closed starts once its last process has exited", async () => {
+    // Its process takes a while to exit (a network being freed).
+    fakeEngine("b", join(logDir, "b.txt"), "slow-exit");
+    await analyse("a", "a1");
+    await analyse("b", "b1");
+    await expectEventually(() => received("b").includes("go infinite"));
+    void manager.close("b");
+    await analyse("b", "b2");
+    await expectEventually(() => count("b", "go infinite") === 2);
+    const log = received("b");
+    expect(log.indexOf("exit")).toBeGreaterThan(-1);
+    expect(log.indexOf("exit")).toBeLessThan(log.lastIndexOf("spawn"));
+  });
+
+  it("a search whose engine never answers the stop for its new share goes on in a new process", async () => {
+    fakeEngine("a", join(logDir, "a.txt"), "deaf-stop");
+    const events = collect(manager);
+    await analyse("a", "a1");
+    await expectEventually(() => of(events.infos, "a1").length > 0);
+    // "b" joins: "a" is stopped to take its share, never answers, and its process is replaced.
+    await analyse("b", "b1");
+    await vi.waitFor(() => expect(count("a", "spawn")).toBe(2), { timeout: 8_000, interval: 20 });
+    await expectEventually(() => count("a", "go infinite") === 2);
+    expect(threadsSent("a").at(-1)).toBe("setoption name Threads value 3");
+    const seen = events.infos.length;
+    await expectEventually(() => of(events.infos.slice(seen), "a1").length > 0);
+    expect(events.errors).toStrictEqual([]);
+  }, 10_000);
 
   it("ignores a stop for a search its engine has already moved on from", async () => {
     const events = collect(manager);

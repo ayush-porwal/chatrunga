@@ -9,14 +9,9 @@ import { SettingRow } from "@/components/ui/field";
 import { Select } from "@/components/ui/input";
 import { SectionHeader } from "@/components/ui/page";
 import { useEnginesQuery } from "../../queries/api";
+import { useLogicalCores } from "../../queries/system";
 import { engineTabs, isMaiaTab } from "../analysis/engine-tabs/engine-tabs";
 import { useSetSetting } from "./use-set-setting";
-
-/** Logical cores the renderer can see (main resolves Threads with its own count). */
-function logicalCores(): number {
-  const cores = typeof navigator === "undefined" ? 0 : navigator.hardwareConcurrency;
-  return Number.isFinite(cores) && cores > 0 ? cores : 4;
-}
 
 function formatMemory(mb: number): string {
   return mb >= 1024 ? `${Math.round((mb / 1024) * 10) / 10} GB` : `${mb} MB`;
@@ -44,7 +39,7 @@ export function MultiEngineSettings({ appearance }: { appearance: AppSettings })
     queryFn: () => window.chaturanga?.system.totalMemoryMb() ?? null,
     staleTime: Number.POSITIVE_INFINITY
   });
-  const cores = logicalCores();
+  const cores = useLogicalCores();
   const ownThreads = resolveEngineThreads(appearance.engineThreads, cores);
   const shared = resolveEngineThreads(appearance.multiEngineSharedThreads ?? ownThreads, cores);
   // The engines that would run together next time (CPU ones: the ones whose hash counts).

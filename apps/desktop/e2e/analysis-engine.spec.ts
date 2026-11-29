@@ -1,6 +1,6 @@
 // Live analysis on the Analyze board, and an engine game, with an engine whose output is shaped
 // like Stockfish 19's (and with one that quits during a search).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { ChaturangaApi } from "../../../packages/shared/src/ipc/chaturanga-api";
@@ -25,7 +25,12 @@ const CASTLED_PGN = `[Event "E2E castled"]
 `;
 
 const titlebar = (page: Page) => page.getByRole("banner", { name: "Titlebar" });
-const engineCommands = (log: string) => readFileSync(log, "utf8").split("\n").filter(Boolean);
+/**
+ * The commands a fake engine received, from its log: none before its process has started (an
+ * engine added to a running analysis spawns a moment after its tab shows).
+ */
+const engineCommands = (log: string) =>
+  existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
 /**
  * What the app reports when the engine (the fake in "stockfish-crash" mode) dies during a search.
  * Killed, it ends by a signal on macOS and Linux (no exit code to name) and with exit code 1 on

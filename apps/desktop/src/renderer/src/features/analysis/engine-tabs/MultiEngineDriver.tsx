@@ -6,11 +6,12 @@
  * Engine games, targets (Study, a review's scratch line) and Lichess games stay useEngineDriver's:
  * while one holds the engines, nothing searches here.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { defaultSettings, type AppSettings } from "@chaturanga/shared/types/settings";
 import type { EngineConfig, MaiaMoveProb } from "@chaturanga/shared/types/engine";
 import { ipcErrorMessage } from "@/lib/ipc-error";
-import { useEnginesQuery, useSettingsQuery } from "../../../queries/api";
+import { queryKeys, useEnginesQuery, useSettingsQuery } from "../../../queries/api";
 import { useAnalysisStore } from "../../../stores/analysis-store";
 import { useGameStore } from "../../../stores/game-store";
 import { selectLiveGameInProgress, useLichessStore } from "../../../stores/lichess-store";
@@ -68,7 +69,17 @@ export default function MultiEngineDriver() {
     }),
     [engines.data, settings, sides.white.rating, sides.black.rating]
   );
-  useMultiEngineSearches(searches);
+  const queryClient = useQueryClient();
+  // The tabs as the settings say now (as it unmounts, this driver no longer renders them).
+  const retained = useCallback(
+    () =>
+      engineTabs(queryClient.getQueryData<EngineConfig[]>(queryKeys.engines), {
+        ...defaultSettings,
+        ...queryClient.getQueryData<AppSettings>(queryKeys.settings)
+      }),
+    [queryClient]
+  );
+  useMultiEngineSearches(searches, retained);
   return null;
 }
 
@@ -82,13 +93,24 @@ type Running = {
   engineOf: Map<string, string>;
 };
 
-function useMultiEngineSearches(searches: Searches): void {
+/**
+ * The searches of `searches.tabs`, kept in step with the board. `retained` (read as it unmounts)
+ * says which engines still have a tab then: the others' processes shut down.
+ */
+export function useMultiEngineSearches(
+  searches: Searches,
+  retained: () => readonly EngineConfig[]
+): void {
   const searchesRef = useRef(searches);
+  const retainedRef = useRef(retained);
   const syncRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     searchesRef.current = searches;
     syncRef.current?.();
   }, [searches]);
+  useEffect(() => {
+    retainedRef.current = retained;
+  }, [retained]);
 
   useEffect(() => {
     const api = window.chaturanga;
@@ -261,6 +283,10 @@ function useMultiEngineSearches(searches: Searches): void {
       syncRef.current = null;
       infos.discard();
       unsubscribers.forEach((unsubscribe) => unsubscribe());
+      // Unmounted as the last engine added was closed (or the analysis engine, the one added
+      // taking its place): its process shuts down now rather than when it has idled a while
+      // (Lc0's network and GPU memory). The engine left goes to the one-engine analysis.
+      dropClosed(retainedRef.current());
       for (const engineId of [...running.keys.keys()]) stop(engineId);
       // Back to one engine: its own search takes the board over (or, analysis off, nothing
       // shows), with no engine left switched off on its own.

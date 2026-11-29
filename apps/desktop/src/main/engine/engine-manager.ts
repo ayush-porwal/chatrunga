@@ -226,6 +226,8 @@ class EngineLane {
   private lastExit: Promise<void> = Promise.resolve();
   /** Starts the running search again (its position and `go`): see `reshare`. */
   private begin: (() => void) | null = null;
+  /** Runs the running search again from the start, in a new process if its own is gone. */
+  private rerun: (() => Promise<void>) | null = null;
   /** The deepest line of the running search, and the depth a restarted one is relayed from. */
   private deepest = 0;
   private depthFloor = 0;
@@ -321,10 +323,16 @@ class EngineLane {
     if (!session || !searchId || session.kind !== "analysis") return;
     if (sameShare(session.share, this.host.shareFor(session.config.id))) return;
     const job = this.queue.then(async () => {
-      const begin = this.begin;
+      const { begin, rerun } = this;
       if (this.session !== session || session.searchId !== searchId || !begin) return;
       await this.stopSearch();
-      if (this.session !== session || this.latestSearchId !== searchId) return;
+      if (this.latestSearchId !== searchId) return;
+      if (this.session !== session) {
+        // The engine never answered the stop (its process was killed) or quit meanwhile: the
+        // search starts again in a new process, with its share, rather than seeming to run on.
+        await rerun?.();
+        return;
+      }
       this.applyShare(session);
       await this.untilSuperseded(this.waitForReady());
       if (this.session !== session || this.latestSearchId !== searchId) return;
@@ -396,6 +404,7 @@ class EngineLane {
       session.error = null;
       session.searchId = searchId;
       this.begin = begin;
+      this.rerun = () => this.runSearch(kind, engineId, searchId, prepare);
       this.deepest = 0;
       this.depthFloor = 0;
       begin();
@@ -922,10 +931,12 @@ export class EngineManager extends EventEmitter<EngineEvents> {
     return lane.stop();
   }
 
-  /** Shuts `engineId`'s process down (its tab closed); engines analysing beside it take its share. */
+  /**
+   * Shuts `engineId`'s process down (its tab closed); engines analysing beside it take its share.
+   * Its lane stays: added again at once, the engine's next process waits for this one's exit.
+   */
   close(engineId: string): Promise<void> {
     const lane = this.lanes.get(engineId);
-    this.lanes.delete(engineId);
     if (this.analysing.delete(engineId)) this.reshare(engineId);
     return lane?.dispose() ?? Promise.resolve();
   }

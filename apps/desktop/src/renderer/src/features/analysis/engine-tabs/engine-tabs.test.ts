@@ -4,6 +4,7 @@ import {
   addableEngines,
   addTab,
   agreement,
+  bestMoveOf,
   closeTab,
   engineTabs,
   nodesLabel,
@@ -120,6 +121,16 @@ describe("Compare and Maia's tab", () => {
 
   it("says nothing before any engine has a best move", () => {
     expect(agreement(START, [], null)).toBeNull();
+  });
+
+  it("takes an engine's best move from its principal line, else from the bestmove it answered", () => {
+    const line = (multipv: number, pv?: string[]) => ({ engineId: "x", multipv, pv }) as EngineInfo;
+    expect(bestMoveOf({ topLines: [line(2, ["f6d7"]), line(1, ["e6e5"])], bestMove: "a7a6" })).toBe(
+      "e6e5"
+    );
+    // A search that ended with no line's moves (only scores, or none at all).
+    expect(bestMoveOf({ topLines: [line(1)], bestMove: "a7a6" })).toBe("a7a6");
+    expect(bestMoveOf({ topLines: [], bestMove: null })).toBeUndefined();
   });
 
   it("scores Maia's move with the first engine that searched it, from White's side", () => {

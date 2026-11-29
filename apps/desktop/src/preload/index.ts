@@ -81,7 +81,8 @@ const api: ChaturangaApi = {
   system: {
     timeAsleepMs: () => Number(ipcRenderer.sendSync("system:timeAsleepMs")) || 0,
     onResumed: subscribe<void>("system:resumed"),
-    totalMemoryMb: () => ipcRenderer.invoke("system:totalMemoryMb")
+    totalMemoryMb: () => ipcRenderer.invoke("system:totalMemoryMb"),
+    logicalCores: () => ipcRenderer.invoke("system:logicalCores")
   },
   appearance: {
     getGlass: () => glassState,

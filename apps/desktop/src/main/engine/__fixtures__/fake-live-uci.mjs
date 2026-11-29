@@ -30,6 +30,8 @@
 // "stockfish-crash": "stockfish", but the process dies without a word during every search (killed,
 // as by the system when memory runs out): at the fifth depth of `go infinite`, at once for a
 // bounded `go` (an engine game's).
+// "deaf-stop": `stop` goes unanswered (no bestmove; the search runs on), as an engine stuck in its
+// search; `quit` still ends it.
 import { appendFileSync, readFileSync, writeSync } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -381,6 +383,6 @@ createInterface({ input: process.stdin }).on("line", (raw) => {
   if (line === "uci") answerUci();
   else if (line === "isready") out("readyok");
   else if (line.startsWith("go")) answerGo(line);
-  else if (line === "stop") answerStop();
+  else if (line === "stop" && mode !== "deaf-stop") answerStop();
   else if (line === "quit") quit();
 });

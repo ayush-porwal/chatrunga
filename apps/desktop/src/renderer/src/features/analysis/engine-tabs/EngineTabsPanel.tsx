@@ -28,6 +28,7 @@ import { Switch } from "@/components/ui/switch";
 import { useEventCallback } from "@/lib/use-event-callback";
 import { cn } from "@/lib/utils";
 import { useEnginesQuery, useUpdateSettingsMutation } from "../../../queries/api";
+import { useLogicalCores } from "../../../queries/system";
 import { useAnalysisStore } from "../../../stores/analysis-store";
 import { useGameStore } from "../../../stores/game-store";
 import { useReviewSideRatings } from "../../game-review/use-review-rating";
@@ -139,7 +140,7 @@ function useThreads(
   settings: AppSettings,
   running: readonly EngineConfig[]
 ): (engineId: string) => number {
-  const cores = Math.max(1, navigator.hardwareConcurrency || 4);
+  const cores = useLogicalCores();
   const threads = resolveEngineThreads(settings.engineThreads, cores);
   const shares = engineShares(
     running.map((engine) => ({ id: engine.id, gpu: isGpuEngine(engine) })),

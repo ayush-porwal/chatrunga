@@ -13,6 +13,7 @@ import { FigurineSan, ScorePill, usePieceSetClass } from "../EngineLines";
 import type { EnginePanelPosition } from "../EngineStatusPanel";
 import {
   agreement,
+  bestMoveOf,
   isMaiaTab,
   nodesLabel,
   percent,
@@ -41,7 +42,7 @@ function bestMoves(
     const lane = lanes[engine.id];
     if (lane?.position?.fen !== fen) continue;
     const top = lane.maia?.at(0);
-    const best = principalLine(lane.topLines)?.pv?.at(0);
+    const best = bestMoveOf(lane);
     if (isMaiaTab(engine) && top)
       maia = { id: engine.id, name: tabName(engine, maiaRating), move: top };
     else if (best) picks.push({ id: engine.id, name: tabName(engine, null), uci: best });

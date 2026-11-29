@@ -304,6 +304,11 @@ export type ChaturangaApi = {
     onResumed(callback: () => void): Unsubscribe;
     /** This machine's memory in MB (Settings → Engines notes when engines' hash would crowd it). */
     totalMemoryMb(): Promise<number>;
+    /**
+     * The logical cores main works engines' Threads out from (Node's availableParallelism, which
+     * a CPU affinity mask can make fewer than the renderer's count).
+     */
+    logicalCores(): Promise<number>;
   };
   appearance: {
     /** Current glass state (synchronous: read before the first render so the first frame is right). */

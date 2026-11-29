@@ -90,6 +90,17 @@ export function principalLine(lines: readonly EngineInfo[]): EngineInfo | undefi
   return lines.find((line) => (line.multipv ?? 1) === 1);
 }
 
+/**
+ * An engine's best move (UCI): its principal line's first move, else the `bestmove` it answered
+ * (an engine may end a search without ever sending a line's moves).
+ */
+export function bestMoveOf(lane: {
+  topLines: readonly EngineInfo[];
+  bestMove: string | null;
+}): string | undefined {
+  return principalLine(lane.topLines)?.pv?.at(0) ?? lane.bestMove ?? undefined;
+}
+
 /** A move in SAN ("e5"), or as UCI when it isn't legal there. */
 export function sanOf(fen: string, uci: string): string {
   return uciLineSteps(fen, [uci])[0]?.san ?? uci;

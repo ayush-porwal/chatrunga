@@ -3,7 +3,7 @@ import { settingKeys, type AppSettings } from "@chaturanga/shared/types/settings
 import { allowChosenFile } from "../image-access";
 import { parseSettingWrite } from "./settings-values";
 import type { EventEmitter } from "node:events";
-import { totalmem } from "node:os";
+import { availableParallelism, totalmem } from "node:os";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import type { EngineConfig } from "@chaturanga/shared/types/engine";
 import { SAVE_SUPPRESSED_AFTER_DELETE } from "@chaturanga/shared/ipc/game-handling";
@@ -192,6 +192,7 @@ export function registerIpc(engineManager: EngineManager): void {
     broadcast("system:resumed", undefined);
   });
   ipcMain.handle("system:totalMemoryMb", () => Math.round(totalmem() / 1024 / 1024));
+  ipcMain.handle("system:logicalCores", () => availableParallelism());
   // Also counts a wake main hasn't handled yet (its resume event can come after the renderer's input).
   ipcMain.on("system:timeAsleepMs", (event) => {
     event.returnValue = timeAsleepMs + (suspendedAt ? missedSince(suspendedAt) : 0);
