@@ -39,6 +39,13 @@ describe("parseSettingValue", () => {
     expect(parseSettingValue("reviewMaiaRating", null)).toBeNull();
     expect(parseSettingValue("playMaiaRating", 600)).toBe(600);
     expect(parseSettingValue("playMaiaRating", 2600)).toBe(2600);
+    expect(parseSettingValue("analysisExtraEngineIds", ["lc0", "maia"])).toStrictEqual([
+      "lc0",
+      "maia"
+    ]);
+    expect(parseSettingValue("multiEngineThreads", "own")).toBe("own");
+    expect(parseSettingValue("multiEngineSharedThreads", 6)).toBe(6);
+    expect(parseSettingValue("multiEngineHash", "split")).toBe("split");
   });
 
   it("rejects values of the wrong type or out of range", () => {
@@ -58,6 +65,16 @@ describe("parseSettingValue", () => {
     expect(() => parseSettingValue("analysisPlanArrows", 5)).toThrow(/analysisPlanArrows/);
     expect(() => parseSettingValue("analysisPlanArrows", "3")).toThrow(/analysisPlanArrows/);
     expect(() => parseSettingValue("ratingsAccount", "fide")).toThrow(/setting ratingsAccount/);
+    expect(() => parseSettingValue("analysisExtraEngineIds", "lc0")).toThrow(
+      /analysisExtraEngineIds/
+    );
+    expect(() => parseSettingValue("analysisExtraEngineIds", Array(9).fill("e"))).toThrow(
+      /analysisExtraEngineIds/
+    );
+    expect(() => parseSettingValue("multiEngineThreads", "half")).toThrow(/multiEngineThreads/);
+    expect(() => parseSettingValue("multiEngineSharedThreads", 0)).toThrow(
+      /multiEngineSharedThreads/
+    );
     expect(() => parseSettingValue("playOpponent", "home")).toThrow(/setting playOpponent/);
     expect(() => parseSettingValue("playEngineId", 7)).toThrow(/setting playEngineId/);
     // Only the sets the app ships: never Lichess's non-free standard or robot sets.

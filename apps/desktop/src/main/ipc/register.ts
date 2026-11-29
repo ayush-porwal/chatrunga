@@ -3,6 +3,7 @@ import { settingKeys, type AppSettings } from "@chaturanga/shared/types/settings
 import { allowChosenFile } from "../image-access";
 import { parseSettingWrite } from "./settings-values";
 import type { EventEmitter } from "node:events";
+import { totalmem } from "node:os";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import type { EngineConfig } from "@chaturanga/shared/types/engine";
 import { SAVE_SUPPRESSED_AFTER_DELETE } from "@chaturanga/shared/ipc/game-handling";
@@ -32,7 +33,7 @@ import { assertUciEngine, type EngineEvents, type EngineManager } from "../engin
 import { probeEvalScore } from "../engine/probe-eval";
 import { ALL_ASSET_IDS, getAssetManager, isAssetId, type AssetId } from "../engine/asset-manager";
 import { syncAssetsToEngineRegistry } from "../engine/engine-registry-sync";
-import { disposeMaia3Evaluator } from "../maia";
+import { disposeMaia3Evaluator, getMaia3Evaluator } from "../maia";
 import { withMaia3Fixture } from "../maia/model-path";
 import { gameFingerprint, lichessGameId } from "../db/game-fingerprint";
 import { detectLc0 } from "../engine/lc0-detect";
@@ -72,6 +73,7 @@ import {
   parseSaveGameInput,
   parseSettingKey,
   parseSettingsPatch,
+  parseMaiaMovesInput,
   parseStartAnalysisInput,
   parseStartGameInput
 } from "./validate";
@@ -189,6 +191,7 @@ export function registerIpc(engineManager: EngineManager): void {
     // Even a short sleep (the renderer's drift check may not notice it): read the total again.
     broadcast("system:resumed", undefined);
   });
+  ipcMain.handle("system:totalMemoryMb", () => Math.round(totalmem() / 1024 / 1024));
   // Also counts a wake main hasn't handled yet (its resume event can come after the renderer's input).
   ipcMain.on("system:timeAsleepMs", (event) => {
     event.returnValue = timeAsleepMs + (suspendedAt ? missedSince(suspendedAt) : 0);
@@ -241,7 +244,17 @@ function registerEngineIpc(engineManager: EngineManager): void {
     const { maiaCurve, parseMaiaCurveInput } = await import("./maia-curve");
     return maiaCurve(parseMaiaCurveInput(input));
   });
-  ipcMain.handle("engines:stop", () => engineManager.stop());
+  ipcMain.handle("engines:maiaMoves", async (_event, value: unknown) => {
+    const input = parseMaiaMovesInput(value);
+    const { maiaMoves } = await import("../maia/analysis-moves");
+    return maiaMoves(getMaia3Evaluator(), input);
+  });
+  ipcMain.handle("engines:stop", (_event, searchId: unknown) =>
+    engineManager.stop(searchId === undefined ? undefined : asId(searchId, "search id"))
+  );
+  ipcMain.handle("engines:close", (_event, engineId: unknown) =>
+    engineManager.close(asId(engineId, "engine id"))
+  );
 }
 
 /**

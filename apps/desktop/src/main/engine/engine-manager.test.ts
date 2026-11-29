@@ -27,7 +27,8 @@ const engines = new Map<string, EngineConfig>();
 
 vi.mock("./engine-config", () => ({
   engineConfigForId: (id: string) => engines.get(id) ?? null,
-  engineResourceOptions: () => ({ threads: 2, hashMb: 16 })
+  // One engine analysing reads only its own Threads and Hash (several: engine-manager.multi.test.ts).
+  analysisShareSettings: () => ({ threads: 2, hashMb: 16 })
 }));
 
 /** The next engine process to start, scripted by a test (see scriptedEngine); else a real one. */

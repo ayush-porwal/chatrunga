@@ -80,7 +80,8 @@ const api: ChaturangaApi = {
   },
   system: {
     timeAsleepMs: () => Number(ipcRenderer.sendSync("system:timeAsleepMs")) || 0,
-    onResumed: subscribe<void>("system:resumed")
+    onResumed: subscribe<void>("system:resumed"),
+    totalMemoryMb: () => ipcRenderer.invoke("system:totalMemoryMb")
   },
   appearance: {
     getGlass: () => glassState,
@@ -103,7 +104,9 @@ const api: ChaturangaApi = {
     cancelReview: (reviewId) => ipcRenderer.invoke("engines:cancelReview", reviewId),
     analysePositions: (input) => ipcRenderer.invoke("engines:analysePositions", input),
     maiaCurve: (input) => ipcRenderer.invoke("engines:maiaCurve", input),
-    stop: () => ipcRenderer.invoke("engines:stop")
+    maiaMoves: (input) => ipcRenderer.invoke("engines:maiaMoves", input),
+    stop: (searchId) => ipcRenderer.invoke("engines:stop", searchId),
+    close: (engineId) => ipcRenderer.invoke("engines:close", engineId)
   },
   games: {
     listPage: (query) => ipcRenderer.invoke("games:listPage", query),

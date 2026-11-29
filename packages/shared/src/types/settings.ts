@@ -441,6 +441,17 @@ export type AppSettings = {
   engineThreads: number | null;
   /** UCI `Hash` (MB) for the evaluation engine. */
   engineHashMb: number;
+  /**
+   * Live analysis: the engines analysing beside the analysis engine (each a tab in the Moves tab's
+   * engine strip; Maia 3 too), remembered so they start again with the next analysis.
+   */
+  analysisExtraEngineIds: string[];
+  /** Several engines analysing: split `multiEngineSharedThreads` across them, or each its own. */
+  multiEngineThreads: MultiEngineMode;
+  /** The threads split across engines analysing at once (null: the Threads setting). */
+  multiEngineSharedThreads: number | null;
+  /** Several engines analysing: each keeps its own Hash, or `engineHashMb` is split across them. */
+  multiEngineHash: MultiEngineMode;
   recentFilePaths: string[];
   /** Broadcast players followed (by name as Lichess shows it): their games lead the Broadcasts page. */
   followedBroadcastPlayers: string[];
@@ -497,6 +508,10 @@ export const PRACTICE_AUTO_ADVANCE_MS = [0, 600, 1500, 3000] as const;
 export type PracticeAutoAdvanceMs = (typeof PRACTICE_AUTO_ADVANCE_MS)[number];
 
 export const MAX_ENGINE_THREADS = 8;
+
+/** How engines analysing at once share threads or memory: split one budget, or each its own. */
+export const MULTI_ENGINE_MODES = ["split", "own"] as const;
+export type MultiEngineMode = (typeof MULTI_ENGINE_MODES)[number];
 
 /** How far live analysis searches each position: until stopped (as Lichess's infinite analysis), to a depth, or for a time. */
 export const ANALYSIS_LIMITS = ["infinite", "depth", "time"] as const;
@@ -568,6 +583,10 @@ export const defaultSettings: AppSettings = {
   analysisEvalBarSide: "left",
   engineThreads: null,
   engineHashMb: 128,
+  analysisExtraEngineIds: [],
+  multiEngineThreads: "split",
+  multiEngineSharedThreads: null,
+  multiEngineHash: "own",
   recentFilePaths: [],
   followedBroadcastPlayers: [],
   updatesAutoDownload: true,
