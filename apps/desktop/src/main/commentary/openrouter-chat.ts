@@ -61,6 +61,9 @@ const LENGTH_EXHAUSTED_ERROR =
   "The model ran out of room before answering. Try again, or pick another model.";
 export const INVALID_ANSWER_ERROR =
   "The model's answer didn't match the engine facts, even after a retry.";
+/** The model refused the tools partway through a comment (after taking them at first). */
+export const TOOLS_REFUSED_ERROR =
+  "The model stopped taking the commentator's tools. Try again, or pick another model.";
 
 /**
  * A failure with a message that is safe to show. Provider response bodies and credential-bearing
@@ -104,8 +107,34 @@ export type AssistantTurn = {
   usage: CommentaryUsage | null;
 };
 
-/** The model rejected a request with tools (it can't call them): the caller answers without. */
-export class ToolsUnsupported extends Error {}
+/**
+ * The model rejected a request with tools, saying it can't call them ({@link refusesTools}): the
+ * caller answers without.
+ */
+export class ToolsUnsupported extends Error {
+  constructor(readonly httpStatus: number) {
+    super("The model can't call tools");
+  }
+}
+
+/**
+ * A refusal that says the model can't take tools: OpenRouter's "No endpoints found that support
+ * tool use" (or the `tool_choice` given), or a provider's that tools or function calling aren't
+ * supported. Other refusals (a context overflow, a thinking mismatch) are failures like any other.
+ */
+const TOOLS_REFUSALS = [
+  /no endpoints found that support (tool use|the provided .tool_choice.)/i,
+  /(does ?n[o']t|do ?n[o']t|not) support (tools|tool use|tool calling|tool_choice|function calling)/i,
+  /(tools|tool use|tool calling|tool_choice|function calling) (is|are) not (supported|enabled|available)/i
+];
+
+/** Whether a 400 or 404 to a request with tools refuses the tools (its body says so). */
+async function refusesTools(response: Response): Promise<boolean> {
+  if (response.status !== 400 && response.status !== 404) return false;
+  // The body is only matched, never shown; an unreadable one is no refusal of tools.
+  const body = await response.text().catch(() => "");
+  return TOOLS_REFUSALS.some((pattern) => pattern.test(body));
+}
 
 function toolCallsOf(body: unknown): ToolCall[] {
   const choices: unknown = isRecord(body) ? body.choices : undefined;
@@ -194,7 +223,7 @@ export async function requestTurn(
       signal: controller.signal
     });
     // OpenRouter answers a request with tools no provider of the model supports with 404 (or 400).
-    if (offer && (response.status === 404 || response.status === 400)) throw new ToolsUnsupported();
+    if (offer && (await refusesTools(response))) throw new ToolsUnsupported(response.status);
     if (!response.ok) {
       const { message, code } = openRouterHttpFailure(response.status);
       throw new CommentaryFailure(message, code, response.status);
@@ -267,7 +296,7 @@ export async function modelSupportsTools(
   }
 }
 
-/** Remembers that `model` refused tools (a 404/400 to a request with them). */
+/** Remembers that `model` refused tools (a 404/400 to a request with them that says so). */
 export function markToolsUnsupported(model: string): void {
   toolSupport.set(model, false);
 }

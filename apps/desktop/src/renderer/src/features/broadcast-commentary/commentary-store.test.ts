@@ -126,7 +126,11 @@ describe("broadcast commentary store", () => {
         { fenBefore: "fen", playedUci: "e2e4" },
         expect.objectContaining({ requestId: "r1", engine: "analysis" })
       );
-      expect(deps.explain).toHaveBeenCalledWith({ requestId: "r1", payload: payloadFor(41) });
+      expect(deps.explain).toHaveBeenCalledWith({
+        requestId: "r1",
+        payload: payloadFor(41),
+        focus: false
+      });
       answer(0, "Carlsen takes space.");
       await done;
       expect(entries()["g1:41"]).toMatchObject({
@@ -156,6 +160,7 @@ describe("broadcast commentary store", () => {
       // The game's three latest comments before the move, oldest first; another game's aren't sent.
       expect(deps.explain).toHaveBeenLastCalledWith({
         requestId: "r6",
+        focus: false,
         payload: {
           ...payloadFor(45),
           previousComments: [39, 41, 43].map((ply) => ({
@@ -245,13 +250,23 @@ describe("broadcast commentary store", () => {
       await vi.waitFor(() => expect(entries()["g1:30"]?.requestId).toBe("r3"));
       // The focus's analysis runs beside the queued move's, never a second queued one.
       expect(analysing()).toStrictEqual(["r1", "r3"]);
-      // Explaining holds no slot: the queue moves on while r2 is being explained.
+      // Explaining holds no slot: the queue moves on while r2 is being explained (no longer the
+      // move on the board, so its engine searches don't go first in main).
       await explained(deps, 1);
-      expect(deps.explain).toHaveBeenCalledWith(expect.objectContaining({ requestId: "r2" }));
+      expect(deps.explain).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: "r2", focus: false })
+      );
       finishAnalysis("r1");
       await vi.waitFor(() => expect(entries()["g1:43"]?.requestId).toBe("r4"));
       expect(analysing()).toStrictEqual(["r3", "r4"]);
       expect(entries()["g1:31"]).toMatchObject({ phase: "loading", requestId: null });
+      // The move on the board's explanation asks for the engine's first turn.
+      finishAnalysis("r3");
+      await vi.waitFor(() =>
+        expect(deps.explain).toHaveBeenCalledWith(
+          expect.objectContaining({ requestId: "r3", focus: true })
+        )
+      );
     });
 
     it("explains a move again on request, replacing what was written", async () => {

@@ -2,6 +2,7 @@ import type { AnalysisLine, EngineConfig, MaiaMoveProb } from "@chaturanga/share
 import type { OpeningStatsSource, TablebasePosition } from "@chaturanga/shared/types/references";
 import { rankedMoves, type Maia3Evaluator } from "@chaturanga/shared/engine/maia3";
 import { standardCastlingUci } from "@chaturanga/shared/chess/review";
+import { defaultSettings } from "@chaturanga/shared/types/settings";
 import { fileStamp } from "../engine/review-cache";
 import type { ResolvedReviewSearch } from "../engine/review-search";
 import { UciReviewSession } from "../engine/uci-review-session";
@@ -11,14 +12,17 @@ import { UciReviewSession } from "../engine/uci-review-session";
  * (commentary-tools.ts, claim-check.ts), for one comment: deep MultiPV searches of the evaluation
  * engine, Maia 3's likely moves, the endgame tablebase and opening statistics.
  *
- * Every search goes at least {@link TOOL_SEARCH_FLOOR} deep (depth 30, a 30 s cutoff: Settings →
- * AI's depth when it asks for more), in one engine process started on the first search and
- * stopped by `dispose`; searches queue one at a time. Finished searches are kept for the session by
- * position, engine and settings, so the checks of a claim re-read what the tools already searched.
+ * Every search goes at least {@link TOOL_SEARCH_DEPTH_FLOOR} deep (Settings → AI's depth when it
+ * asks for more) and stops at Settings → AI's time per position, whichever comes first, in one
+ * engine process started on the first search and stopped by `dispose`; searches queue one at a
+ * time. Across comments, one search runs at a time ({@link SearchSlot}): a busy broadcast or a
+ * review's batch never runs several deep searches at once. Finished searches are kept for the
+ * session by position, engine and settings, so the checks of a claim re-read what the tools
+ * already searched.
  */
 
-/** Every engine look goes at least this deep, with this cutoff (the user's requirement). */
-const TOOL_SEARCH_FLOOR = { depth: 30, moveTimeMs: 30_000 } as const;
+/** Every engine look goes at least this deep (the user's requirement). */
+const TOOL_SEARCH_DEPTH_FLOOR = 30;
 /** Lines a tool search reports. */
 const TOOL_MULTIPV = 3;
 /** Likely moves kept per Maia reading. */
@@ -49,11 +53,18 @@ export type EngineOracleInput = {
     tablebase: ((fen: string) => Promise<TablebasePosition | null>) | null;
     openings: (fen: string) => Promise<OpeningStatsSource[]>;
   };
-  /** Settings → AI's bound; raised to {@link TOOL_SEARCH_FLOOR}. */
+  /**
+   * Settings → AI's bound: the depth raised to {@link TOOL_SEARCH_DEPTH_FLOOR}, the time per
+   * position as set (absent: the settings' defaults).
+   */
   search?: { depth: number; moveTimeMs: number };
   resources?: { threads?: number; hashMb?: number };
   /** Aborted when the comment is cancelled or out of time: searches stop, Maia requests drop. */
   signal: AbortSignal;
+  /** The move on the board's comment (a followed broadcast's): its searches go before others'. */
+  focus?: boolean;
+  /** Whose turn it is to search, across comments (default: the app's, shared by every comment). */
+  searches?: SearchSlot;
 };
 
 const kept = new Map<string, AnalysisLine[]>();
@@ -84,21 +95,77 @@ export class CommentaryCancelledError extends Error {
   }
 }
 
+/**
+ * Engine searches' turns across comments: one runs at a time; the move on the board's comment goes
+ * first, the others in the order they asked. A waiting search whose comment is cancelled (or out
+ * of time) leaves the line at once; a running one is stopped by its own cancel.
+ */
+export type SearchSlot = {
+  run<T>(task: () => Promise<T>, turn: { signal: AbortSignal; focus: boolean }): Promise<T>;
+};
+
+export function createSearchSlot(): SearchSlot {
+  type Waiter = { focus: boolean; start: () => void };
+  const waiting: Waiter[] = [];
+  let busy = false;
+  // The turn passes straight to the next waiter (busy stays set), or the slot frees.
+  const next = () => {
+    const focused = waiting.findIndex((item) => item.focus);
+    const waiter = waiting.splice(focused < 0 ? 0 : focused, 1).at(0);
+    if (waiter) waiter.start();
+    else busy = false;
+  };
+  const wait = (signal: AbortSignal, focus: boolean) =>
+    new Promise<void>((resolve, reject) => {
+      const leave = () => {
+        waiting.splice(waiting.indexOf(waiter), 1);
+        reject(new CommentaryCancelledError());
+      };
+      const waiter: Waiter = {
+        focus,
+        start: () => {
+          signal.removeEventListener("abort", leave);
+          resolve();
+        }
+      };
+      signal.addEventListener("abort", leave, { once: true });
+      waiting.push(waiter);
+    });
+  return {
+    async run(task, { signal, focus }) {
+      if (signal.aborted) throw new CommentaryCancelledError();
+      if (busy) await wait(signal, focus);
+      busy = true;
+      try {
+        return await task();
+      } finally {
+        next();
+      }
+    }
+  };
+}
+
+/** The app's search turns: every comment's oracle searches through it. */
+const sharedSearches = createSearchSlot();
+
 export function createEngineOracle(input: EngineOracleInput): EngineOracle {
   const { signal } = input;
-  const depth = Math.max(TOOL_SEARCH_FLOOR.depth, input.search?.depth ?? 0);
+  const searches = input.searches ?? sharedSearches;
+  const turn = { signal, focus: input.focus ?? false };
+  const depth = Math.max(TOOL_SEARCH_DEPTH_FLOOR, input.search?.depth ?? 0);
+  const moveTimeMs = input.search?.moveTimeMs ?? defaultSettings.commentaryTimeSec * 1000;
   const search: ResolvedReviewSearch = {
     nodes: null,
     depth,
-    moveTimeMs: TOOL_SEARCH_FLOOR.moveTimeMs,
+    moveTimeMs,
     recordDepth: depth,
-    recordMoveTimeMs: TOOL_SEARCH_FLOOR.moveTimeMs,
+    recordMoveTimeMs: moveTimeMs,
     stopAtDepth: true
   };
   const settingsKey = JSON.stringify([
     engineKey(input.engine),
     depth,
-    TOOL_SEARCH_FLOOR.moveTimeMs,
+    moveTimeMs,
     input.resources?.threads ?? null,
     input.resources?.hashMb ?? null
   ]);
@@ -144,10 +211,12 @@ export function createEngineOracle(input: EngineOracleInput): EngineOracle {
       const key = JSON.stringify([settingsKey, fen, moves ?? null]);
       const known = kept.get(key);
       if (known) return Promise.resolve(known);
-      const result = queue.then(() => {
-        const again = kept.get(key);
-        return again ?? searchNow(fen, moves);
-      });
+      // Kept meanwhile (by this comment or, while it waited its turn, another): not searched again.
+      const result = queue.then(
+        () =>
+          kept.get(key) ??
+          searches.run(async () => kept.get(key) ?? (await searchNow(fen, moves)), turn)
+      );
       queue = result.catch(() => undefined);
       return result.then((lines) => {
         keep(key, lines);

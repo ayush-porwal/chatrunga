@@ -217,7 +217,6 @@ export function createToolbox(oracle: EngineOracle, context: ToolboxContext) {
     return { ...played, start: fen };
   }
 
-  /** A searched line in words, grounded and linked. */
   /**
    * The mechanism of `ucis` from `fen` (chess/line-story.ts), grounded: its steps, what decides
    * it and how the structure changed. Undefined when nothing can be played.

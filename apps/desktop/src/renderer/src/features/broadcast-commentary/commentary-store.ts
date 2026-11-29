@@ -27,8 +27,9 @@ import {
  * never asks again. Each move is first analysed in depth by the engines (its options, threat,
  * plans and a second opinion), then explained from those facts. Requests are queued, never dropped
  * for a newer one: the move on the board (the focus) goes first, then the newest queued move (the
- * live edge), then older ones. The analysis is the heavy part: one queued move is analysed at a
- * time, and the focus may start alongside it; explaining holds no slot.
+ * live edge), then older ones. One queued move is analysed at a time, and the focus may start
+ * alongside it. Explaining holds no slot: main runs one engine search at a time across comments
+ * (commentary/engine-oracle.ts), the focus's first, so explanations wait for the engine there.
  */
 
 /** `loading`: the move is queued, being analysed, or being explained. */
@@ -303,7 +304,7 @@ async function explain(
   { deps, lines }: { deps: CommentaryDeps; lines: CommentaryLines }
 ): Promise<void> {
   try {
-    const answer = await deps.explain({ requestId, payload });
+    const answer = await deps.explain({ requestId, payload, focus: key === focusKey });
     if (answer.cancelled) return;
     patchEntry(
       key,

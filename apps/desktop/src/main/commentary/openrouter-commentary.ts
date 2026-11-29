@@ -34,6 +34,7 @@ import {
   CommentaryFailure,
   INVALID_ANSWER_ERROR,
   TIMEOUT_ERROR,
+  TOOLS_REFUSED_ERROR,
   ToolsUnsupported,
   UNREACHABLE_ERROR,
   markToolsUnsupported,
@@ -410,6 +411,9 @@ async function generateReview(
     if (connection.signal?.aborted) throw new CommentaryCancelled();
     if (error instanceof CommentaryCancelledError || deadline.signal.aborted)
       throw new CommentaryFailure(TIMEOUT_ERROR, "timeout");
+    // Refused after the first request took them (that one falls back to answering without).
+    if (error instanceof ToolsUnsupported)
+      throw new CommentaryFailure(TOOLS_REFUSED_ERROR, "provider_error", error.httpStatus);
     throw error;
   } finally {
     clearTimeout(timer);

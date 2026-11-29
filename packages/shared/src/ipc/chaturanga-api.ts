@@ -251,6 +251,8 @@ export type ExplainBroadcastMoveInput = {
   requestId: string;
   /** The move's facts in the commentator's voice (the same payload Game review's coach gets). */
   payload: ReviewInsightPayload;
+  /** The move on the board: its engine searches go before other comments'. */
+  focus?: boolean;
 };
 
 export type ExplainBroadcastMoveResult = {

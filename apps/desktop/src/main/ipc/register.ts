@@ -45,7 +45,8 @@ import { getAccountRatings } from "../accounts";
 import { errorMessage, logger } from "../logger";
 import { updateService } from "../updater";
 import {
-  commentaryOracles,
+  broadcastOracle,
+  reviewOracle,
   runCommentaryAnalysis,
   runGameReview,
   runPositionAnalysis
@@ -658,7 +659,7 @@ function registerCommentaryIpc(): void {
         apiKey,
         model: config.model,
         report,
-        engines: commentaryOracles.review,
+        engines: reviewOracle,
         signal
       });
       // Each explanation carries the credit lines of the sources its facts came from.
@@ -707,7 +708,7 @@ function registerCommentaryIpc(): void {
       if (signal.aborted) return { commentary: null, error: null, cancelled: true };
       const result = await commentary.explainBroadcastMoveWithOpenRouter(
         enriched?.payloads[0] ?? parsed,
-        { apiKey, model: config.model, signal, engines: commentaryOracles.analysis }
+        { apiKey, model: config.model, signal, engines: broadcastOracle(fields.focus === true) }
       );
       return result.commentary
         ? { ...result, commentary: withCredits(result.commentary, enriched?.credits[0]) }

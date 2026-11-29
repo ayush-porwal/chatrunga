@@ -6,6 +6,7 @@ import {
   type CommentaryReport
 } from "./openrouter-commentary";
 import { CommentaryCancelledError, type EngineOracle } from "./engine-oracle";
+import { TOOLS_REFUSED_ERROR } from "./openrouter-chat";
 import { logger } from "../logger";
 import { AFTER, AFTER_NXF7, BEFORE, ITALIAN, fakeOracle } from "./__fixtures__/fake-oracle";
 
@@ -161,6 +162,10 @@ const GOOD = {
     }
   ]
 };
+
+/** OpenRouter's refusal of a request with tools no provider of the model takes. */
+const NO_TOOL_ENDPOINTS =
+  "No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs/provider-routing";
 
 let models = 0;
 /** A model id of its own per test: whether a model takes tools is kept for the session. */
@@ -401,7 +406,7 @@ describe("the commentator with tools", () => {
     const { factory } = engines();
     const name = model();
     const { fetchImpl, chats, capabilityChecks } = provider(
-      [new Response("", { status: 404 }), answer(GOOD), answer(GOOD)],
+      [json({ error: { message: NO_TOOL_ENDPOINTS, code: 404 } }, 404), answer(GOOD), answer(GOOD)],
       null
     );
     const options = { apiKey: "unit-test-key", model: name, fetchImpl, engines: factory };
@@ -413,6 +418,46 @@ describe("the commentator with tools", () => {
     await explainBroadcastMoveWithOpenRouter(payload(), options);
     expect(chats[2]).not.toHaveProperty("tools");
     expect(capabilityChecks).toHaveLength(1);
+  });
+
+  it("fails a comment on a 400 that isn't about tools, and still offers the tools to the next", async () => {
+    const { factory } = engines();
+    const overflow = {
+      error: {
+        message: "This endpoint's maximum context length is 8192 tokens.",
+        code: 400,
+        metadata: { raw: "context_length_exceeded: 512 tokens of tool input" }
+      }
+    };
+    const { fetchImpl, chats } = provider([json(overflow, 400), answer(GOOD)], null);
+    const options = { apiKey: "unit-test-key", model: model(), fetchImpl, engines: factory };
+    const failed = await explainBroadcastMoveWithOpenRouter(payload(), options);
+    expect(failed).toMatchObject({
+      commentary: null,
+      error: "OpenRouter returned an error (400). Try again in a moment."
+    });
+    expect(chats).toHaveLength(1);
+    // Not taken for a refusal of tools: the next comment offers them again.
+    expect((await explainBroadcastMoveWithOpenRouter(payload(), options)).commentary?.prose).toBe(
+      GOOD.prose
+    );
+    expect(chats[1].tools).toBeDefined();
+  });
+
+  it("reports tools refused partway through a comment as the model's error, not the network", async () => {
+    const { factory } = engines();
+    const refusal = { error: { message: "tool_choice is not supported by this provider" } };
+    const { fetchImpl } = provider(
+      [toolTurn({ id: "a", name: "analyse", args: { fen: "after" } }), json(refusal, 400)],
+      null
+    );
+    const result = await explainBroadcastMoveWithOpenRouter(payload(), {
+      apiKey: "unit-test-key",
+      model: model(),
+      fetchImpl,
+      engines: factory
+    });
+    expect(result.error).toBe(TOOLS_REFUSED_ERROR);
   });
 
   it("cuts a sentence whose claim still fails after the revision", async () => {

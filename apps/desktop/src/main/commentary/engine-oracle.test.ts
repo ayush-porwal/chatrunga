@@ -1,10 +1,15 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { EngineConfig } from "@chaturanga/shared/types/engine";
 import type { Maia3Evaluator, Maia3Query } from "@chaturanga/shared/engine/maia3";
-import { CommentaryCancelledError, createEngineOracle } from "./engine-oracle";
+import {
+  CommentaryCancelledError,
+  createEngineOracle,
+  createSearchSlot,
+  type SearchSlot
+} from "./engine-oracle";
 import { createToolbox } from "./commentary-tools";
 import { AFTER, BEFORE } from "./__fixtures__/fake-oracle";
 
@@ -54,7 +59,7 @@ function fakeMaia(): { evaluator: Maia3Evaluator; calls: Maia3Query[][] } {
 const NO_REFERENCES = { tablebase: null, openings: async () => [] };
 
 describe("createEngineOracle (scripted engine)", () => {
-  it("searches at least depth 30 with a 30 s cutoff, MultiPV 3, and keeps what it searched", async () => {
+  it("searches at least depth 30 for Settings' time per position, MultiPV 3, and keeps what it searched", async () => {
     const log = logFile();
     const controller = new AbortController();
     const oracle = createEngineOracle({
@@ -78,9 +83,10 @@ describe("createEngineOracle (scripted engine)", () => {
     expect(sent).toContain("setoption name Threads value 2");
     expect(sent).toContain("setoption name Hash value 64");
     expect(sent).toContain("setoption name MultiPV value 3");
+    // The depth is raised to the floor; the time is Settings → AI's, not a fixed cutoff.
     expect(sent.filter((line) => line.startsWith("go"))).toStrictEqual([
-      "go depth 30 movetime 30000",
-      "go depth 30 movetime 30000 searchmoves c4f7"
+      "go depth 30 movetime 5000",
+      "go depth 30 movetime 5000 searchmoves c4f7"
     ]);
   });
 
@@ -96,7 +102,7 @@ describe("createEngineOracle (scripted engine)", () => {
     await oracle.lines(AFTER);
     oracle.dispose();
     expect(commands(log).filter((line) => line.startsWith("go"))).toStrictEqual([
-      "go depth 40 movetime 30000"
+      "go depth 40 movetime 10000"
     ]);
   });
 
@@ -139,6 +145,37 @@ describe("createEngineOracle (scripted engine)", () => {
     oracle.dispose();
   });
 
+  it("waits for its turn to search, and a cancel while it waits starts no engine", async () => {
+    const shared = createSearchSlot();
+    const hold = deferred();
+    const holding = shared.run(() => hold.promise, idle(false));
+    // Another comment's search runs; this one asks for its turn and waits.
+    const asked = deferred();
+    const searches: SearchSlot = {
+      run: (task, turn) => {
+        asked.resolve();
+        return shared.run(task, turn);
+      }
+    };
+    const log = logFile();
+    const controller = new AbortController();
+    const oracle = createEngineOracle({
+      engine: engine(log, 4),
+      maia: null,
+      references: NO_REFERENCES,
+      signal: controller.signal,
+      searches
+    });
+    const waiting = oracle.lines(AFTER);
+    await asked.promise;
+    controller.abort();
+    await expect(waiting).rejects.toBeInstanceOf(CommentaryCancelledError);
+    hold.resolve();
+    await holding;
+    oracle.dispose();
+    expect(commands(log)).toStrictEqual([]);
+  });
+
   it("runs the tools against the real process: a line, its verdicts and its ideas", async () => {
     const oracle = createEngineOracle({
       engine: engine(logFile(), 3),
@@ -161,5 +198,70 @@ describe("createEngineOracle (scripted engine)", () => {
       result: "balanced"
     });
     expect(result.lines.map((line) => line.verdict)).toStrictEqual(["best", "good", "good"]);
+  });
+});
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const idle = (focus: boolean, signal = new AbortController().signal) => ({ signal, focus });
+
+describe("createSearchSlot", () => {
+  /** A search that runs until finished, recording when it started. */
+  function search(searches: SearchSlot, name: string, started: string[], turn = idle(false)) {
+    const done = deferred();
+    const result = searches.run(async () => {
+      started.push(name);
+      await done.promise;
+      return name;
+    }, turn);
+    return { result, finish: done.resolve };
+  }
+
+  it("runs one search at a time: the move on the board's next, then the others in order", async () => {
+    const searches = createSearchSlot();
+    const started: string[] = [];
+    const first = search(searches, "first", started);
+    const older = search(searches, "older", started);
+    const newer = search(searches, "newer", started);
+    const focus = search(searches, "focus", started, idle(true));
+    await vi.waitFor(() => expect(started).toStrictEqual(["first"]));
+    first.finish();
+    await expect(first.result).resolves.toBe("first");
+    await vi.waitFor(() => expect(started).toStrictEqual(["first", "focus"]));
+    focus.finish();
+    await focus.result;
+    await vi.waitFor(() => expect(started).toStrictEqual(["first", "focus", "older"]));
+    older.finish();
+    await older.result;
+    await vi.waitFor(() => expect(started).toStrictEqual(["first", "focus", "older", "newer"]));
+    newer.finish();
+    await expect(newer.result).resolves.toBe("newer");
+  });
+
+  it("drops a waiting search when its comment is cancelled, and passes the turn on", async () => {
+    const searches = createSearchSlot();
+    const started: string[] = [];
+    const running = search(searches, "running", started);
+    const controller = new AbortController();
+    const cancelled = search(searches, "cancelled", started, idle(true, controller.signal));
+    const next = search(searches, "next", started);
+    controller.abort();
+    await expect(cancelled.result).rejects.toBeInstanceOf(CommentaryCancelledError);
+    running.finish();
+    await running.result;
+    await vi.waitFor(() => expect(started).toStrictEqual(["running", "next"]));
+    next.finish();
+    await next.result;
+    // A failed search frees the turn too.
+    await expect(
+      searches.run(() => Promise.reject(new Error("engine died")), idle(false))
+    ).rejects.toThrow("engine died");
+    await expect(searches.run(async () => "free", idle(false))).resolves.toBe("free");
   });
 });

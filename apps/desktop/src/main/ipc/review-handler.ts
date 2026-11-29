@@ -292,14 +292,16 @@ export async function runCommentaryAnalysis(
 /**
  * The app's engines for one AI comment's tools and claim checks (commentary/engine-oracle.ts):
  * the commentary analysis's engines (Settings → AI, and `setting`'s engine: Game review's or
- * Analysis's), every search at least
- * depth 30 with a 30 s cutoff, Threads / Hash of Settings → Engines, and the reference lookups
- * (online ones only when Settings → AI allows them). Null without an evaluation engine. `signal`
- * stops it (a cancel or the comment's time cap). Its code loads with the first comment.
+ * Analysis's), every search at least depth 30 and stopping at Settings → AI's time per position,
+ * Threads / Hash of Settings → Engines, and the reference lookups (online ones only when
+ * Settings → AI allows them). One search runs at a time across comments; `focus` (the move on the
+ * board) goes first. Null without an evaluation engine. `signal` stops it (a cancel or the
+ * comment's time cap). Its code loads with the first comment.
  */
 async function commentaryEngineOracle(
   signal: AbortSignal,
-  setting: CommentaryEngineSetting
+  setting: CommentaryEngineSetting,
+  focus: boolean
 ): Promise<import("../commentary/engine-oracle").EngineOracle | null> {
   const [{ createEngineOracle }, { commentaryEnginesFor }, { referenceLookups }] =
     await Promise.all([
@@ -317,15 +319,18 @@ async function commentaryEngineOracle(
     references: await referenceLookups(),
     search: { depth: settings.commentaryDepth, moveTimeMs: settings.commentaryTimeSec * 1000 },
     resources: { threads, hashMb },
-    signal
+    signal,
+    focus
   });
 }
 
+/** Game review's coach's commentary engines (Game review's evaluation engine). */
+export const reviewOracle = (signal: AbortSignal) =>
+  commentaryEngineOracle(signal, "review", false);
+
 /**
- * The commentary engines by whose setting picks the evaluation engine: Game review's coach, or a
- * broadcast's commentator (watched on the analysis board: Analysis's engine).
+ * A broadcast commentator's engines (watched on the analysis board: Analysis's evaluation
+ * engine); `focus`: the comment is the move on the board's, whose searches go first.
  */
-export const commentaryOracles = {
-  review: (signal: AbortSignal) => commentaryEngineOracle(signal, "review"),
-  analysis: (signal: AbortSignal) => commentaryEngineOracle(signal, "analysis")
-};
+export const broadcastOracle = (focus: boolean) => (signal: AbortSignal) =>
+  commentaryEngineOracle(signal, "analysis", focus);
