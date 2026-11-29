@@ -398,6 +398,15 @@ export type AppSettings = {
   reviewCommentaryProvider: ReviewCommentaryProvider;
   reviewCommentaryDetail: CommentaryDetail;
   /**
+   * Settings → AI: a second engine whose view of the position the commentary also gets (any
+   * installed UCI engine, e.g. Lc0); null: none.
+   */
+  commentarySecondEngineId: string | null;
+  /** Settings → AI: how deep the commentary's own analysis of a move searches each position. */
+  commentaryDepth: number;
+  /** Settings → AI: the most time (seconds) that analysis spends on each position. */
+  commentaryTimeSec: number;
+  /**
    * The player's rating per Lichess mode (Settings → Ratings): typed in, or synced from the
    * connected Lichess account. A review without the game's own rating reads its mode's.
    */
@@ -525,6 +534,9 @@ export type EvalBarSide = (typeof EVAL_BAR_SIDES)[number];
 export const ANALYSIS_DEPTH_RANGE = { min: 8, max: 60 } as const;
 export const ANALYSIS_TIME_RANGE_SEC = { min: 1, max: 300 } as const;
 export const ENGINE_HASH_MB_RANGE = { min: 16, max: 4096 } as const;
+/** The commentary analysis's search bound (Settings → AI): depth, and seconds per position. */
+export const COMMENTARY_DEPTH_RANGE = { min: 12, max: 60 } as const;
+export const COMMENTARY_TIME_RANGE_SEC = { min: 1, max: 120 } as const;
 
 export const boardThemeSquareColors: Record<BoardTheme, { light: string; dark: string }> = {
   brown: { light: "#f0d9b5", dark: "#b58863" },
@@ -566,6 +578,9 @@ export const defaultSettings: AppSettings = {
   broadcastCommentaryAuto: false,
   reviewCommentaryProvider: "openrouter",
   reviewCommentaryDetail: "balanced",
+  commentarySecondEngineId: null,
+  commentaryDepth: 30,
+  commentaryTimeSec: 10,
   playerRatings: uniformRatings(),
   ratingsAccount: "lichess",
   reviewPlayerColor: "white",

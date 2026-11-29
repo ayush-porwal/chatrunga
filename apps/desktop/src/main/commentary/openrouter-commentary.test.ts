@@ -7,7 +7,7 @@ import {
   explainBroadcastMoveWithOpenRouter,
   explainPuzzleWithOpenRouter,
   generateOpenRouterCommentary,
-  parseBroadcastCommentaryPayload,
+  parseCommentaryPayload,
   parseCommentaryPayloads,
   parsePuzzleExplanationPayload
 } from "./openrouter-commentary";
@@ -16,7 +16,7 @@ type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 function payload(): ReviewInsightPayload {
   return reviewInsightPayloadSchema.parse({
-    schemaVersion: 3,
+    schemaVersion: 4,
     player: { rating: 1500, color: "white" },
     game: {
       ply: 1,
@@ -414,24 +414,38 @@ describe("explainPuzzleWithOpenRouter", () => {
   });
 });
 
-/** 3...a6 in a Ruy Lopez, as the Commentary tab sends it. */
+/** 3...a6 in a Ruy Lopez, as the broadcast's commentary sends it: the commentator's voice. */
 function broadcastPayload() {
-  return parseBroadcastCommentaryPayload({
-    schemaVersion: 1,
-    players: {
-      white: { name: "Carlsen, Magnus", title: "GM", rating: 2830 },
-      black: { name: "Gukesh D", title: "GM", rating: 2790 }
-    },
-    move: {
+  return parseCommentaryPayload({
+    schemaVersion: 4,
+    voice: "commentator",
+    game: {
+      ply: 6,
       moveNumberSan: "3...",
       san: "a6",
-      uci: "a7a6",
       mover: "black",
       fenBefore: "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
-      fenAfter: "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4"
+      fenAfter: "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4",
+      phase: "opening"
     },
-    recentMoves: [{ moveNumberSan: "3.", san: "Bb5" }],
-    engine: { before: "equal", after: "equal", replyLineSan: ["Ba4", "Nf6"] }
+    engines: {
+      stockfish: {
+        evalBefore: "+0.20",
+        evalAfter: "+0.20",
+        evalLossCp: 0,
+        bestMoveSan: "a6",
+        bestLineSan: ["a6", "Ba4", "Nf6"],
+        replyLineSan: ["Ba4", "Nf6"]
+      }
+    },
+    annotation: "book",
+    curatorReason: "move_review",
+    tacticalFacts: [],
+    engineSignals: [],
+    context: {
+      players: { white: "Carlsen, Magnus", black: "Gukesh D" },
+      recentMoves: [{ moveNumberSan: "3.", san: "Bb5", mover: "white" }]
+    }
   });
 }
 
@@ -451,6 +465,7 @@ describe("explainBroadcastMoveWithOpenRouter", () => {
     const init = fetchImpl.mock.calls[0][1];
     const body = JSON.parse(bodyText(init)) as { messages: { content: string }[] };
     expect(body.messages[0].content).toContain("live broadcast");
+    expect(body.messages[0].content).toContain("Third person");
     expect(body.messages[1].content).toContain("Commentate 3... a6 by Gukesh D");
     expect(sentSettings(init)).toStrictEqual(uncapped("openai/test-model"));
     expect(result).toStrictEqual({
@@ -505,12 +520,8 @@ describe("explainBroadcastMoveWithOpenRouter", () => {
 
   it("validates the payload at the boundary", () => {
     const valid = broadcastPayload();
-    expect(() =>
-      parseBroadcastCommentaryPayload({ ...valid, move: { ...valid.move, uci: "a7" } })
-    ).toThrow(/"uci"/);
-    expect(() => parseBroadcastCommentaryPayload({ ...valid, schemaVersion: 2 })).toThrow(
-      /"schemaVersion"/
-    );
-    expect(() => parseBroadcastCommentaryPayload("3...a6")).toThrow(/Expected object/);
+    expect(() => parseCommentaryPayload({ ...valid, voice: "narrator" })).toThrow(/"voice"/);
+    expect(() => parseCommentaryPayload({ ...valid, schemaVersion: 3 })).toThrow(/"schemaVersion"/);
+    expect(() => parseCommentaryPayload("3...a6")).toThrow(/Expected object/);
   });
 });

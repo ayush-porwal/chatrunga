@@ -1,6 +1,8 @@
 import type {
+  AnalyseMoveForCommentaryInput,
   AnalysePositionsInput,
   AnalysePositionsResult,
+  CommentaryMoveAnalysis,
   EngineConfig,
   GameReview,
   ReviewGameInput
@@ -13,7 +15,7 @@ import {
 import type { AppSettings } from "@chaturanga/shared/types/settings";
 import { settingsRepository } from "../db/repositories";
 import { errorMessage } from "../logger";
-import { engineConfigForId, engineResourceOptions } from "../engine/engine-config";
+import { engineConfigForId, engineResourceOptions, listAllEngines } from "../engine/engine-config";
 import type { EngineManager } from "../engine/engine-manager";
 import { getAssetManager } from "../engine/asset-manager";
 import { ENGINE_MANIFEST } from "../engine/engine-manifest";
@@ -24,6 +26,7 @@ import {
   type ReviewProgressSink
 } from "../engine/review";
 import { getMaia3Evaluator } from "../maia";
+import { broadcast } from "./broadcast";
 import { getTelemetry } from "../telemetry";
 import {
   engineFamily,
@@ -236,6 +239,48 @@ export async function runPositionAnalysis(
       { positions: input.positions, moveTimeMs: input.moveTimeMs },
       { ...engineResourceOptions(), shouldCancel: () => engineManager.isReviewCancelled(requestId) }
     );
+  } finally {
+    engineManager.trackReview(requestId, false);
+    engineManager.clearReviewCancellation(requestId);
+  }
+}
+
+/** The session's commentary analyses (loaded with the first request; see move-analysis.ts). */
+let moveAnalysisRuns: Promise<import("../engine/move-analysis").MoveAnalysisRuns> | null = null;
+
+/**
+ * A move analysed in depth for its AI commentary (engine/move-analysis.ts), with the engines and
+ * search bound of Settings → AI and the Threads / Hash of Settings → Engines. Its own engine
+ * processes, like a review's, so live analysis and a running review carry on; progress goes to the
+ * renderer (`engines:moveAnalysisProgress`), `cancelReview(requestId)` stops it (and quitting
+ * cancels it with the reviews). Its code loads with the first request.
+ */
+export async function runCommentaryAnalysis(
+  engineManager: EngineManager,
+  input: AnalyseMoveForCommentaryInput
+): Promise<CommentaryMoveAnalysis> {
+  const { requestId } = input;
+  // A cancel may come before the request reaches main: it is kept until this request finishes.
+  engineManager.trackReview(requestId, true);
+  try {
+    const module = await import("../engine/move-analysis");
+    moveAnalysisRuns ??= Promise.resolve(new module.MoveAnalysisRuns());
+    const runs = await moveAnalysisRuns;
+    const settings = settingsRepository.getAll();
+    const engines = module.commentaryEnginesFor(listAllEngines(), settings, getMaia3Evaluator());
+    if (!engines) throw new Error("No engine is installed to analyse the move.");
+    return await runs.run({
+      ...input,
+      engines,
+      options: {
+        depth: settings.commentaryDepth,
+        moveTimeMs: settings.commentaryTimeSec * 1000,
+        ...engineResourceOptions(settings)
+      },
+      isCancelled: (id) => engineManager.isReviewCancelled(id),
+      onProgress: (id, progress) =>
+        broadcast("engines:moveAnalysisProgress", { requestId: id, ...progress })
+    });
   } finally {
     engineManager.trackReview(requestId, false);
     engineManager.clearReviewCancellation(requestId);

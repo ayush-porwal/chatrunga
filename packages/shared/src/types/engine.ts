@@ -457,6 +457,23 @@ export type ReviewCommentary = {
    * praise or judge a move its current mark doesn't.
    */
   payloadVersion?: number;
+  /**
+   * The lines of the move's own analysis it was written from, so every move it names links to the
+   * board. Absent on explanations written before the analysis.
+   */
+  lines?: CommentaryLines;
+};
+
+/**
+ * A move's analysis lines as commentary links read them (UCI; see CommentaryMoveAnalysis): the
+ * mover's options from the position before the move (the engine's lines, the checked human moves
+ * and the second engine's line), the opponent's from the position after it, and the threat from the
+ * position after it with the mover to move again (chess/null-move.ts).
+ */
+export type CommentaryLines = {
+  top: Pick<AnalysisLine, "multipv" | "pv">[];
+  reply: Pick<AnalysisLine, "multipv" | "pv">[];
+  threat?: string[];
 };
 
 /** The AI coach's explanation of a finished puzzle (kept for the session only, never saved). */
@@ -490,6 +507,58 @@ export type AnalysePositionsResult = {
   engineName: string;
   /** Per position, in order: its lines (empty for a finished position). */
   lines: AnalysisLine[][];
+};
+
+/**
+ * One move analysed in depth for its AI commentary (`engines.analyseMoveForCommentary`): the
+ * engines and the search bound come from Settings → AI. `requestId` cancels it through
+ * `engines.cancelReview`, and its progress events carry it.
+ */
+export type AnalyseMoveForCommentaryInput = {
+  requestId: string;
+  fenBefore: string;
+  /** The move played from `fenBefore` (UCI). */
+  playedUci: string;
+};
+
+/** How far a commentary analysis has got (`events.onMoveAnalysisProgress`). */
+export type MoveAnalysisProgress = {
+  requestId: string;
+  /** The engines at work, by display name (the evaluation engine first, then Maia, the second engine). */
+  engines: string[];
+  /** Searches finished, of `total` (which grows when human-likely moves need checking). */
+  done: number;
+  total: number;
+};
+
+/**
+ * A move's commentary analysis (main/engine/move-analysis.ts), the facts the commentary payload
+ * is built from. Lines are side-to-move perspective of the position they were searched in.
+ */
+export type CommentaryMoveAnalysis = {
+  /**
+   * The move analysed as a review analyses it (MultiPV before and after, evaluations, WDL, best
+   * line, motifs), with Maia's prediction at `maia.rating` as `moverPrediction`, and assessed on its
+   * own (no previous move; book from the opening book). `nodeId` is empty.
+   */
+  move: MoveReview;
+  /** The evaluation engine's display name. */
+  engineName: string;
+  /** The bound every search had: stop at `depth` or after `moveTimeMs`, whichever comes first. */
+  search: { depth: number; moveTimeMs: number };
+  /** `fenBefore` searched with only the human-likely moves (and the played one) outside `move.topLines`. */
+  moverCandidateLines: AnalysisLine[];
+  /** `fenAfter` searched with only the opponent's human-likely replies outside `move.replyLines`. */
+  replyCandidateLines: AnalysisLine[];
+  /**
+   * What the move threatens: the mover to move again in `fenAfter` (chess/null-move.ts) and the
+   * engine's best line there. Null when that isn't possible (check, a finished game).
+   */
+  threat: { fen: string; line: AnalysisLine } | null;
+  /** Maia 3's likely moves at `rating` (both players that strong), before and after the move. */
+  maia: { rating: number; before: MaiaMoveProb[]; after: MaiaMoveProb[] } | null;
+  /** The second engine's search of `fenBefore` (Settings → AI), null when none is set or it failed. */
+  second: { engineName: string; lines: AnalysisLine[] } | null;
 };
 
 /**

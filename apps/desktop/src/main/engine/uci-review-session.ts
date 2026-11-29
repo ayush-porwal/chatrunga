@@ -115,15 +115,9 @@ export class UciReviewSession {
       this.currentMultipv = input.multipv;
       this.setOption("MultiPV", String(input.multipv));
     }
-    const bound =
-      input.search.nodes !== null && input.search.nodes > 0
-        ? `go nodes ${input.search.nodes}`
-        : input.search.moveTimeMs
-          ? `go movetime ${input.search.moveTimeMs}`
-          : `go depth ${input.search.depth}`;
     const go = input.searchMoves?.length
-      ? `${bound} searchmoves ${input.searchMoves.join(" ")}`
-      : bound;
+      ? `${goBound(input.search)} searchmoves ${input.searchMoves.join(" ")}`
+      : goBound(input.search);
     const infos: EngineInfo[] = [];
     await this.search({
       fen: input.fen,
@@ -320,6 +314,15 @@ export class UciReviewSession {
     pushTail(this.recentLines, line);
     this.events.emit("line", line);
   }
+}
+
+/** A search's `go` bound (without `searchmoves`): nodes, else time (and depth), else depth. */
+function goBound(search: ResolvedReviewSearch): string {
+  if (search.nodes !== null && search.nodes > 0) return `go nodes ${search.nodes}`;
+  if (search.moveTimeMs && search.stopAtDepth)
+    return `go depth ${search.depth} movetime ${search.moveTimeMs}`;
+  if (search.moveTimeMs) return `go movetime ${search.moveTimeMs}`;
+  return `go depth ${search.depth}`;
 }
 
 /** How long a timed-out search may take to stop before the engine counts as broken. */

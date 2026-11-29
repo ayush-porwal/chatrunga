@@ -185,6 +185,118 @@ export const ideaFactsSchema = z.object({
 
 export type IdeaFactsPayload = z.infer<typeof ideaFactsSchema>;
 
+/**
+ * Win/draw/loss chances in words, from White's point of view (llm/analysis-facts.ts
+ * `wdlOutlook`): "dead_draw" when a draw is all but certain, "white_close_to_winning" when White
+ * wins most games from there, and so on.
+ */
+export const wdlOutlookSchema = z.enum([
+  "white_winning",
+  "white_close_to_winning",
+  "white_pressing",
+  "balanced",
+  "drawish",
+  "dead_draw",
+  "black_pressing",
+  "black_close_to_winning",
+  "black_winning"
+]);
+
+export type WdlOutlook = z.infer<typeof wdlOutlookSchema>;
+
+/**
+ * An option's exact verdict against the best move of its position: best, near_best (within a
+ * couple of points of winning chances), good (a little worse, no error), or the error it would be.
+ */
+const optionVerdictSchema = z.enum([
+  "best",
+  "near_best",
+  "good",
+  "inaccuracy",
+  "mistake",
+  "blunder"
+]);
+
+/** What makes an option forcing or tactical (its first move, or its line for a sacrifice). */
+const forcingSchema = z.enum(["check", "capture", "sacrifice", "fork", "pin", "skewer", "mate"]);
+
+/** One move a side could play, with its engine line, exact verdict and what it does. */
+const moveOptionSchema = z.object({
+  san: sanTokenSchema,
+  lineSan: z.array(sanTokenSchema).max(10),
+  verdict: optionVerdictSchema,
+  /** The position after this move with best play (White's point of view). */
+  assessment: evalAssessmentSchema.optional(),
+  outlook: wdlOutlookSchema.optional(),
+  /** Its MultiPV rank, when it was one of the engine's own top lines. */
+  engineRank: z.number().int().min(1).max(5).optional(),
+  /** Maia's probability that a strong human plays it (at `analysis.maiaRating`). */
+  humanProb: probabilitySchema.optional(),
+  /** The move actually played. */
+  played: z.literal(true).optional(),
+  forcing: z.array(forcingSchema).max(7).optional(),
+  /** What the move and its line do (chess/move-ideas.ts). */
+  facts: z.array(factTextSchema).max(8)
+});
+
+/** Plans read from the engine's lines (chess/plans.ts), per side. */
+const plansSchema = z.object({
+  white: z.array(factTextSchema).max(4).optional(),
+  black: z.array(factTextSchema).max(4).optional()
+});
+
+/**
+ * The move's commentary analysis in facts (llm/analysis-facts.ts): a deep search of this move
+ * alone by the evaluation engine, Maia at its top rating and the optional second engine. Endgame
+ * tablebase and opening statistics facts will join here as fields of their own.
+ */
+export const analysisFactsSchema = z.object({
+  engineName: z.string().min(1).max(60).optional(),
+  depth: z.number().int().min(1).max(250).optional(),
+  /** The rating Maia read both sides at. */
+  maiaRating: maiaRatingSchema.optional(),
+  /** Win/draw/loss in words: before the move (with best play), and after the move played. */
+  outlook: z
+    .object({ before: wdlOutlookSchema.optional(), after: wdlOutlookSchema.optional() })
+    .optional(),
+  /** The mover's options before the move: the engine's top lines and the human-likely moves. */
+  moverOptions: z.array(moveOptionSchema).max(8),
+  /** The opponent's options after the move: its best and its probable replies. */
+  replyOptions: z.array(moveOptionSchema).max(6),
+  /**
+   * What the move threatens: the mover's best move if it could move again at once. `strength`
+   * none means there is no real threat (the move is the mover's plan, not a threat).
+   */
+  threat: z
+    .object({
+      san: sanTokenSchema,
+      lineSan: z.array(sanTokenSchema).max(10),
+      strength: z.enum(["decisive", "serious", "minor", "none"]),
+      /** How the position would stand if the opponent ignored it (White's point of view). */
+      assessment: evalAssessmentSchema.optional(),
+      facts: z.array(factTextSchema).max(8)
+    })
+    .optional(),
+  /** Each side's plans after the move (its pieces' routes, pawn breaks, files, castling). */
+  plans: plansSchema.optional(),
+  /** The second engine's view of the position before the move. */
+  secondOpinion: z
+    .object({
+      engineName: z.string().min(1).max(60),
+      bestMoveSan: sanTokenSchema,
+      lineSan: z.array(sanTokenSchema).max(10),
+      assessment: evalAssessmentSchema.optional(),
+      outlook: wdlOutlookSchema.optional(),
+      /** Its best move is the evaluation engine's best move. */
+      agreesWithBest: z.boolean(),
+      /** Its best move is the move played. */
+      playedIsItsBest: z.boolean()
+    })
+    .optional()
+});
+
+export type AnalysisFactsPayload = z.infer<typeof analysisFactsSchema>;
+
 /** A preceding ply, oldest first, for game-flow context. */
 const recentMoveSchema = z.object({
   moveNumberSan: moveNumberSanSchema,
@@ -227,6 +339,13 @@ const reviewInsightContextSchema = z.object({
       annotation: moveAnnotationSchema.optional(),
       matchesEngine: z.boolean()
     })
+    .optional(),
+  /** The players' ratings (a broadcast's). */
+  ratings: z
+    .object({
+      white: z.number().int().min(0).max(3500).optional(),
+      black: z.number().int().min(0).max(3500).optional()
+    })
     .optional()
 });
 
@@ -234,10 +353,18 @@ export { REVIEW_INSIGHT_PAYLOAD_VERSION } from "./constants";
 
 export const reviewInsightPayloadSchema = z.object({
   schemaVersion: z.literal(REVIEW_INSIGHT_PAYLOAD_VERSION),
-  player: z.object({
-    rating: z.number().int().min(100).max(3500),
-    color: sideSchema
-  }),
+  /**
+   * Who speaks to whom: the coach to the player about their game (the default), or a broadcast
+   * commentator to viewers about the players, by name.
+   */
+  voice: z.enum(["coach", "commentator"]).optional(),
+  /** The player the coach talks to (the coach's voice only). */
+  player: z
+    .object({
+      rating: z.number().int().min(100).max(3500),
+      color: sideSchema
+    })
+    .optional(),
   game: z.object({
     ply: z.number().int().min(1),
     moveNumberSan: moveNumberSanSchema,
@@ -306,6 +433,8 @@ export const reviewInsightPayloadSchema = z.object({
   context: reviewInsightContextSchema.optional(),
   /** Board-derived ideas behind the played and best moves. */
   ideas: ideaFactsSchema.optional(),
+  /** The move's own deep analysis: options, threat, plans, second opinion (when it ran). */
+  analysis: analysisFactsSchema.optional(),
   commentaryDetail: commentaryDetailSchema.optional()
 });
 

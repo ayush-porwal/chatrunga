@@ -104,6 +104,8 @@ const api: ChaturangaApi = {
     reviewGame: (input) => ipcRenderer.invoke("engines:reviewGame", input),
     cancelReview: (reviewId) => ipcRenderer.invoke("engines:cancelReview", reviewId),
     analysePositions: (input) => ipcRenderer.invoke("engines:analysePositions", input),
+    analyseMoveForCommentary: (input) =>
+      ipcRenderer.invoke("engines:analyseMoveForCommentary", input),
     maiaCurve: (input) => ipcRenderer.invoke("engines:maiaCurve", input),
     maiaMoves: (input) => ipcRenderer.invoke("engines:maiaMoves", input),
     stop: (searchId) => ipcRenderer.invoke("engines:stop", searchId),
@@ -218,6 +220,9 @@ const api: ChaturangaApi = {
     onReviewMoveCompleted: subscribe<EventPayload<"onReviewMoveCompleted">>("review:moveCompleted"),
     onReviewCompleted: subscribe<EventPayload<"onReviewCompleted">>("review:completed"),
     onReviewFailed: subscribe<EventPayload<"onReviewFailed">>("review:failed"),
+    onMoveAnalysisProgress: subscribe<EventPayload<"onMoveAnalysisProgress">>(
+      "engines:moveAnalysisProgress"
+    ),
     onDatabaseDownloadProgress: subscribe<EventPayload<"onDatabaseDownloadProgress">>(
       "database:downloadProgress"
     ),

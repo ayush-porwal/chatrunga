@@ -4,9 +4,10 @@ import {
   type PuzzleInsightPayload
 } from "@chaturanga/shared/schemas/puzzle-insight";
 import {
-  COACH_SYSTEM_PROMPT,
+  answerShapeFor,
   buildRetryMessage,
   buildUserMessage,
+  systemPromptFor,
   validateProse,
   type CommentaryValidationFailure,
   type CommentaryValidationResult
@@ -16,16 +17,6 @@ import {
   buildPuzzleUserMessage,
   validatePuzzleProse
 } from "@chaturanga/shared/llm/puzzle-explanation";
-import {
-  BROADCAST_COMMENTARY_SYSTEM_PROMPT,
-  buildBroadcastRetryMessage,
-  buildBroadcastUserMessage,
-  validateBroadcastProse
-} from "@chaturanga/shared/llm/broadcast-commentary";
-import {
-  broadcastCommentaryPayloadSchema,
-  type BroadcastCommentaryPayload
-} from "@chaturanga/shared/schemas/broadcast-commentary";
 import type {
   BroadcastMoveCommentary,
   PuzzleExplanation,
@@ -333,15 +324,16 @@ type CoachTask = {
   redact: (text: string) => string;
 };
 
+/** One move's commentary in the payload's voice (Game review's coach, a broadcast's commentator). */
 function reviewTask(payload: ReviewInsightPayload): CoachTask {
   return {
     ply: payload.game.ply,
     messages: [
-      { role: "system", content: COACH_SYSTEM_PROMPT },
+      { role: "system", content: systemPromptFor(payload) },
       { role: "user", content: buildUserMessage(payload) }
     ],
     validate: (raw) => validateProse(raw, payload),
-    retryMessage: (failure) => buildRetryMessage(failure, payload),
+    retryMessage: (failure) => buildRetryMessage(failure, payload, answerShapeFor(payload)),
     redact: analyticsRedactor(payload)
   };
 }
@@ -581,25 +573,16 @@ export type BroadcastMoveCommentaryResult = {
 };
 
 /**
- * Commentates one move of a followed broadcast game (see
- * packages/shared/src/llm/broadcast-commentary.ts): one request, validated against the move's
- * facts. `signal` cancels it (a newer move arrived, the follow ended).
+ * Commentates one move of a followed broadcast game: the same facts, prompt rules and checks as
+ * Game review's coach, in the commentator's voice (`payload.voice`). `signal` cancels it (a newer
+ * move arrived, the follow ended).
  */
 export async function explainBroadcastMoveWithOpenRouter(
-  payload: BroadcastCommentaryPayload,
+  payload: ReviewInsightPayload,
   options: SingleRequestOptions
 ): Promise<BroadcastMoveCommentaryResult> {
-  const outcome = await requestOnce(
-    {
-      messages: [
-        { role: "system", content: BROADCAST_COMMENTARY_SYSTEM_PROMPT },
-        { role: "user", content: buildBroadcastUserMessage(payload) }
-      ],
-      validate: (raw) => validateBroadcastProse(raw, payload),
-      retryMessage: buildBroadcastRetryMessage
-    },
-    options
-  );
+  const { messages, validate, retryMessage } = reviewTask(payload);
+  const outcome = await requestOnce({ messages, validate, retryMessage }, options);
   if (!outcome.ok) return { commentary: null, ...unanswered(outcome) };
   return {
     commentary: {
@@ -611,9 +594,9 @@ export async function explainBroadcastMoveWithOpenRouter(
   };
 }
 
-/** Validate a broadcast move commentary request at the main-process boundary before any provider call. */
-export function parseBroadcastCommentaryPayload(input: unknown): BroadcastCommentaryPayload {
-  return broadcastCommentaryPayloadSchema.parse(input);
+/** Validate one move's payload at the main-process boundary before any provider call. */
+export function parseCommentaryPayload(input: unknown): ReviewInsightPayload {
+  return reviewInsightPayloadSchema.parse(input);
 }
 
 /** Validate a puzzle explanation request at the main-process boundary before any provider call. */

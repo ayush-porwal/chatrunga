@@ -3,10 +3,13 @@ import { reviewInsightPayloadSchema, type ReviewInsightPayload } from "../schema
 import {
   COACH_SYSTEM_PROMPT,
   COMMENTARY_LIMITS,
+  COMMENTATOR_SYSTEM_PROMPT,
+  answerShapeFor,
   buildRetryMessage,
   buildUserMessage,
   groundedSanTokens,
   parseCoachResponse,
+  systemPromptFor,
   validateCommentary,
   validateProse,
   type CommentaryValidationFailure,
@@ -16,7 +19,7 @@ import {
 /** Mid-game mistake (4.Nxe5? in the Blackburne Shilling trap) with full context. */
 function payload(overrides: Partial<ReviewInsightPayload> = {}): ReviewInsightPayload {
   return reviewInsightPayloadSchema.parse({
-    schemaVersion: 3,
+    schemaVersion: 4,
     player: { rating: 1500, color: "white" },
     game: {
       ply: 7,
@@ -288,7 +291,7 @@ describe("coach prompt", () => {
     const message = buildUserMessage(withDetail("detailed"));
     expect(message).toContain('"replyLineSan"');
     expect(message).toContain("4. Nxe5");
-    expect(message).toContain("detailed, 5-7 sentences");
+    expect(message).toContain(`detailed, ${COMMENTARY_LIMITS.detailed.targetSentences} sentences`);
     expect(message).toContain('{"headline": "...", "body": "..."}');
     expect(message).not.toContain("takeaway");
   });
@@ -471,7 +474,7 @@ describe("validateProse with context", () => {
     expect(
       validateProse(sentences(detailed.maxSentences + 1), withDetail("detailed"))
     ).toMatchObject({ ok: false, reason: "TOO_MANY_SENTENCES" });
-    const long = `Nxe5 lost material ${"because the knight was loose ".repeat(30)}.`;
+    const long = `Nxe5 lost material ${"because the knight was loose ".repeat(34)}.`;
     expect(validateProse(long, withDetail("balanced"))).toMatchObject({
       ok: false,
       reason: "TOO_LONG"
@@ -482,5 +485,176 @@ describe("validateProse with context", () => {
   it("does not count move numbers as sentence breaks", () => {
     const prose = "After 3... Nd4, 4. Nxe5 allowed Qg5. Nxd4 was stronger. It kept the balance.";
     expect(validateProse(prose, withDetail("concise")).ok).toBe(true);
+  });
+});
+
+/** 4. Nxe5's deep analysis: options, the threat, plans and a second opinion. */
+const ANALYSIS: NonNullable<ReviewInsightPayload["analysis"]> = {
+  engineName: "Stockfish 17.1",
+  depth: 30,
+  maiaRating: 2600,
+  outlook: { before: "white_pressing", after: "black_close_to_winning" },
+  moverOptions: [
+    {
+      san: "Nxd4",
+      lineSan: ["Nxd4", "exd4", "c3"],
+      verdict: "best",
+      assessment: "white_slightly_better",
+      engineRank: 1,
+      humanProb: 0.4,
+      facts: ["captures the knight on d4 (it was defended once)"]
+    },
+    {
+      san: "c3",
+      lineSan: ["c3", "Nxf3+", "Qxf3"],
+      verdict: "near_best",
+      engineRank: 2,
+      forcing: [],
+      facts: ["attacks the knight on d4 (defended once)"]
+    },
+    {
+      san: "Nxe5",
+      lineSan: ["Nxe5", "Qg5"],
+      verdict: "blunder",
+      played: true,
+      humanProb: 0.3,
+      facts: ["captures the pawn on e5 (it was undefended)"]
+    }
+  ],
+  replyOptions: [
+    {
+      san: "Qg5",
+      lineSan: ["Qg5", "Nxf7", "Qxg2"],
+      verdict: "best",
+      humanProb: 0.6,
+      facts: ["forks the knight on e5 and the pawn on g2"]
+    }
+  ],
+  threat: {
+    san: "Bxf7+",
+    lineSan: ["Bxf7+", "Ke7", "Bb3"],
+    strength: "minor",
+    facts: ["captures the pawn on f7 (it was defended once)", "gives check"]
+  },
+  plans: { black: ["knight g8–f6–h5"], white: ["castling kingside"] },
+  secondOpinion: {
+    engineName: "Lc0 v0.31",
+    bestMoveSan: "O-O",
+    lineSan: ["O-O", "Nf6", "Re1"],
+    agreesWithBest: false,
+    playedIsItsBest: false
+  }
+};
+
+describe("the deep analysis in the facts", () => {
+  const withAnalysis = () => payload({ analysis: ANALYSIS });
+
+  it("is part of the payload the main process accepts", () => {
+    expect(withAnalysis().analysis).toStrictEqual(ANALYSIS);
+    expect(() =>
+      reviewInsightPayloadSchema.parse({
+        ...withAnalysis(),
+        analysis: { ...ANALYSIS, threat: { ...ANALYSIS.threat, strength: "huge" } }
+      })
+    ).toThrow(/strength/);
+  });
+
+  it("grounds the moves of options, the threat, the second opinion and the plans", () => {
+    expect([...groundedSanTokens(withAnalysis())]).toStrictEqual(
+      expect.arrayContaining(["c3", "Nxf3+", "Bxf7+", "Ke7", "Bb3", "Re1", "Qxg2"])
+    );
+    const prose =
+      "Bxf7+ was the idea behind it, but Qg5 hits the knight and g2. c3 or Nxd4 kept control, and another strong option was O-O followed by Re1. Black's knight wants to go g8–f6–h5.";
+    expect(validateProse(prose, withAnalysis())).toStrictEqual({ ok: true, prose });
+    // Without the analysis, the same moves and squares are invented.
+    expect(validateProse("Bxf7+ was the idea.", payload())).toMatchObject({
+      ok: false,
+      reason: "BAD_SAN"
+    });
+    expect(validateProse("The knight heads for h5.", payload())).toMatchObject({
+      ok: false,
+      reason: "BAD_SQUARE",
+      details: "h5"
+    });
+  });
+
+  it("still rejects invented moves, raw evaluations and the engines' names", () => {
+    expect(validateProse("Bb5 was stronger.", withAnalysis())).toMatchObject({
+      ok: false,
+      reason: "BAD_SAN",
+      details: "Bb5"
+    });
+    expect(validateProse("After Qg5 Black is -2.5.", withAnalysis())).toMatchObject({
+      ok: false,
+      reason: "RAW_EVAL"
+    });
+    expect(validateProse("Lc0 thought O-O was better.", withAnalysis())).toMatchObject({
+      ok: false,
+      reason: "BANNED_PHRASE",
+      details: "Lc0"
+    });
+    expect(validateProse("Stockfish plays Nxd4 here.", withAnalysis())).toMatchObject({
+      ok: false,
+      reason: "BANNED_PHRASE"
+    });
+  });
+
+  it("is explained to the model: threats, intentions, plans, sidelines, second opinion", () => {
+    for (const prompt of [COACH_SYSTEM_PROMPT, COMMENTATOR_SYSTEM_PROMPT]) {
+      for (const field of [
+        "analysis.moverOptions",
+        "analysis.replyOptions",
+        "analysis.threat",
+        "analysis.plans",
+        "analysis.secondOpinion",
+        "analysis.outlook",
+        "near_best option with forcing",
+        "Never evaluate a position yourself",
+        "dead_draw"
+      ]) {
+        expect(prompt).toContain(field);
+      }
+    }
+  });
+});
+
+describe("the commentator's voice", () => {
+  const commentator = () => {
+    const { player, ...rest } = payload({ analysis: ANALYSIS });
+    void player;
+    return reviewInsightPayloadSchema.parse({ ...rest, voice: "commentator" });
+  };
+
+  it("has its own prompt and answer: the players by name, a body alone", () => {
+    expect(systemPromptFor(commentator())).toBe(COMMENTATOR_SYSTEM_PROMPT);
+    expect(systemPromptFor(payload())).toBe(COACH_SYSTEM_PROMPT);
+    expect(COMMENTATOR_SYSTEM_PROMPT).toContain("Third person");
+    expect(COMMENTATOR_SYSTEM_PROMPT).toContain('{"body": "..."}');
+    expect(COMMENTATOR_SYSTEM_PROMPT).not.toContain('"headline"');
+    expect(answerShapeFor(commentator())).toBe('{"body": "..."}');
+    const message = buildUserMessage(commentator());
+    expect(message).toContain("Commentate 4. Nxe5 by Alice now.");
+    expect(message).toContain('Return only the JSON object {"body": "..."}');
+  });
+
+  it("is checked as the coach is, and a headline it adds is dropped", () => {
+    const answer = JSON.stringify({
+      headline: "Alice grabs a pawn",
+      body: "Alice takes on e5, but Qg5 hits the knight and g2 at once."
+    });
+    expect(validateProse(answer, commentator())).toStrictEqual({
+      ok: true,
+      prose: "Alice takes on e5, but Qg5 hits the knight and g2 at once."
+    });
+    expect(validateProse('{"body": "Nd5 was better."}', commentator())).toMatchObject({
+      ok: false,
+      reason: "BAD_SAN"
+    });
+    const retry = buildRetryMessage(
+      failureOf(validateProse('{"body": "Nd5 was better."}', commentator())),
+      commentator(),
+      answerShapeFor(commentator())
+    );
+    expect(retry).toContain('{"body": "..."}');
   });
 });

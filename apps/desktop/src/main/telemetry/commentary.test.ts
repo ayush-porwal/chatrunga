@@ -21,7 +21,7 @@ const INVALID_ANSWER = "The move loses time after Qh5.";
 function payload(ply: number, extra: Record<string, unknown> = {}): ReviewInsightPayload {
   return reviewInsightPayloadSchema.parse({
     ...extra,
-    schemaVersion: 3,
+    schemaVersion: 4,
     player: { rating: 1500, color: "white" },
     game: {
       ply,
