@@ -4,6 +4,7 @@ import type { EngineConfig } from "@chaturanga/shared/types/engine";
 import type { AppSettings } from "@chaturanga/shared/types/settings";
 import { mainlineReviewInput } from "../features/game-review/review-utils";
 import { reviewEngineFor } from "../features/analysis/analysis-engine";
+import { isBroadcastBoard } from "../features/broadcasts/broadcast-follow";
 import { currentReviewSide } from "../features/game-review/review-side";
 import { useGameStore } from "../stores/game-store";
 import { useReviewStore } from "../stores/review-store";
@@ -56,7 +57,9 @@ export function useReviewRunner({
       review.setError("Game Review needs the desktop app to run the engine.");
       return;
     }
-    const { moveTree, rootFen, headers } = useGameStore.getState();
+    const { moveTree, rootFen, headers, board } = useGameStore.getState();
+    // A broadcast game is watched, not reviewed (a copy saved to the library can be).
+    if (isBroadcastBoard(board)) return;
     const reviewInput = mainlineReviewInput(moveTree);
     // Nothing to review: the UI offers import / new game instead of Analyze.
     if (!reviewInput.length) return;

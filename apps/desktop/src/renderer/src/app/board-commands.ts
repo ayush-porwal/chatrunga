@@ -20,6 +20,7 @@ import {
   useReviewStore
 } from "../stores/review-store";
 import { compatibleReviewMoves } from "../stores/review-validity";
+import { isBroadcastBoard } from "../features/broadcasts/broadcast-follow";
 import { currentGame, type AppNavigation } from "./app-navigation";
 import { ENGINE_MOVE_TIME_MS, planRejoin } from "./rejoin-saved-game";
 import { flushGameAutosave, IMPORT_NEEDS_SAVE } from "./useGameAutosave";
@@ -213,6 +214,8 @@ export function useBoardCommands(nav: AppNavigation, deps: BoardCommandDeps) {
   }
 
   async function openSelectedGameReview(gameId: string, tab: ReviewTab = "summary") {
+    // A broadcast game is watched, not reviewed (a copy saved to the library can be).
+    if (gameId === "current" && isBroadcastBoard(currentGame().board)) return;
     // A review opened from anywhere but Insights offers no Back to Insights (Insights' Review game
     // names its game again once the review shows it).
     useInsightsReturnStore.getState().setGameId(null);
