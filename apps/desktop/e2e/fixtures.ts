@@ -1,4 +1,5 @@
 // Small, generated inputs for the smoke journeys (nothing large or binary is checked in).
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
@@ -282,4 +283,47 @@ export function writeBroadcastFixtures(dir: string): Record<string, string> {
     `https://lichess.org/api/stream/broadcast/round/${roundId}.pgn?clocks=true&comments=false`
   ] = stream;
   return files;
+}
+
+/** The databases release's catalogue and the one game database the game-database journey installs. */
+export const GAME_DATABASE_CATALOG_URL =
+  "https://github.com/ayush-porwal/chatrunga/releases/download/databases/catalog.json";
+export const GAME_DATABASE_ASSET_URL =
+  "https://github.com/ayush-porwal/chatrunga/releases/download/databases/e2e-elite.pgn.zst";
+
+/** A catalogue listing one small game database (and an entry the app must skip), and its file. */
+export function writeGameDatabase(dir: string): { catalog: string; asset: string } {
+  const games = [
+    `[Event "E2E Open"]\n[Date "2024.01.02"]\n[White "Carlsen, Magnus"]\n[Black "Anand, Viswanathan"]\n[Result "1-0"]\n[WhiteElo "2850"]\n[BlackElo "2750"]\n\n1. e4 { [%clk 1:30:00] } e5 2. Nf3 Nc6 3. Bb5 a6 1-0\n`,
+    `[Event "E2E Open"]\n[White "Nakamura, Hikaru"]\n[Black "So, Wesley"]\n[Result "1/2-1/2"]\n\n1. d4 d5 2. c4 e6 1/2-1/2\n`
+  ];
+  const data = zstdCompressSync(Buffer.from(games.join("\n")));
+  const asset = join(dir, "e2e-elite.pgn.zst");
+  writeFileSync(asset, data);
+  const entry = {
+    id: "e2e-elite",
+    kind: "games",
+    name: "E2E Elite",
+    description: "Two games for the end-to-end run.",
+    version: "2026.11",
+    updatedAt: "2026-11-29",
+    asset: "e2e-elite.pgn.zst",
+    format: "pgn.zst",
+    sizeBytes: data.length,
+    games: 2,
+    players: 4,
+    sha256: createHash("sha256").update(data).digest("hex"),
+    source: { name: "E2E Source", url: "https://example.org/source" },
+    licence: { name: "CC BY-NC 4.0", url: "https://creativecommons.org/licenses/by-nc/4.0/" },
+    attribution: "Games from the E2E Source, CC BY-NC 4.0"
+  };
+  const catalog = join(dir, "catalog.json");
+  writeFileSync(
+    catalog,
+    JSON.stringify({
+      schemaVersion: 1,
+      databases: [entry, { ...entry, id: "bad", asset: "bad.pgn.zst", sha256: "not-a-sha" }]
+    })
+  );
+  return { catalog, asset };
 }

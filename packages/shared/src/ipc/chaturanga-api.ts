@@ -93,6 +93,13 @@ import type {
   PuzzleSampleInput
 } from "../types/database";
 import type {
+  GameDatabaseOffers,
+  GameDatabaseProgress,
+  GameDatabaseSearchInput,
+  GameDatabaseSearchPage,
+  InstalledGameDatabase
+} from "../types/game-databases";
+import type {
   GamePuzzle,
   GamePuzzleAttemptInput,
   GamePuzzleGameCount,
@@ -408,6 +415,26 @@ export type ChaturangaApi = {
     /** The latest progress of every running download. */
     activeDownloads(): Promise<DatabaseDownloadProgress[]>;
   };
+  /**
+   * Game databases (types/game-databases.ts): installed from the catalogue or a monthly source,
+   * searchable, and read by the commentary's opening statistics.
+   */
+  gameDatabases: {
+    /** The databases on disk (local only, quick). */
+    installed(): Promise<InstalledGameDatabase[]>;
+    /** What the sources offer now (online; `refresh` reads them again instead of a recent copy). */
+    offers(refresh?: boolean): Promise<GameDatabaseOffers>;
+    /** Installs or updates one (progress on `onGameDatabaseProgress`); null when it was stopped. */
+    install(id: string): Promise<InstalledGameDatabase | null>;
+    /** Stops an install; what it downloaded or imported stays for the next try. */
+    cancel(id: string): Promise<void>;
+    remove(id: string): Promise<void>;
+    /** The latest progress of every running install. */
+    active(): Promise<GameDatabaseProgress[]>;
+    search(input: GameDatabaseSearchInput): Promise<GameDatabaseSearchPage>;
+    /** One game as PGN. */
+    gamePgn(id: string, gameId: number): Promise<string>;
+  };
   /** The local puzzle rating: first tries at Lichess puzzles rate the solver (types/puzzle-rating.ts). */
   puzzles: {
     /** Stores a decided attempt (rating it when it counts); the same attempt again changes nothing. */
@@ -532,6 +559,7 @@ export type ChaturangaApi = {
     onReviewCompleted(callback: (event: ReviewCompleted) => void): Unsubscribe;
     onReviewFailed(callback: (event: ReviewFailed) => void): Unsubscribe;
     onDatabaseDownloadProgress(callback: (progress: DatabaseDownloadProgress) => void): Unsubscribe;
+    onGameDatabaseProgress(callback: (progress: GameDatabaseProgress) => void): Unsubscribe;
     /** Every change of the in-app update state (checks, progress, errors, settings). */
     onUpdateState(callback: (state: UpdateState) => void): Unsubscribe;
     /** Lichess account, seek, challenge, game and import events (main/lichess). */

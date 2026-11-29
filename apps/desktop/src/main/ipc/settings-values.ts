@@ -94,6 +94,7 @@ const SETTING_CHECKS: { [K in keyof AppSettings]: Check<AppSettings[K]> } = {
   commentarySecondEngineId: nullable(text(200)),
   commentaryDepth: number(COMMENTARY_DEPTH_RANGE.min, COMMENTARY_DEPTH_RANGE.max, true),
   commentaryTimeSec: number(COMMENTARY_TIME_RANGE_SEC.min, COMMENTARY_TIME_RANGE_SEC.max, true),
+  onlineReferenceSources: bool,
   playerRatings: isPlayerRatings,
   ratingsAccount: oneOf(...RATINGS_ACCOUNTS),
   reviewPlayerColor: oneOf("white", "black"),

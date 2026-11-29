@@ -34,6 +34,7 @@ const completeApp = () => ({
   "out/main/chunks/puzzle-scan-Q1w2E3.js":
     'import { x } from "./shared-9.js";\nexport const t = x;\n',
   "out/main/chunks/shared-9.js": "export const x = 3;\n",
+  "out/main/game-database-import-worker.js": 'import { x } from "./chunks/shared-9.js";\n',
   "out/main/repertoire-import-worker.js": 'import { x } from "./chunks/shared-9.js";\n',
   "out/main/repertoire-import-writer-worker.js": 'import { c } from "./chunks/core-Mn7.js";\n',
   "out/main/repertoire-backup-restore-worker.js": 'import { c } from "./chunks/core-Mn7.js";\n',

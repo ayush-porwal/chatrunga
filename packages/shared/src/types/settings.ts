@@ -407,6 +407,11 @@ export type AppSettings = {
   /** Settings → AI: the most time (seconds) that analysis spends on each position. */
   commentaryTimeSec: number;
   /**
+   * Settings → AI: the commentary also asks Lichess's endgame tablebase and masters database
+   * (online). Off, only the installed game databases are read.
+   */
+  onlineReferenceSources: boolean;
+  /**
    * The player's rating per Lichess mode (Settings → Ratings): typed in, or synced from the
    * connected Lichess account. A review without the game's own rating reads its mode's.
    */
@@ -581,6 +586,7 @@ export const defaultSettings: AppSettings = {
   commentarySecondEngineId: null,
   commentaryDepth: 30,
   commentaryTimeSec: 10,
+  onlineReferenceSources: true,
   playerRatings: uniformRatings(),
   ratingsAccount: "lichess",
   reviewPlayerColor: "white",

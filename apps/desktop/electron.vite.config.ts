@@ -140,6 +140,11 @@ export default defineConfig({
           index: resolve(rootDir, "src/main/index.ts"),
           // Worker thread for whole-file puzzle scans (see databases/external-databases.ts).
           "puzzle-scan-worker": resolve(rootDir, "src/main/databases/puzzle-scan-worker.ts"),
+          // Worker thread importing a game database's file (see game-databases/import-runner.ts).
+          "game-database-import-worker": resolve(
+            rootDir,
+            "src/main/game-databases/import-worker.ts"
+          ),
           // Worker thread for PGN import parses (see repertoire/import-runner.ts).
           "repertoire-import-worker": resolve(rootDir, "src/main/repertoire/import-worker.ts"),
           // Worker thread storing import commits on its own connection (repertoire/import-writer.ts).

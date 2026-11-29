@@ -1,7 +1,9 @@
 import type {
   AnalysisFactsPayload,
   IdeaFactsPayload,
-  ReviewInsightPayload
+  OpeningFactsPayload,
+  ReviewInsightPayload,
+  TablebaseFactsPayload
 } from "../schemas/review-insight";
 import { isRecord } from "../types/guards";
 
@@ -14,6 +16,8 @@ import { isRecord } from "../types/guards";
  * v3: one contract for Game review and broadcasts: the move's own deep analysis (`analysis`:
  * options, threat, plans, second opinion) and two voices, the coach talking to the player and a
  * broadcast commentator talking to viewers about the players (body only).
+ * v4: reference facts: the endgame tablebase's exact verdict (`tablebase`) and opening statistics
+ * from the masters database and the installed game databases (`opening`).
  * Grounding still holds: every move, square, tactic and evaluation must come
  * from the facts, and the validator enforces it.
  */
@@ -106,14 +110,21 @@ THE MOVE'S DEEP ANALYSIS (analysis, when present: a long search of this move alo
 - analysis.secondOpinion: a second engine's best move before the move, its line and its view of the position. agreesWithBest true: both engines agree on the best move, so the choice is clear-cut. Otherwise it is another serious option worth a mention. Present it without naming any engine ("another strong option was …").
 - analysis.outlook (before = with best play, after = after the move) and each option's outlook: win/draw/loss chances in words, from White's point of view: dead_draw ("a dead draw"), drawish ("very drawish"), balanced, white_pressing / black_pressing ("White is pressing"), white_close_to_winning / black_close_to_winning ("close to winning"), white_winning / black_winning. Prefer them to the assessment labels when they say more (a "clearly better" position that is still drawish).`.trim();
 
+const REFERENCE_GUIDE = `
+REFERENCE FACTS (when present: exact data, not engine estimates)
+- tablebase: an endgame tablebase's perfect-play verdict (seven pieces or fewer), from the mover's point of view: before = the result the mover had with best play, after = the result after the move played (win, cursed_win = a win the 50-move rule turns into a draw, draw, blessed_loss = a loss the 50-move rule saves, loss). verdict throws_away_result: the move threw away the result ("the tablebase says this throws away the win": before win, after draw); keeps_result: the move holds it. onlyMove true: it was the only move keeping that result. bestMoves: the moves that keep it, with mateIn (moves to a forced mate) for wins; mateInBefore: the forced mate the mover had. The tablebase overrides every other evaluation: when it is present, describe the result with its words (winning, drawn, lost), never with the engines' assessment labels.
+- opening: statistics for the position before the move. theory: main_line (the most played move here), theory (a regular choice), rare (played, but seldom), novelty (the position is well known and this move had never been played in it: a new move, which takes the game out of known theory). Without opening facts, say nothing about theory. sources: masters (games between masters in the Lichess masters database) and local (the player's installed game databases); games = how many games reached the position; played = the move's record there (games, sharePct = the share of those games that chose it, whitePct / drawPct / blackPct = how those games ended, averageRating of the players who chose it; absent = it isn't among the source's listed moves, so it was played seldom: give no count for it); topMoves = the most played moves with the same fields. name: the opening's name. topGame: a strong masters game in which the same move was played (players and year).
+- Use opening facts to place the move in theory ("this is still well-known theory", "a rare move: masters chose Nf3 in 70% of games here", "a new move in a well-known position"), sparingly and with rounded numbers exactly as given. A popular move is not automatically good and a novelty is not automatically bad: the verdict still comes from the annotation and the analysis.`.trim();
+
 const GROUNDING_RULES = `
 GROUNDING RULES (these override everything else)
 1. The facts are the only source of truth. Never evaluate a position yourself: every judgement of a position or a move comes from an assessment or outlook label, winChance, an option's verdict or the annotation. Evaluations, lines, tactics, threats, plans and piece locations come ONLY from the facts. Never invent a tactic, a threat, a plan, a move or a piece. If the facts say little, say less.
-2. Write moves only in SAN exactly as they appear in the facts: game.san, engines.stockfish.bestMoveSan / bestLineSan / alternatives[].san / alternatives[].lineSan / replyLineSan, analysis.moverOptions[].san / lineSan, analysis.replyOptions[].san / lineSan, analysis.threat.san / lineSan, analysis.secondOpinion.bestMoveSan / lineSan, context.recentMoves[].san / actualReply.san, engines.maia.topMoves SAN, and SAN inside ideas.* and analysis facts. Never write any other move.
+2. Write moves only in SAN exactly as they appear in the facts: game.san, engines.stockfish.bestMoveSan / bestLineSan / alternatives[].san / alternatives[].lineSan / replyLineSan, analysis.moverOptions[].san / lineSan, analysis.replyOptions[].san / lineSan, analysis.threat.san / lineSan, analysis.secondOpinion.bestMoveSan / lineSan, context.recentMoves[].san / actualReply.san, engines.maia.topMoves SAN, tablebase.bestMoves[].san, opening.sources[].topMoves[].san, and SAN inside ideas.* and analysis facts. Never write any other move.
 3. Refer to pieces in words with their square ("the rook on f1", "the knight on e3"), using squares from ideas.board or the facts. Do not use SAN-like labels such as "Rf1" for a piece that is merely standing somewhere.
 4. Only recommend moves that are best or near_best in analysis.moverOptions, or bestMoveSan, bestLineSan and alternatives. Moves from replyOptions, the threat, replyLineSan, recentMoves and actualReply describe what happened or what could happen.
 5. NEVER write "the engine recommends / suggests / prefers / wanted", "Stockfish", "Leela", "Lc0", "the computer" or "engine choice". Talk about moves and reasons: "Stronger was Re1, getting the rook out of the bishop's reach."
-6. No numeric evaluations or centipawns ("+1.2", "-0.8"). Describe positions in words from the labels. Material talk ("up the exchange", "a rook for a knight") is fine.`.trim();
+6. No numeric evaluations or centipawns ("+1.2", "-0.8"). Describe positions in words from the labels. Material talk ("up the exchange", "a rook for a knight") is fine.
+7. Never call a move theory, a novelty or a well-known line unless opening.theory says so, never quote game counts or percentages that are not in opening, and name an earlier game only as opening.topGame gives it (its players and year). Never claim a tablebase result unless tablebase says so.`.trim();
 
 const COACH_ROLE = `You are an experienced chess coach reviewing one move from your student's game, sitting next to them at the board. You are warm, direct and specific. Your job is to explain the IDEAS behind the move (its purpose, its threats, the plans of both sides), not to read out engine output.`;
 
@@ -149,6 +160,7 @@ export const COACH_SYSTEM_PROMPT = [
   COACH_VOICE,
   FACTS_GUIDE,
   ANALYSIS_GUIDE,
+  REFERENCE_GUIDE,
   GROUNDING_RULES,
   COACH_OUTPUT,
   COACH_EXAMPLES
@@ -181,6 +193,7 @@ export const COMMENTATOR_SYSTEM_PROMPT = [
   COMMENTATOR_VOICE,
   FACTS_GUIDE,
   ANALYSIS_GUIDE,
+  REFERENCE_GUIDE,
   GROUNDING_RULES,
   COMMENTATOR_OUTPUT,
   COMMENTATOR_EXAMPLE
@@ -216,6 +229,8 @@ const SAN_TOKEN_REGEX =
 /** Bare squares not inside SAN tokens. */
 const BARE_SQUARE_REGEX = /(?<![a-zA-Z=])[a-h][1-8](?![+#=])/g;
 const SQUARE_REGEX = /[a-h][1-8]/g;
+/** A year an answer might name a game by (1500-2099). */
+const YEAR_REGEX = /(?<!\d)(?:1[5-9]\d\d|20\d\d)(?!\d)/g;
 const SENTENCE_DELIM = /[.!?]+(?:\s|$)/g;
 /** "14. Nf3" / "14... Nf3" are move numbers, not sentence ends. */
 const MOVE_NUMBER_REGEX = /\b\d+\.(?:\.\.)?\s*(?=O-O|[KQRBN]|[a-h])/g;
@@ -242,6 +257,7 @@ export type CommentaryValidationReason =
   | "EMPTY"
   | "BAD_SAN"
   | "BAD_SQUARE"
+  | "BAD_YEAR"
   | "TOO_LONG"
   | "TOO_MANY_SENTENCES"
   | "BANNED_PHRASE"
@@ -336,6 +352,30 @@ function analysisSans(analysis: AnalysisFactsPayload | undefined): string[] {
   ];
 }
 
+/** The moves the reference facts name: the tablebase's best moves and the openings' top moves. */
+function referenceSans(
+  tablebase: TablebaseFactsPayload | undefined,
+  opening: OpeningFactsPayload | undefined
+): string[] {
+  return [
+    ...(tablebase?.bestMoves ?? []).map((move) => move.san),
+    ...(opening?.sources ?? []).flatMap((source) => source.topMoves.map((move) => move.san))
+  ];
+}
+
+/**
+ * Years the answer may write when it carries opening facts (so that a famous earlier game can't
+ * be invented): the top game's, and any in the event's name. Undefined without opening facts.
+ */
+function groundedYears(payload: ReviewInsightPayload): Set<string> | undefined {
+  if (!payload.opening) return undefined;
+  const year = payload.opening.topGame?.year;
+  return new Set<string>([
+    ...(payload.context?.event?.match(YEAR_REGEX) ?? []),
+    ...(year === undefined ? [] : [String(year)])
+  ]);
+}
+
 /** Every free-text fact the payload carries (idea and analysis facts). */
 function factTexts(payload: ReviewInsightPayload): string[] {
   return [...ideaFactTexts(payload.ideas), ...analysisFactTexts(payload.analysis)];
@@ -354,6 +394,7 @@ export function groundedSanTokens(payload: ReviewInsightPayload): Set<string> {
       signal.kind === "quiet_threat" ? [signal.threatSan] : []
     ),
     ...analysisSans(payload.analysis),
+    ...referenceSans(payload.tablebase, payload.opening),
     ...sanTokensInTexts(factTexts(payload))
   ]);
 }
@@ -425,6 +466,8 @@ export type CommentaryGrounding = {
   boards: Map<string, string>[];
   /** Words the answer may not use at all (the engines' names: moves are explained, not engines). */
   bannedNames?: readonly string[];
+  /** When set, the only years the answer may write. */
+  years?: Set<string>;
 };
 
 /**
@@ -454,7 +497,8 @@ function grounding(payload: ReviewInsightPayload): CommentaryGrounding {
       squares: payload.tacticalFacts.flatMap(extractFactSquares),
       fens: [payload.game.fenBefore, payload.game.fenAfter]
     }),
-    bannedNames: engineNames(payload)
+    bannedNames: engineNames(payload),
+    years: groundedYears(payload)
   };
 }
 
@@ -537,6 +581,18 @@ function checkText(
   for (const match of text.matchAll(BARE_SQUARE_REGEX)) {
     if (!ground.squares.has(match[0]))
       return { ok: false, reason: "BAD_SQUARE", details: match[0], part };
+  }
+  return ground.years ? checkYears(text, part, ground.years) : null;
+}
+
+/** Every year in `text` must be one of `years`. */
+function checkYears(
+  text: string,
+  part: "headline" | "body",
+  years: Set<string>
+): CommentaryValidationFailure | null {
+  for (const match of text.matchAll(YEAR_REGEX)) {
+    if (!years.has(match[0])) return { ok: false, reason: "BAD_YEAR", details: match[0], part };
   }
   return null;
 }
@@ -664,6 +720,8 @@ function describeValidationFailure(
       return `You wrote the move ${failure.details}${where}, which is not in the facts. Only write moves that appear in the facts, exactly as written there; to mention a piece that is just standing on a square, use words ("the rook on f1").`;
     case "BAD_SQUARE":
       return `You mentioned the square ${failure.details}${where}, which is empty and not named in the facts. Only name squares from ideas.board or the facts.`;
+    case "BAD_YEAR":
+      return `You wrote the year ${failure.details}${where}, which is not in the facts. Name an earlier game only as opening.topGame gives it, and no other dates.`;
     case "TOO_LONG":
       return `The body was ${count ?? "too many"} characters; keep it under ${limits.targetChars} characters.`;
     case "TOO_MANY_SENTENCES":

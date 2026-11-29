@@ -462,6 +462,11 @@ export type ReviewCommentary = {
    * board. Absent on explanations written before the analysis.
    */
   lines?: CommentaryLines;
+  /**
+   * The credit lines of the sources its reference facts came from (Lichess's tablebase and
+   * masters database, an installed game database), shown with it. Absent without such facts.
+   */
+  credits?: string[];
 };
 
 /**
@@ -485,7 +490,7 @@ export type PuzzleExplanation = Pick<
 /** The AI commentator's note on one move of a followed broadcast game (kept for the session only). */
 export type BroadcastMoveCommentary = Pick<
   ReviewCommentary,
-  "prose" | "generatedAt" | "providerModel"
+  "prose" | "generatedAt" | "providerModel" | "credits"
 >;
 
 /** One position for {@link AnalysePositionsInput}: searched with `multipv` lines (1–5). */

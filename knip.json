@@ -2,7 +2,12 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.{mjs,cjs}", "devtools/*/server.mjs", "devtools/*/app.js"],
+      "entry": [
+        "scripts/*.{mjs,cjs}",
+        "scripts/databases/*.mjs",
+        "devtools/*/server.mjs",
+        "devtools/*/app.js"
+      ],
       "project": ["scripts/**/*.{mjs,cjs}", "devtools/**/*.{js,mjs}"]
     },
     "apps/desktop": {
@@ -10,6 +15,7 @@
         "electron.vite.config.ts",
         "src/main/index.ts",
         "src/main/databases/puzzle-scan-worker.ts",
+        "src/main/game-databases/import-worker.ts",
         "src/main/repertoire/*-worker.ts",
         "src/main/engine/__fixtures__/*.mjs",
         "src/preload/index.ts",

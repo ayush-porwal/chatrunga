@@ -138,6 +138,16 @@ const api: ChaturangaApi = {
     cancelDownload: (sourceId) => ipcRenderer.invoke("databases:cancelDownload", sourceId),
     activeDownloads: () => ipcRenderer.invoke("databases:activeDownloads")
   },
+  gameDatabases: {
+    installed: () => ipcRenderer.invoke("gameDatabases:installed"),
+    offers: (refresh) => ipcRenderer.invoke("gameDatabases:offers", refresh === true),
+    install: (id) => ipcRenderer.invoke("gameDatabases:install", id),
+    cancel: (id) => ipcRenderer.invoke("gameDatabases:cancel", id),
+    remove: (id) => ipcRenderer.invoke("gameDatabases:remove", id),
+    active: () => ipcRenderer.invoke("gameDatabases:active"),
+    search: (input) => ipcRenderer.invoke("gameDatabases:search", input),
+    gamePgn: (id, gameId) => ipcRenderer.invoke("gameDatabases:gamePgn", id, gameId)
+  },
   puzzles: {
     recordAttempt: (input) => ipcRenderer.invoke("puzzles:recordAttempt", input),
     ratingSummary: () => ipcRenderer.invoke("puzzles:ratingSummary"),
@@ -223,6 +233,8 @@ const api: ChaturangaApi = {
     onDatabaseDownloadProgress: subscribe<EventPayload<"onDatabaseDownloadProgress">>(
       "database:downloadProgress"
     ),
+    onGameDatabaseProgress:
+      subscribe<EventPayload<"onGameDatabaseProgress">>("gameDatabases:progress"),
     onUpdateState: subscribe<EventPayload<"onUpdateState">>("updates:state"),
     onLichessEvent: subscribe<EventPayload<"onLichessEvent">>("lichess:event"),
     onBroadcastEvent: subscribe<EventPayload<"onBroadcastEvent">>("broadcast:event"),

@@ -279,7 +279,7 @@ function CopyPathButton({ path }: { path: string }) {
  * Icon-only external link styled like <IconButton> (ghost, tooltip + aria-label).
  * Local because IconButton renders a <button>; candidate for components/ui.
  */
-function IconLink({ label, href, icon }: { label: string; href: string; icon: ReactNode }) {
+export function IconLink({ label, href, icon }: { label: string; href: string; icon: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>

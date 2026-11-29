@@ -296,6 +296,11 @@ function shutdown(): Promise<void> {
       ["maia", disposeMaia3Evaluator],
       // Before the database closes: a download finishing now couldn't register its dataset.
       ["downloads", () => cancelAllDownloads()],
+      // Installs stop and their database connections close (what they fetched stays).
+      [
+        "game databases",
+        () => import("./game-databases").then((module) => module.shutdownGameDatabases())
+      ],
       // Also before it closes, and time-bounded: what isn't sent stays queued for the next launch.
       ["usage analytics", () => getTelemetry()?.shutdown()],
       ["database", closeDb]
