@@ -27,8 +27,9 @@ import {
 /**
  * The AI commentator's tools (OpenRouter function calling), run in main against the app's engines
  * and references through an {@link EngineOracle}: analyse, play_line, threats, likely_moves,
- * tablebase and opening_stats. Positions are "before" / "after" (the move's) or a FEN an earlier
- * result returned (any legal FEN is accepted); moves are SAN, checked for legality.
+ * tablebase and opening_stats. Positions are "before" / "after" (the move's) or a FEN this
+ * comment's tools reached (an earlier result's); any other FEN is refused, so neither a tool nor a
+ * claim can ground the commentary in an unrelated position. Moves are SAN, checked for legality.
  *
  * Every result is compact JSON in words (verdicts, outlooks, likelihoods; no raw scores). The
  * toolbox remembers what the results named, which grounds the answer's moves and squares
@@ -173,12 +174,25 @@ export function createToolbox(oracle: EngineOracle, context: ToolboxContext) {
   const fens = new Set<string>();
   const linked = { top: new Map<string, string[]>(), reply: new Map<string, string[]>() };
 
-  /** The FEN a position argument names, or why it names none. */
+  /**
+   * The FEN a position argument names: "before", "after", or a position the tools reached (an
+   * earlier result's fen); otherwise why it names none.
+   */
   function resolve(position: unknown): string | { error: string } {
     if (position === "before") return context.fenBefore;
     if (position === "after") return context.fenAfter;
-    if (typeof position === "string" && isLegalFen(position.trim())) return position.trim();
-    return { error: 'fen must be "before", "after" or a legal FEN from an earlier result.' };
+    const fen = typeof position === "string" ? position.trim() : "";
+    if (isLegalFen(fen) && reached(fen)) return fen;
+    return {
+      error:
+        'fen must be "before", "after" or the fen of an earlier result in this comment (copied as given); other positions can\'t be looked at.'
+    };
+  }
+
+  /** Whether the tools reached `fen` in this comment (the fens their results gave). */
+  function reached(fen: string): boolean {
+    const key = fenKey(fen);
+    return [...fens].some((known) => fenKey(known) === key);
   }
 
   /**

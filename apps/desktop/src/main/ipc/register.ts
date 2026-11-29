@@ -653,7 +653,7 @@ function registerCommentaryIpc(): void {
         return { commentary: [], error: commentary.UNREADABLE_API_KEY_ERROR };
       }
       const { payloads, credits } = apiKey
-        ? await (await references()).addReferenceFacts(parsed)
+        ? await (await references()).addReferenceFacts(parsed, signal)
         : { payloads: parsed, credits: [] };
       const result = await commentary.generateOpenRouterCommentary(payloads, {
         apiKey,

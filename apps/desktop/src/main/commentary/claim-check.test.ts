@@ -10,6 +10,7 @@ import {
   splitSentences,
   missingVerdictClaim,
   unclaimedSentences,
+  unexplainedVerdicts,
   type Claim
 } from "./claim-check";
 import { createToolbox } from "./commentary-tools";
@@ -27,13 +28,22 @@ const SCHOLAR = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq -
 /** After 1. e4 d6 2. Bb5+: Black is in check. */
 const IN_CHECK = "rnbqkbnr/ppp1pppp/3p4/1B6/4P3/8/PPPP1PPP/RNBQK1NR b KQkq - 1 2";
 
-function checker(script: Script = ITALIAN, maia?: Record<string, MaiaMoveProb[]>) {
+/**
+ * A claim checker on the Two Knights; `reached`: positions the comment's tools reached already (as
+ * an earlier result's fens), which claims may start from.
+ */
+function checker(
+  script: Script = ITALIAN,
+  maia?: Record<string, MaiaMoveProb[]>,
+  reached: readonly string[] = [THREAT, SCHOLAR, IN_CHECK]
+) {
   const oracle = fakeOracle(script, maia ? { maia } : {});
   const toolbox = createToolbox(oracle, {
     fenBefore: BEFORE,
     fenAfter: AFTER,
     defaultRating: 2600
   });
+  for (const fen of reached) toolbox.note(fen, null);
   const claims = createClaimChecker(toolbox, 2600);
   return { check: (raw: unknown) => claims.check(raw), toolbox, oracle };
 }
@@ -326,6 +336,15 @@ describe("checking claims against the engines", () => {
       ok: false,
       reason: expect.stringContaining("Qh4 is not a legal move at step 1") as string
     });
+    // A legal position the tools never reached: no claim starts there.
+    expect(
+      await checker(ITALIAN, undefined, []).check(
+        claim({ kind: "mate", side: "white", fen: SCHOLAR, line: ["Qxf7#"] })
+      )
+    ).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("the fen of an earlier result in this comment") as string
+    });
     // Unknown to the engine: nothing to search.
     expect(await check(claim({ kind: "blunder", fen: SCHOLAR, line: ["Qxf7#"] }))).toMatchObject({
       ok: false,
@@ -428,11 +447,100 @@ describe("the prose's sentences", () => {
     expect(unclaimedSentences("Mate is forced to follow.", [], payload)).toStrictEqual([
       "Mate is forced to follow."
     ]);
-    expect(unclaimedSentences("It ends in a forced mate.", [], payload)).toStrictEqual([]);
+    // A forced mate needs a mate claim (not an only-move one).
+    const mated = "It ends in a forced mate.";
+    expect(unclaimedSentences(mated, [], payload)).toStrictEqual([mated]);
+    expect(
+      unclaimedSentences(
+        mated,
+        [{ kind: "mate", side: "white", fen: "after", line: ["Nxf7"], sentence: mated }],
+        payload
+      )
+    ).toStrictEqual([]);
     const backed = { game: { san: "Qd7" }, assessmentTags: ["only_move"] } as never;
     expect(unclaimedSentences("Qd7 was the only move.", [], backed)).toStrictEqual([]);
     const tablebase = { game: { san: "Kg2" }, tablebase: { onlyMove: true } } as never;
     expect(unclaimedSentences("Kg2 is the only way to hold.", [], tablebase)).toStrictEqual([]);
+  });
+
+  it("needs a claim of the matching kind for a threat, a forced mate or a line's result", () => {
+    const payload = { game: { san: "Ng5" } } as never;
+    const flagged = (sentence: string, claims: Claim[] = [], facts: unknown = payload) =>
+      unclaimedSentences(sentence, claims, facts as never).length > 0;
+    const backing = (kind: Claim["kind"], sentence: string): Claim => ({
+      kind,
+      side: "white",
+      fen: "after",
+      line: ["h6", "Nxf7"],
+      sentence
+    });
+    const cases: [string, Claim["kind"]][] = [
+      ["Nxf7 threatens the rook on h8.", "threat"],
+      ["White is threatening Nxf7 and the fork.", "threat"],
+      ["After h6 Nxf7 there is mate in two.", "mate"],
+      ["It all ends in a forced mate.", "mate"],
+      ["After 5. Nxf7 White is winning.", "winning_line"],
+      ["Then 5. Bxf7+ wins by force.", "winning_line"],
+      ["After h6 Nxf7 Black is lost.", "losing_line"],
+      ["Then 5. exd5 Nxd5 leads to a draw.", "drawing_line"],
+      ["Black holds the draw with Qe7 and Qxe4.", "drawing_line"]
+    ];
+    for (const [sentence, kind] of cases) {
+      expect(flagged(sentence), sentence).toBe(true);
+      expect(flagged(sentence, [backing(kind, sentence)]), sentence).toBe(false);
+    }
+    // Another kind doesn't back it: a threat isn't a winning line.
+    expect(
+      flagged("Nxf7 threatens the rook on h8.", [
+        backing("winning_line", "Nxf7 threatens the rook on h8.")
+      ])
+    ).toBe(true);
+    // A natural blunder's line backs "is lost" for the side that walks into it.
+    const lost = "After h6 Nxf7 Black is lost.";
+    expect(flagged(lost, [backing("natural_blunder", lost)])).toBe(false);
+    // Ordinary prose isn't flagged: material won, "draws" meaning pulls, the position now (no move
+    // still to come), a square, or the move just played.
+    for (const sentence of [
+      "White wins a pawn with Nxf7.",
+      "Nxf7 draws the king out into the open.",
+      "White is winning now.",
+      "The pawn on d5 is winning the centre.",
+      "Ng5 is winning for White.",
+      "It is a draw for now."
+    ])
+      expect(flagged(sentence), sentence).toBe(false);
+    // The deep analysis's threat backs a threat of the move just played; "none" isn't one.
+    const threat = (strength: string) => ({
+      game: { san: "Ng5" },
+      analysis: { threat: { san: "Nxf7", lineSan: [], strength, facts: [] } }
+    });
+    expect(flagged("Ng5 threatens Nxf7.", [], threat("decisive"))).toBe(false);
+    expect(flagged("Ng5 threatens Nxf7.", [], threat("none"))).toBe(true);
+    // The tablebase's perfect play backs a result or a mate.
+    const tablebase = { game: { san: "Kg2" }, tablebase: { pieces: 4 } };
+    expect(flagged("After Kg2 Kf4 Rf1+ it is mate in 11.", [], tablebase)).toBe(false);
+  });
+
+  it("explains an error verdict only with a blunder or natural-blunder claim and its because", () => {
+    const sentence = "The natural h6 is a blunder: Nxf7 forks the queen and the rook.";
+    const backed = (kind: Claim["kind"], because?: Claim["because"]): Claim => ({
+      kind,
+      side: "black",
+      fen: "after",
+      line: ["h6", "Nxf7"],
+      because,
+      sentence
+    });
+    expect(unexplainedVerdicts(sentence, [])).toStrictEqual([sentence]);
+    expect(unexplainedVerdicts(sentence, [backed("natural_blunder", "material")])).toStrictEqual(
+      []
+    );
+    expect(unexplainedVerdicts(sentence, [backed("blunder", "material")])).toStrictEqual([]);
+    // A winning line's because isn't checked as an error's; a blunder claim needs its because.
+    expect(unexplainedVerdicts(sentence, [backed("winning_line", "material")])).toStrictEqual([
+      sentence
+    ]);
+    expect(unexplainedVerdicts(sentence, [backed("natural_blunder")])).toStrictEqual([sentence]);
   });
 
   it("drops a failed claim's sentence (by its text, or its move without one)", () => {

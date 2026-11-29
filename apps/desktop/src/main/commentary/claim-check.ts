@@ -567,45 +567,98 @@ export function materialGiven(fen: string, ucis: readonly string[], mover: Color
   return Math.max(0, start - lowest);
 }
 
-/** Phrases that state something a claim must back (a sentence saying one needs a claim). */
-const CLAIMED_PHRASES: readonly [RegExp, readonly ClaimKind[]][] = [
+/**
+ * Phrases that state something a claim must back (a sentence saying one needs a claim of one of
+ * the kinds). `line`: the phrase states a line's result, so only a sentence that also names a move
+ * still to be played ({@link namesContinuation}) needs one ("White is winning" alone reads the
+ * facts' verdict on the position now).
+ */
+const CLAIMED_PHRASES: readonly [RegExp, readonly ClaimKind[], { line?: true }?][] = [
   [/\bonly\s+(?:move|way|defen[cs]e|chance|try|path)\b/i, ["only_move"]],
   [/\b(?:is|are|was|were)\s+forced\b|\bforced\s+(?:to|reply|response|move)\b/i, ["only_move"]],
   [/\btrap(?:s|ped)?\b/i, ["trap", "natural_blunder"]],
   [/\bsacrific/i, ["sacrifice_works", "sacrifice_fails"]],
-  [/\bhard\s+to\s+(?:find|see|spot)\b/i, ["hard_to_find"]]
+  [/\bhard\s+to\s+(?:find|see|spot)\b/i, ["hard_to_find"]],
+  [/\bthreaten(?:s|ing|ed)?\b/i, ["threat"]],
+  [
+    /\bmate\s+in\s+(?:\d+|one|two|three|four|five)\b|\bforced\s+(?:check)?mate\b|\b(?:check)?mate\s+is\s+(?:coming|unstoppable|inevitable)\b/i,
+    ["mate"]
+  ],
+  [
+    /\b(?:is|are|was|stays?|remains?)\s+winning\b|\bwins\s+(?:the\s+game|outright|by\s+force|on\s+the\s+spot)\b|\bleads?\s+to\s+(?:a\s+)?win\b/i,
+    ["winning_line", "losing_line"],
+    { line: true }
+  ],
+  [
+    /\b(?:is|ends\s+in|leads?\s+to|heads?\s+for)\s+a\s+draw\b|\bdraws\s+by\b|\bholds?\s+the\s+draw\b|\bperpetual\s+check\b/i,
+    ["drawing_line"],
+    { line: true }
+  ],
+  [
+    /\b(?:is|are|was|stays?|remains?)\s+(?:losing|lost)\b|\bloses\s+(?:the\s+game|outright|by\s+force|on\s+the\s+spot)\b|\bleads?\s+to\s+(?:a\s+)?loss\b/i,
+    ["losing_line", "winning_line", "blunder", "natural_blunder"],
+    { line: true }
+  ]
 ];
+
+/** Results the tablebase's facts (perfect play) back. */
+const TABLEBASE_KINDS = new Set<ClaimKind>(["mate", "winning_line", "drawing_line", "losing_line"]);
 
 /** The payload's own facts back these phrases about the move just played. */
 const FACT_TAGS: Partial<Record<ClaimKind, string>> = {
   only_move: "only_move",
   sacrifice_works: "sacrifice",
-  hard_to_find: "hard_to_find"
+  hard_to_find: "hard_to_find",
+  threat: "threat"
 };
 
 /**
- * Sentences of `prose` that state an only move (or a forced reply), a trap, a sacrifice or a hard
- * move with no claim of that kind behind them (a claim's sentence covering it: a line's result
- * doesn't back "forced"), unless the payload's facts already say it about the move just played.
- * Every such statement of a sentence needs its own backing.
+ * Sentences of `prose` that state an only move (or a forced reply), a trap, a sacrifice, a hard
+ * move, a threat, a forced mate or a line that wins, draws or loses with no claim of that kind
+ * behind them (a claim's sentence covering it: a line's result doesn't back "forced"), unless the
+ * payload's facts already say it about the move just played (its tags, the tablebase's only move,
+ * the deep analysis's threat) or the tablebase gives the exact result. Every such statement of a
+ * sentence needs its own backing.
  */
 export function unclaimedSentences(
   prose: string,
   claims: readonly Claim[],
-  payload: Pick<ReviewInsightPayload, "game" | "assessmentTags" | "tablebase">
+  payload: Pick<ReviewInsightPayload, "game" | "assessmentTags" | "tablebase" | "analysis">
 ): string[] {
+  const threat = payload.analysis?.threat;
   const tags = new Set<string>([
     ...(payload.assessmentTags ?? []),
-    ...(payload.tablebase?.onlyMove ? ["only_move"] : [])
+    ...(payload.tablebase?.onlyMove ? ["only_move"] : []),
+    ...(threat && threat.strength !== "none" ? ["threat"] : [])
   ]);
   const unbacked = (sentence: string, kinds: readonly ClaimKind[]) => {
     if (claims.some((claim) => kinds.includes(claim.kind) && covers(claim, sentence))) return false;
+    // With the tablebase's facts, a result or a mate is perfect play's (exact, whatever move).
+    if (payload.tablebase && kinds.some((kind) => TABLEBASE_KINDS.has(kind))) return false;
     const backed = kinds.some((kind) => FACT_TAGS[kind] && tags.has(FACT_TAGS[kind]));
     return !(backed && namesMove(sentence, payload.game.san));
   };
   return splitSentences(prose).filter((sentence) =>
-    CLAIMED_PHRASES.some(([pattern, kinds]) => pattern.test(sentence) && unbacked(sentence, kinds))
+    CLAIMED_PHRASES.some(
+      ([pattern, kinds, options]) =>
+        pattern.test(sentence) &&
+        (!options?.line || namesContinuation(sentence, payload.game.san)) &&
+        unbacked(sentence, kinds)
+    )
   );
+}
+
+/**
+ * SAN in prose that is a move, not a square: a piece move, a capture, castling, a promotion, or a
+ * pawn move with its move number ("18. d5"). A bare square ("the pawn on d5") isn't one.
+ */
+const PROSE_MOVE =
+  /(?<![A-Za-z0-9])(?:O-O(?:-O)?|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][18]=[QRBN])|\b\d+\.(?:\.\.)?\s*[a-h][1-8]\b/g;
+
+/** Whether the sentence names a move other than the one just played (a line still to come). */
+function namesContinuation(sentence: string, played: string): boolean {
+  const bare = (move: string) => move.replace(/^\d+\.(?:\.\.)?\s*/, "").replace(/[+#!?]+$/, "");
+  return [...sentence.matchAll(PROSE_MOVE)].some((match) => bare(match[0]) !== bare(played));
 }
 
 function normalized(text: string): string {
@@ -665,14 +718,21 @@ const VERDICT_WORDS =
   /\b(?:blunder|mistake|inaccuracy)\b|\bthrows?\s+(?:\w+\s+){0,2}away\b|\bgives?\s+(?:it|this|that)\s+away\b/i;
 
 /**
- * Sentences that label a move an error (a blunder, a mistake, "gives it away") with no claim behind
- * them that says what decides it (a claim with `because` covering the sentence).
+ * Sentences that label a move an error (a blunder, a mistake, "gives it away") with no blunder or
+ * natural-blunder claim behind them that says what decides it (with `because`, covering the
+ * sentence): another kind's `because` (a winning line's) isn't checked as an error's.
  */
 export function unexplainedVerdicts(prose: string, claims: readonly Claim[]): string[] {
   return splitSentences(prose).filter(
     (sentence) =>
       VERDICT_WORDS.test(sentence) &&
-      !claims.some((claim) => claim.because && claim.sentence && covers(claim, sentence))
+      !claims.some(
+        (claim) =>
+          VERDICT_KINDS.has(claim.kind) &&
+          claim.because &&
+          claim.sentence &&
+          covers(claim, sentence)
+      )
   );
 }
 

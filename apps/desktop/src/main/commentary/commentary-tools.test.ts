@@ -9,6 +9,9 @@ async function run(toolbox: ReturnType<typeof createToolbox>, name: string, args
   return JSON.parse(await toolbox.run(name, JSON.stringify(args))) as Record<string, unknown>;
 }
 
+/** Scholar's mate to come: Qxf7# is on. */
+const SCHOLAR = "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4";
+
 /** K+R v K: White to move, mate available. */
 const ROOK_ENDING = "8/8/8/8/8/5k2/8/R3K3 w - - 0 1";
 
@@ -66,10 +69,8 @@ describe("the commentator's tools", () => {
       fen: AFTER,
       toMove: "black"
     });
-    const mate = await run(toolbox, "analyse", {
-      fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4",
-      moves: ["Qxf7#"]
-    });
+    const scholar = createToolbox(oracle, { ...CONTEXT, fenAfter: SCHOLAR });
+    const mate = await run(scholar, "analyse", { fen: "after", moves: ["Qxf7#"] });
     expect(mate).toMatchObject({ gameOver: "checkmate: White has won" });
     expect(oracle.searches).toHaveLength(1);
   });
@@ -105,9 +106,11 @@ describe("the commentator's tools", () => {
       ifIgnored: "White is winning"
     });
     // In check there is no free move to measure.
-    const check = await run(toolbox, "threats", {
-      fen: "rnbqkbnr/ppp2ppp/3p4/1B2p3/4P3/8/PPPP1PPP/RNBQK1NR b KQkq - 1 3"
+    const inCheck = createToolbox(fakeOracle(ITALIAN), {
+      ...CONTEXT,
+      fenAfter: "rnbqkbnr/ppp2ppp/3p4/1B2p3/4P3/8/PPPP1PPP/RNBQK1NR b KQkq - 1 3"
     });
+    const check = await run(inCheck, "threats", { fen: "after" });
     expect(check).toMatchObject({ side: "white", threat: null });
   });
 
@@ -149,7 +152,9 @@ describe("the commentator's tools", () => {
     expect(await run(offline, "tablebase", { fen: "after" })).toMatchObject({
       error: expect.stringContaining("Not covered: 32 pieces")
     });
-    expect(await run(offline, "tablebase", { fen: ROOK_ENDING })).toMatchObject({
+    const ending = { ...CONTEXT, fenAfter: ROOK_ENDING };
+    const offlineEnding = createToolbox(fakeOracle(ITALIAN), ending);
+    expect(await run(offlineEnding, "tablebase", { fen: "after" })).toMatchObject({
       error: expect.stringContaining("online sources are off")
     });
     const online = createToolbox(
@@ -163,9 +168,9 @@ describe("the commentator's tools", () => {
           ]
         })
       }),
-      CONTEXT
+      ending
     );
-    expect(await run(online, "tablebase", { fen: ROOK_ENDING })).toStrictEqual({
+    expect(await run(online, "tablebase", { fen: "after" })).toStrictEqual({
       fen: ROOK_ENDING,
       toMove: "white",
       result: "White wins with perfect play",
@@ -212,6 +217,20 @@ describe("the commentator's tools", () => {
         }
       ]
     });
+  });
+
+  it("looks only at the move's positions and the fens its results gave", async () => {
+    const toolbox = createToolbox(fakeOracle(ITALIAN), CONTEXT);
+    // A legal position unrelated to the move is refused, saying which fens are allowed.
+    expect(await run(toolbox, "analyse", { fen: SCHOLAR })).toStrictEqual({
+      error:
+        'fen must be "before", "after" or the fen of an earlier result in this comment (copied as given); other positions can\'t be looked at.'
+    });
+    // A position a result gave is (its move counters needn't match).
+    const played = await run(toolbox, "play_line", { fen: "after", moves: ["h6", "Nxf7"] });
+    expect(played.fen).toBe(AFTER_NXF7);
+    const later = AFTER_NXF7.replace(/ \d+ \d+$/, " 0 9");
+    expect(await run(toolbox, "analyse", { fen: later })).toMatchObject({ toMove: "black" });
   });
 
   it("answers bad calls with an error the model can act on", async () => {
