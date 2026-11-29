@@ -2,6 +2,7 @@ import type { BroadcastRoundDetail } from "@chaturanga/shared/types/broadcast";
 import {
   broadcastSession,
   followBoard,
+  unstartedGame,
   type BroadcastGameRef
 } from "../features/broadcasts/broadcast-follow";
 import { mergeLiveLine } from "../features/broadcasts/live-line";
@@ -51,11 +52,16 @@ export function useBroadcastCommands(nav: AppNavigation) {
   /**
    * A board of a round opens on the Analyze board at its live position and keeps following the
    * game (broadcast-follow.ts). Its moves come from the round's stream, already open on the
-   * tournament page; a click before they arrive waits for them.
+   * tournament page; a click before they arrive waits for them. A game that hasn't started opens
+   * at once from the round's summary (the stream sends nothing for it yet): its moves arrive
+   * through the follow once it begins.
    */
   async function openBroadcastGame(detail: BroadcastRoundDetail, gameId: string) {
     const request = ++latestNavigation.current;
-    const game = await streamedGame(gameId, detail.round.id);
+    const game =
+      useBroadcastStore.getState().games[gameId] ??
+      unstartedGame(detail, gameId) ??
+      (await streamedGame(gameId, detail.round.id));
     // Another navigation (a click elsewhere, Back) meanwhile: it wins.
     if (request !== latestNavigation.current) return;
     if (!game) {
