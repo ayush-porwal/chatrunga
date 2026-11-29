@@ -132,14 +132,17 @@ export async function readFirstLine(
   return text.length ? text : null;
 }
 
-/** The file's bytes, zstd-decompressed when `compressed`; stopping early (a `break`) ends the reads. */
 /** A chunk of a binary stream (no encoding set, so every chunk is a Buffer). */
 function bytes(chunk: unknown): Buffer {
-  if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected a binary chunk from the puzzle file");
+  if (!Buffer.isBuffer(chunk)) throw new TypeError("Expected a binary chunk from the file");
   return chunk;
 }
 
-async function* decompressedChunks(
+/**
+ * The file's bytes, zstd-decompressed when `compressed` (also the game databases' `.pgn.zst`
+ * files); stopping early (a `break`) ends the reads.
+ */
+export async function* decompressedChunks(
   filePath: string,
   compressed: boolean
 ): AsyncGenerator<Uint8Array> {

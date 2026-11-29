@@ -20,6 +20,7 @@ import {
   type CommentaryMoveContext,
   type MoveNavigationTarget
 } from "../game-review/commentary-moves";
+import { CommentaryCredits } from "../game-review/CommentaryCredits";
 import { CommentaryProse } from "../game-review/CommentaryProse";
 import type { CommentaryLines } from "@chaturanga/shared/types/engine";
 import type { CommentaryDetail } from "../game-review/review-utils";
@@ -250,13 +251,16 @@ function CommentaryLine({
           <Skeleton className="h-3 w-4/5 rounded" />
         </div>
       ) : entry.phase === "ready" && entry.commentary ? (
-        <p className="animate-fade-in text-sm leading-[1.65] text-pretty text-fg-secondary">
-          <CommentaryProse
-            prose={entry.commentary.prose}
-            context={moveContext}
-            onGoToLine={onGoToLine}
-          />
-        </p>
+        <div className="grid animate-fade-in gap-1.5">
+          <p className="text-sm leading-[1.65] text-pretty text-fg-secondary">
+            <CommentaryProse
+              prose={entry.commentary.prose}
+              context={moveContext}
+              onGoToLine={onGoToLine}
+            />
+          </p>
+          <CommentaryCredits credits={entry.commentary.credits} />
+        </div>
       ) : (
         <div className="flex min-w-0 items-center gap-2 text-xs text-fg-muted">
           <span className="min-w-0 flex-1">{entry.error}</span>

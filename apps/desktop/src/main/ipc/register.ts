@@ -79,6 +79,11 @@ import {
 } from "./validate";
 import { asAbsolutePath, asId, asObject, asString } from "./fields";
 import { parseAnalyseMoveForCommentaryInput } from "./validate-move-analysis";
+import {
+  parseGameDatabaseGameId,
+  parseGameDatabaseId,
+  parseGameDatabaseSearch
+} from "./validate-game-databases";
 import { broadcast } from "./broadcast";
 import { registerRepertoireIpc } from "./repertoire-handler";
 import { registerPuzzleIpc } from "./puzzle-handler";
@@ -480,6 +485,8 @@ function registerLibraryIpc(): void {
     puzzleOfTheDay(parsePuzzleOfTheDayInput(input))
   );
 
+  registerGameDatabaseIpc();
+
   const pgnFilters = [{ name: "PGN files", extensions: ["pgn"] }];
   const maxPgnFileBytes = 20 * 1024 * 1024;
   ipcMain.handle("files:openPgnFile", async (event) => {
@@ -543,12 +550,52 @@ function registerLibraryIpc(): void {
 }
 
 /**
+ * Game databases (catalogue and monthly sources): installed and offered ones, install / update with
+ * progress, cancel, remove, and searching their games. The module loads with the first request.
+ */
+function registerGameDatabaseIpc(): void {
+  const load = () => import("../game-databases");
+  const service = async () => (await load()).getGameDatabaseService();
+  ipcMain.handle("gameDatabases:installed", async () => (await service()).installed());
+  ipcMain.handle("gameDatabases:offers", async (_event, refresh: unknown) =>
+    (await service()).offers(refresh === true)
+  );
+  ipcMain.handle("gameDatabases:install", async (_event, id: unknown) => {
+    const databaseId = parseGameDatabaseId(id);
+    return (await service()).install(databaseId, (progress) =>
+      broadcast("gameDatabases:progress", progress)
+    );
+  });
+  ipcMain.handle("gameDatabases:cancel", async (_event, id: unknown) => {
+    const databaseId = parseGameDatabaseId(id);
+    (await service()).cancel(databaseId);
+  });
+  ipcMain.handle("gameDatabases:remove", async (_event, id: unknown) => {
+    const databaseId = parseGameDatabaseId(id);
+    await (await service()).remove(databaseId);
+  });
+  ipcMain.handle("gameDatabases:active", async () => (await service()).active());
+  ipcMain.handle("gameDatabases:search", async (_event, input: unknown) => {
+    const search = parseGameDatabaseSearch(input);
+    return (await load()).searchGameDatabase(search);
+  });
+  ipcMain.handle("gameDatabases:gamePgn", async (_event, id: unknown, gameId: unknown) => {
+    const databaseId = parseGameDatabaseId(id);
+    const game = parseGameDatabaseGameId(gameId);
+    return (await load()).gameDatabasePgn(databaseId, game);
+  });
+}
+
+/**
  * OpenRouter BYOK bridge. The key is accepted once from the settings form,
  * encrypted by the main process, and never returned to the renderer. The coach (its prompts,
  * checks and payload schemas) loads with the first request, so the main bundle doesn't carry it.
  */
 function registerCommentaryIpc(): void {
   const coach = () => import("../commentary/openrouter-commentary");
+  // The tablebase's and opening statistics' facts, added before a payload is sent (loaded lazily,
+  // with the coach).
+  const references = () => import("../references");
   ipcMain.handle("commentary:getOpenRouterConfig", () => getOpenRouterConfigStore().get());
   ipcMain.handle("commentary:setOpenRouterConfig", (_event, value: unknown) => {
     const input = asObject(value, "OpenRouter configuration");
@@ -569,27 +616,38 @@ function registerCommentaryIpc(): void {
   ipcMain.handle("commentary:generate", async (_event, input: unknown) => {
     const fields = isRecord(input) ? input : undefined;
     const commentary = await coach();
-    const payloads = commentary.parseCommentaryPayloads(fields?.payloads);
+    const parsed = commentary.parseCommentaryPayloads(fields?.payloads);
     const store = getOpenRouterConfigStore();
     const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
     const telemetry = getTelemetry();
     const report = telemetry?.enabled
       ? commentaryReporter(telemetry, parseCommentaryRequestContext(fields?.context), {
           model: config.model,
-          detail: payloads[0]?.commentaryDetail ?? null
+          detail: parsed[0]?.commentaryDetail ?? null
         })
       : undefined;
     if (config.hasApiKey && !apiKey) {
       if (report)
-        for (const payload of payloads)
+        for (const payload of parsed)
           commentary.reportUnsent(report, payload.game.ply, "unreadable_key");
       return { commentary: [], error: commentary.UNREADABLE_API_KEY_ERROR };
     }
-    return commentary.generateOpenRouterCommentary(payloads, {
+    const { payloads, credits } = apiKey
+      ? await (await references()).addReferenceFacts(parsed)
+      : { payloads: parsed, credits: [] };
+    const result = await commentary.generateOpenRouterCommentary(payloads, {
       apiKey,
       model: config.model,
       report
     });
+    // Each explanation carries the credit lines of the sources its facts came from.
+    const creditsByPly = new Map(
+      payloads.map((payload, index) => [payload.game.ply, credits[index]])
+    );
+    return {
+      ...result,
+      commentary: result.commentary.map((item) => withCredits(item, creditsByPly.get(item.ply)))
+    };
   });
   // On-demand requests (a finished puzzle's explanation, a broadcast move's commentary), each
   // cancelled by its id when the user moves on.
@@ -629,21 +687,32 @@ function registerCommentaryIpc(): void {
     const fields = asObject(input, "broadcast move commentary");
     return cancellable(asId(fields.requestId, "request id"), async (signal) => {
       const commentary = await coach();
-      const payload = commentary.parseCommentaryPayload(fields.payload);
+      const parsed = commentary.parseCommentaryPayload(fields.payload);
       const store = getOpenRouterConfigStore();
       const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
       if (config.hasApiKey && !apiKey)
         return { commentary: null, error: commentary.UNREADABLE_API_KEY_ERROR };
-      return commentary.explainBroadcastMoveWithOpenRouter(payload, {
-        apiKey,
-        model: config.model,
-        signal
-      });
+      const enriched = apiKey
+        ? await (await references()).addReferenceFacts([parsed], signal)
+        : null;
+      if (signal.aborted) return { commentary: null, error: null, cancelled: true };
+      const result = await commentary.explainBroadcastMoveWithOpenRouter(
+        enriched?.payloads[0] ?? parsed,
+        { apiKey, model: config.model, signal }
+      );
+      return result.commentary
+        ? { ...result, commentary: withCredits(result.commentary, enriched?.credits[0]) }
+        : result;
     });
   });
   ipcMain.handle("commentary:cancelBroadcastMove", (_event, requestId: unknown) => {
     cancel(requestId);
   });
+}
+
+/** A commentary with the credit lines of its reference facts' sources (none: unchanged). */
+function withCredits<T extends object>(item: T, credits: string[] | undefined): T {
+  return credits?.length ? { ...item, credits } : item;
 }
 
 /** Usage analytics: the renderer's few validated interaction reports, and the status for Settings. */

@@ -658,3 +658,84 @@ describe("the commentator's voice", () => {
     expect(retry).toContain('{"body": "..."}');
   });
 });
+
+describe("the reference facts (tablebase and opening statistics)", () => {
+  const opening: NonNullable<ReviewInsightPayload["opening"]> = {
+    name: "Italian Game: Blackburne Shilling Gambit",
+    theory: "rare",
+    sources: [
+      {
+        source: "masters",
+        games: 50,
+        played: { games: 2, sharePct: 4, whitePct: 0, drawPct: 50, blackPct: 50 },
+        topMoves: [
+          { san: "Nxd4", games: 30, sharePct: 60, whitePct: 50, drawPct: 30, blackPct: 20 },
+          { san: "Qe2", games: 18, sharePct: 36, whitePct: 40, drawPct: 40, blackPct: 20 }
+        ]
+      }
+    ],
+    topGame: { white: "Carlsen", black: "Anand", year: 2014, result: "1-0" }
+  };
+  const tablebase: NonNullable<ReviewInsightPayload["tablebase"]> = {
+    pieces: 5,
+    before: "win",
+    after: "draw",
+    verdict: "throws_away_result",
+    onlyMove: true,
+    bestMoves: [{ san: "Kf1", result: "win", mateIn: 12 }]
+  };
+
+  it("are part of the payload the main process accepts", () => {
+    const parsed = payload({ opening, tablebase });
+    expect(parsed.opening).toStrictEqual(opening);
+    expect(parsed.tablebase).toStrictEqual(tablebase);
+    expect(() =>
+      reviewInsightPayloadSchema.parse({ ...parsed, opening: { ...opening, theory: "famous" } })
+    ).toThrow(/theory/);
+  });
+
+  it("ground the tablebase's best moves, the openings' top moves and the top game's year", () => {
+    const facts = payload({ opening, tablebase });
+    expect([...groundedSanTokens(facts)]).toStrictEqual(expect.arrayContaining(["Qe2", "Kf1"]));
+    const prose =
+      "A rare move here: masters chose Qe2 in 36% of games, and Carlsen won with this move in 2014. The tablebase says Kf1 was the only way to keep the win.";
+    expect(validateProse(prose, facts)).toStrictEqual({ ok: true, prose });
+    expect(validateProse("Masters chose Qe2 here.", payload())).toMatchObject({
+      ok: false,
+      reason: "BAD_SAN",
+      details: "Qe2"
+    });
+  });
+
+  it("refuse a year the facts don't give once opening statistics are present", () => {
+    expect(validateProse("Kasparov played this in 1985.", payload({ opening }))).toMatchObject({
+      ok: false,
+      reason: "BAD_YEAR",
+      details: "1985"
+    });
+    // A year in the event's name may be written; without opening facts years aren't checked.
+    const withEvent = payload({
+      opening,
+      context: { ...payload().context, event: "Tata Steel 2024" }
+    });
+    expect(validateProse("A quiet game at Tata Steel 2024.", withEvent).ok).toBe(true);
+    expect(validateProse("Kasparov played this in 1985.", payload()).ok).toBe(true);
+    expect(
+      buildRetryMessage({ ok: false, reason: "BAD_YEAR", details: "1985" }, payload())
+    ).toContain("1985");
+  });
+
+  it("are explained to the model in both voices, under the same grounding", () => {
+    for (const prompt of [COACH_SYSTEM_PROMPT, COMMENTATOR_SYSTEM_PROMPT]) {
+      for (const text of [
+        "tablebase.bestMoves[].san",
+        "opening.sources[].topMoves[].san",
+        "throws_away_result",
+        "novelty",
+        "opening.topGame"
+      ]) {
+        expect(prompt).toContain(text);
+      }
+    }
+  });
+});

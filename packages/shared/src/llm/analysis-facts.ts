@@ -18,7 +18,8 @@ import { analyzeTacticsForPosition } from "../chess/tactics";
  * the engine's lines, the second engine's opinion and the win/draw/loss outlook. Everything is
  * read from the engines' lines on legal positions; nothing is evaluated here.
  *
- * Later facts (an endgame tablebase's verdict, opening statistics) join as fields of their own.
+ * The endgame tablebase's verdict and the opening statistics are separate facts
+ * (llm/reference-facts.ts), which the main process adds.
  */
 
 type MoveOption = AnalysisFactsPayload["moverOptions"][number];

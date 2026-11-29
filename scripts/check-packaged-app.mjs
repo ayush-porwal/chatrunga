@@ -15,11 +15,13 @@ const asar = require("@electron/asar");
 
 /**
  * The worker threads main starts by file path (not imports, so no reference finds them). Each is
- * required: a packaged build without one can't scan puzzle files, preview or store a repertoire
- * import, or restore a repertoire backup (packaged builds never fall back to the main thread).
+ * required: a packaged build without one can't scan puzzle files, import a game database, preview
+ * or store a repertoire import, or restore a repertoire backup (packaged builds never fall back to
+ * the main thread).
  */
 export const WORKERS = [
   "out/main/puzzle-scan-worker.js",
+  "out/main/game-database-import-worker.js",
   "out/main/repertoire-import-worker.js",
   "out/main/repertoire-import-writer-worker.js",
   "out/main/repertoire-backup-restore-worker.js"

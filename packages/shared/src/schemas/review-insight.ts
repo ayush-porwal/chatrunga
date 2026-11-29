@@ -247,8 +247,9 @@ const plansSchema = z.object({
 
 /**
  * The move's commentary analysis in facts (llm/analysis-facts.ts): a deep search of this move
- * alone by the evaluation engine, Maia at its top rating and the optional second engine. Endgame
- * tablebase and opening statistics facts will join here as fields of their own.
+ * alone by the evaluation engine, Maia at its top rating and the optional second engine. The
+ * endgame tablebase's and the opening statistics' facts are the payload's `tablebase` and
+ * `opening` (they don't depend on this analysis having run).
  */
 export const analysisFactsSchema = z.object({
   engineName: z.string().min(1).max(60).optional(),
@@ -296,6 +297,99 @@ export const analysisFactsSchema = z.object({
 });
 
 export type AnalysisFactsPayload = z.infer<typeof analysisFactsSchema>;
+
+/**
+ * A tablebase result from the mover's point of view: a win, a win the 50-move rule turns into a
+ * draw (cursed), a draw, a loss the 50-move rule saves (blessed), or a loss.
+ */
+const tablebaseResultSchema = z.enum(["win", "cursed_win", "draw", "blessed_loss", "loss"]);
+
+/**
+ * The endgame tablebase's exact verdict on the move (llm/reference-facts.ts), for positions of
+ * seven pieces or fewer: the mover's result before the move with perfect play and after the move
+ * played, whether the move keeps it, and the moves that keep the best result.
+ */
+const tablebaseFactsSchema = z.object({
+  pieces: z.number().int().min(2).max(7),
+  before: tablebaseResultSchema,
+  after: tablebaseResultSchema,
+  /** keeps_result: as good as the best move; throws_away_result: `after` is worse than `before`. */
+  verdict: z.enum(["keeps_result", "throws_away_result"]),
+  /** Only one move kept `before`'s result. */
+  onlyMove: z.boolean().optional(),
+  /** Moves to a forced mate for the mover with perfect play before the move (a won position). */
+  mateInBefore: z.number().int().min(1).max(300).optional(),
+  /** Moves keeping `before`'s result, best first, with the mate they force (wins only). */
+  bestMoves: z
+    .array(
+      z.object({
+        san: sanTokenSchema,
+        result: tablebaseResultSchema,
+        mateIn: z.number().int().min(1).max(300).optional()
+      })
+    )
+    .max(3)
+});
+
+export type TablebaseFactsPayload = z.infer<typeof tablebaseFactsSchema>;
+
+const percentSchema = z.number().int().min(0).max(100);
+
+/** A move's record in a set of games: how often it was chosen from the position and how it scored. */
+const openingMoveStatSchema = z.object({
+  san: sanTokenSchema,
+  games: z.number().int().min(0),
+  /** Of the games that reached the position, the share that chose this move. */
+  sharePct: percentSchema,
+  whitePct: percentSchema,
+  drawPct: percentSchema,
+  blackPct: percentSchema,
+  averageRating: z.number().int().min(0).max(3500).optional()
+});
+
+/**
+ * Opening statistics for the position before the move (llm/reference-facts.ts): from Lichess's
+ * masters database and the installed game databases. `theory` is the played move's status in the
+ * source with the most games.
+ */
+const openingFactsSchema = z.object({
+  /** The opening's name, as the masters database gives it. */
+  name: z.string().min(1).max(100).optional(),
+  /**
+   * main_line: the most played move; theory: a regular choice; rare: played, but seldom; novelty:
+   * the position is well known and the move had never been played there (the game leaves the
+   * known games with it).
+   */
+  theory: z.enum(["main_line", "theory", "rare", "novelty"]),
+  sources: z
+    .array(
+      z.object({
+        source: z.enum(["masters", "local"]),
+        /** Games that reached the position before the move. */
+        games: z.number().int().min(0),
+        /**
+         * The played move's record (games 0: never played there). Absent when the source lists
+         * only its most played moves and this one isn't among them (it was played seldom, if at all).
+         */
+        played: openingMoveStatSchema.omit({ san: true }).optional(),
+        /** The most played moves, most played first (up to five). */
+        topMoves: z.array(openingMoveStatSchema).max(5)
+      })
+    )
+    .min(1)
+    .max(2),
+  /** A strong game from the masters database in which the move played was chosen. */
+  topGame: z
+    .object({
+      white: z.string().min(1).max(60),
+      black: z.string().min(1).max(60),
+      year: z.number().int().min(1400).max(2100).optional(),
+      result: z.enum(["1-0", "0-1", "1/2-1/2"]).optional()
+    })
+    .optional()
+});
+
+export type OpeningFactsPayload = z.infer<typeof openingFactsSchema>;
 
 /** A preceding ply, oldest first, for game-flow context. */
 const recentMoveSchema = z.object({
@@ -435,6 +529,10 @@ export const reviewInsightPayloadSchema = z.object({
   ideas: ideaFactsSchema.optional(),
   /** The move's own deep analysis: options, threat, plans, second opinion (when it ran). */
   analysis: analysisFactsSchema.optional(),
+  /** The endgame tablebase's verdict (seven pieces or fewer; the main process adds it). */
+  tablebase: tablebaseFactsSchema.optional(),
+  /** Opening statistics for the position before the move (the main process adds them). */
+  opening: openingFactsSchema.optional(),
   commentaryDetail: commentaryDetailSchema.optional()
 });
 

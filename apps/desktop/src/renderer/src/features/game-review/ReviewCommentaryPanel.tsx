@@ -26,6 +26,7 @@ import { BestLineRow } from "../game/BestLineRow";
 import { ScorePill } from "../analysis/EngineLines";
 import type { CommentaryMoveContext } from "./commentary-moves";
 import type { CommentaryStatus } from "./useGameReviewCommentary";
+import { CommentaryCredits } from "./CommentaryCredits";
 import { CommentaryProse } from "./CommentaryProse";
 import { VariationAnchorNote, type GoToLine, type VariationAnchor } from "./MoveLinks";
 import { ReviewMoveHeader, usePiecePanel } from "./ReviewMoveParts";
@@ -314,6 +315,7 @@ function CommentaryText({
       <p className="font-serif text-base leading-7 text-fg-secondary">
         <CommentaryProse prose={commentary.prose} context={moveContext} onGoToLine={onGoToLine} />
       </p>
+      <CommentaryCredits credits={commentary.credits} />
       {commentary.providerModel ? (
         <span
           className="inline-flex h-6 w-fit max-w-full items-center gap-1.5 rounded-md bg-fg/[0.05] px-2 text-2xs text-fg-muted"

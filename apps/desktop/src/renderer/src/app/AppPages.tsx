@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import type { BroadcastRoundDetail } from "@chaturanga/shared/types/broadcast";
 import type { PuzzleSample } from "@chaturanga/shared/types/database";
 import type { AppSettings } from "@chaturanga/shared/types/settings";
-import type { Color } from "@chaturanga/shared/types/chess";
+import type { Color, ImportedGame } from "@chaturanga/shared/types/chess";
 import type { PracticePreset } from "../features/repertoire/practice-setup";
 import type { StudyOpenTarget, StudyStage } from "../features/repertoire/repertoire-chapters";
 import type { StudyFromGames } from "../features/repertoire/study-from-games";
@@ -137,6 +137,8 @@ export type PageCommands = {
   openBroadcastGame: (detail: BroadcastRoundDetail, gameId: string) => void;
   startPuzzle: (config: PuzzleSessionConfig, puzzle: PuzzleSample) => void;
   trainWithDatabase: (databaseId: string) => void;
+  /** An imported game (a game database's) onto the board. */
+  importedGame: (imported: ImportedGame) => void;
   startReview: () => void;
   commentarySettings: () => void;
   /** App Settings at a section (links from a page or dialog: AI settings, ratings). */
@@ -265,7 +267,7 @@ export function AppPages({
         ) : view === "puzzles" ? (
           <PuzzlePage onDatabases={on.databases} onStart={on.startPuzzle} />
         ) : view === "databases" ? (
-          <DatabasePage onTrain={on.trainWithDatabase} />
+          <DatabasePage onTrain={on.trainWithDatabase} onOpenGame={on.importedGame} />
         ) : view === "broadcasts" ? (
           <BroadcastsPage onOpenTournament={on.openBroadcastTournament} />
         ) : view === "broadcast-tournament" ? (

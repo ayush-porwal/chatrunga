@@ -22,6 +22,7 @@ import {
 } from "./installed-databases";
 import { dropPools } from "./puzzle-sampling";
 import { readableFromBody } from "../web-stream";
+import { parseContentLength, rangeSize, rangeStart, rangeTotal } from "./http-range";
 
 const PROGRESS_INTERVAL_MS = 120;
 /** A download with no data for this long is abandoned (its `.part` file stays for a resume). */
@@ -436,27 +437,4 @@ export async function removeDatabase(id: string): Promise<void> {
   });
   removals.set(sourceId, removal);
   await removal;
-}
-
-/** The full length a 416 reports (`Content-Range: bytes` + `*` + `/N`); null when absent or malformed. */
-function rangeTotal(value: string | null): number | null {
-  const match = /^bytes \*\/(\d+)$/.exec(value?.trim() ?? "");
-  return match ? Number(match[1]) : null;
-}
-
-/** The full size a 206 reports (`Content-Range: bytes START-END/TOTAL`); null when absent or `*`. */
-function rangeSize(value: string | null): number | null {
-  const match = /^bytes \d+-\d+\/(\d+)$/.exec(value?.trim() ?? "");
-  return match ? Number(match[1]) : null;
-}
-
-/** Where a 206 continues (`Content-Range: bytes START-END/TOTAL`); null when absent or malformed. */
-function rangeStart(value: string | null): number | null {
-  const match = /^bytes (\d+)-\d+\/(\d+|\*)$/.exec(value?.trim() ?? "");
-  return match ? Number(match[1]) : null;
-}
-
-function parseContentLength(value: string | null): number | null {
-  const parsed = Number(value);
-  return value && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }

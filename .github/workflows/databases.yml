@@ -1,0 +1,263 @@
+name: databases
+
+# Publishes one downloadable game database (docs/databases.md): Actions → databases → Run workflow,
+# or `gh workflow run databases.yml -f id=… -f …`.
+#
+# Every database lives as an asset of the one `databases` release (a pre-release, never latest, so
+# the app's updater never sees it), next to the catalogue the app reads (catalog.json). The
+# maintainer first uploads the raw source (a .7z, .zip, .pgn.zst, .pgn.bz2, .pgn.gz or .pgn named
+# `staging-…`) to that release; this run streams it through scripts/databases/build-database.mjs
+# (rating filter, normalised PGN), compresses it to `<id>.pgn.zst`, writes the entry into
+# catalog.json, uploads both in place (database first, then catalogue) and deletes the staging
+# asset. A run that fails before its Publish step leaves the release exactly as it was, staging
+# asset included, so it can simply be run again.
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: Database id, the asset's name before .pgn.zst (lowercase letters, digits, dashes)
+        type: string
+        required: true
+      name:
+        description: Name shown in the app (up to 80 characters)
+        type: string
+        required: true
+      description:
+        description: One or two sentences shown in the app (optional, up to 400 characters)
+        type: string
+        required: false
+        default: ""
+      kind:
+        description: What the database holds
+        type: choice
+        options: [games, puzzles]
+        default: games
+      staging_asset:
+        description: The raw source already uploaded to the databases release, e.g. staging-lumbras.7z
+        type: string
+        required: true
+      min_elo:
+        description: Keep only games where both players are rated at least this (0 keeps every game)
+        type: string
+        required: true
+        default: "2400"
+      version:
+        description: This build's version, e.g. 2026.11
+        type: string
+        required: true
+      source_name:
+        description: Where the games come from, e.g. Lumbra's Gigabase
+        type: string
+        required: true
+      source_url:
+        description: The source's https link
+        type: string
+        required: true
+      licence:
+        description: The games' licence, e.g. CC BY-NC 4.0
+        type: string
+        required: true
+      licence_url:
+        description: The licence's https link
+        type: string
+        required: true
+      attribution:
+        description: The credit line shown with the database's games (up to 300 characters)
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+# One publish at a time: each run reads, changes and re-uploads the shared catalogue.
+concurrency:
+  group: databases-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # Explicit bash runs with -eo pipefail, so a failing decompressor fails the filter step.
+    shell: bash
+
+jobs:
+  publish:
+    name: Build and publish a database
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: databases
+      # Inputs reach the scripts only as environment variables, never spliced into shell code.
+      DB_ID: ${{ inputs.id }}
+      DB_NAME: ${{ inputs.name }}
+      DB_DESCRIPTION: ${{ inputs.description }}
+      DB_KIND: ${{ inputs.kind }}
+      STAGING: ${{ inputs.staging_asset }}
+      MIN_ELO: ${{ inputs.min_elo }}
+      DB_VERSION: ${{ inputs.version }}
+      SOURCE_NAME: ${{ inputs.source_name }}
+      SOURCE_URL: ${{ inputs.source_url }}
+      LICENCE: ${{ inputs.licence }}
+      LICENCE_URL: ${{ inputs.licence_url }}
+      ATTRIBUTION: ${{ inputs.attribution }}
+    steps:
+      - name: Check inputs
+        run: |
+          echo "WORK=$RUNNER_TEMP/databases" >> "$GITHUB_ENV"
+          id_pattern='^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'
+          # A staging asset is always `staging-…`, so this run can never delete a published database
+          # or the catalogue; no glob characters, since gh reads the name as a pattern.
+          staging_pattern='^staging-[A-Za-z0-9][A-Za-z0-9._-]{0,150}$'
+          if [[ ! $DB_ID =~ $id_pattern ]]; then
+            echo "::error::id must be lowercase letters, digits and dashes (1-64, no dash at either end)"
+            exit 1
+          fi
+          if [[ ! $STAGING =~ $staging_pattern ]]; then
+            echo "::error::staging_asset must be a plain file name starting with staging-"
+            exit 1
+          fi
+          if [[ ! $MIN_ELO =~ ^[0-9]{1,4}$ ]]; then
+            echo "::error::min_elo must be a whole number (0 keeps every game)"
+            exit 1
+          fi
+          case "$STAGING" in
+            *.7z | *.zip | *.pgn.zst | *.pgn.bz2 | *.pgn.gz | *.pgn) ;;
+            *)
+              echo "::error::staging_asset must end in .7z, .zip, .pgn.zst, .pgn.bz2, .pgn.gz or .pgn"
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # The scripts are dependency-free: no pnpm install.
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+
+      - name: Install archive tools
+        run: |
+          missing=()
+          command -v 7z >/dev/null || missing+=(p7zip-full)
+          command -v zstd >/dev/null || missing+=(zstd)
+          command -v unzip >/dev/null || missing+=(unzip)
+          if ((${#missing[@]})); then
+            sudo apt-get update -q
+            sudo apt-get install -y -q "${missing[@]}"
+          fi
+
+      - name: Ensure the databases release exists
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --prerelease --latest=false --title "Databases" \
+              --notes "Downloadable game databases for Chaturanga and their catalogue (catalog.json). Not an app release: see docs/databases.md."
+          fi
+
+      - name: Download the staging asset
+        run: |
+          mkdir -p "$WORK/staging"
+          gh release download "$RELEASE_TAG" --pattern "$STAGING" --dir "$WORK/staging"
+          ls -l "$WORK/staging"
+
+      # Streamed end to end (decompress → filter → zstd), so the expanded source never touches the
+      # disk. Plain `zstd -19` (no --long): the app decompresses with Node's zstd, whose default
+      # window limit a long-mode frame would exceed.
+      - name: Filter and compress
+        run: |
+          src="$WORK/staging/$STAGING"
+          # An archive's .pgn files in sorted order, each followed by a newline so one file's last
+          # line can't run into the next file's first tag.
+          stream() {
+            local entries=() entry
+            case "$STAGING" in
+              *.7z)
+                mapfile -t entries < <(7z l -slt -- "$src" | sed -n 's/^Path = //p' |
+                  grep -i '\.pgn$' | LC_ALL=C sort)
+                ;;
+              *.zip)
+                mapfile -t entries < <(unzip -Z1 "$src" | grep -i '\.pgn$' | LC_ALL=C sort)
+                ;;
+              *.pgn.zst) zstd -dc --long=31 -- "$src"; return ;;
+              *.pgn.bz2) bzip2 -dc -- "$src"; return ;;
+              *.pgn.gz) gzip -dc -- "$src"; return ;;
+              *.pgn) cat -- "$src"; return ;;
+            esac
+            if ((${#entries[@]} == 0)); then
+              echo "::error::$STAGING holds no .pgn file" >&2
+              return 1
+            fi
+            for entry in "${entries[@]}"; do
+              echo "Reading $entry" >&2
+              case "$STAGING" in
+                *.7z) 7z x -so -- "$src" "$entry" ;;
+                *.zip) unzip -p "$src" "$entry" ;;
+              esac
+              echo
+            done
+          }
+          stream |
+            node scripts/databases/build-database.mjs --min-elo "$MIN_ELO" --stats "$WORK/stats.json" |
+            zstd -19 -T0 -q -o "$WORK/$DB_ID.pgn.zst"
+          # The source isn't needed any more: free its space.
+          rm -rf "$WORK/staging"
+          games=$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).games' "$WORK/stats.json")
+          if ((games == 0)); then
+            echo "::error::No game passed the filter (min_elo $MIN_ELO); nothing was published"
+            exit 1
+          fi
+
+      - name: Write the catalogue entry
+        run: |
+          mkdir -p "$WORK/catalog"
+          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -qx 'catalog.json'; then
+            gh release download "$RELEASE_TAG" --pattern catalog.json --dir "$WORK/catalog"
+          else
+            echo "No catalogue yet: starting a new one"
+          fi
+          asset="$WORK/$DB_ID.pgn.zst"
+          node scripts/databases/update-catalog.mjs \
+            --catalog "$WORK/catalog/catalog.json" \
+            --stats "$WORK/stats.json" \
+            --id "$DB_ID" \
+            --kind "$DB_KIND" \
+            --name "$DB_NAME" \
+            --description "$DB_DESCRIPTION" \
+            --version "$DB_VERSION" \
+            --updated-at "$(date -u +%F)" \
+            --size-bytes "$(stat -c %s "$asset")" \
+            --sha256 "$(sha256sum "$asset" | cut -d' ' -f1)" \
+            --source-name "$SOURCE_NAME" \
+            --source-url "$SOURCE_URL" \
+            --licence "$LICENCE" \
+            --licence-url "$LICENCE_URL" \
+            --attribution "$ATTRIBUTION"
+
+      # The database first, then the catalogue: until the catalogue lands, the old entry's sha256
+      # doesn't match the new file, and the app reports a failed check and lets the user retry.
+      - name: Publish
+        run: |
+          gh release upload "$RELEASE_TAG" "$WORK/$DB_ID.pgn.zst" --clobber
+          gh release upload "$RELEASE_TAG" "$WORK/catalog/catalog.json" --clobber
+          gh release delete-asset "$RELEASE_TAG" "$STAGING" --yes
+
+      - name: Summary
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const [catalogPath, id] = process.argv.slice(1);
+            const entry = JSON.parse(fs.readFileSync(catalogPath, "utf8")).databases.find((database) => database.id === id);
+            const mb = (bytes) => `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+            const rows = [
+              ["Database", `${entry.name} (${entry.id})`],
+              ["Version", `${entry.version}, ${entry.updatedAt}`],
+              ["Games", entry.games.toLocaleString("en-US")],
+              ["Players", (entry.players ?? 0).toLocaleString("en-US")],
+              ["Download", `${mb(entry.sizeBytes)} (${mb(entry.uncompressedBytes ?? 0)} uncompressed)`],
+              ["sha256", `\`${entry.sha256}\``]
+            ];
+            const table = ["| | |", "| --- | --- |", ...rows.map(([key, value]) => `| ${key} | ${value} |`)];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Published ${entry.id}\n\n${table.join("\n")}\n`);
+          ' "$WORK/catalog/catalog.json" "$DB_ID"

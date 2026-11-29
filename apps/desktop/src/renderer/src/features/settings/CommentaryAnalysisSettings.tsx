@@ -5,6 +5,7 @@ import {
 } from "@chaturanga/shared/types/settings";
 import { SettingRow } from "@/components/ui/field";
 import { Select } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { SectionHeader } from "@/components/ui/page";
 import { useEnginesQuery } from "../../queries/api";
 import { EnginePicker, engineOption, type EnginePickerOption } from "../analysis/EnginePicker";
@@ -28,7 +29,8 @@ function withCurrent(
 /**
  * Settings → AI, "Commentary analysis": before a move is explained (Game review's commentary, a
  * broadcast's), the evaluation engine and Maia analyse that move in depth; a second engine can add
- * its view of the position. How deep, and how long at most, each position is searched.
+ * its view of the position. How deep, and how long at most, each position is searched, and
+ * whether Lichess's tablebase and masters database (online) are asked too.
  */
 export function CommentaryAnalysisSettings({ appearance }: { appearance: AppSettings }) {
   const setSetting = useSetSetting();
@@ -102,6 +104,18 @@ export function CommentaryAnalysisSettings({ appearance }: { appearance: AppSett
                 )
               )}
             </Select>
+          }
+        />
+        <SettingRow
+          label="Online sources"
+          htmlFor="setting-online-reference-sources"
+          description="Also ask Lichess's endgame tablebase and masters database about each move. Off, only your installed game databases are used."
+          control={
+            <Switch
+              id="setting-online-reference-sources"
+              checked={appearance.onlineReferenceSources}
+              onCheckedChange={(value) => setSetting("onlineReferenceSources", value)}
+            />
           }
         />
       </div>
