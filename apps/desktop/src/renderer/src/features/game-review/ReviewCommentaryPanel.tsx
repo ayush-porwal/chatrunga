@@ -9,7 +9,8 @@ import {
   Users
 } from "lucide-react";
 import type { MoveReview, ReviewCommentary } from "@chaturanga/shared/types/engine";
-import { buildRatingCurveForMove, moveLabel, type CommentaryDetail } from "./review-utils";
+import { moveLabel, type CommentaryDetail } from "./review-utils";
+import { buildRatingCurveForMove } from "./review-facts";
 import { formatScore, terminalEvalLabel } from "./review-score";
 import { renderHeadline } from "@chaturanga/shared/chess/headline";
 import { Button } from "@/components/ui/button";
@@ -24,7 +25,8 @@ import { activeBestLine } from "../game/best-line-cursor";
 import { BestLineRow } from "../game/BestLineRow";
 import { ScorePill } from "../analysis/EngineLines";
 import type { CommentaryMoveContext } from "./commentary-moves";
-import type { CommentaryStatus } from "./useGameReviewCommentary";
+import type { CommentaryProgress, CommentaryStatus } from "./useGameReviewCommentary";
+import { analysingLabel } from "../../ipc/move-analysis";
 import { CommentaryProse } from "./CommentaryProse";
 import { VariationAnchorNote, type GoToLine, type VariationAnchor } from "./MoveLinks";
 import { ReviewMoveHeader, usePiecePanel } from "./ReviewMoveParts";
@@ -42,6 +44,7 @@ export function ReviewCommentaryPanel({
   hasReview,
   running,
   status,
+  progress,
   commentary,
   model,
   error,
@@ -63,6 +66,8 @@ export function ReviewCommentaryPanel({
   running: boolean;
   /** State of the AI commentary for `move`. */
   status: CommentaryStatus;
+  /** While it loads: the move's analysis by the engines, then the model writing. */
+  progress: CommentaryProgress | null;
   /** The AI explanation, when `status` is "ready". */
   commentary: ReviewCommentary | undefined;
   /** The OpenRouter model that is writing the commentary (named while it loads). */
@@ -142,6 +147,7 @@ export function ReviewCommentaryPanel({
             moveLabel={moveLabel(move)}
             lines={SKELETON_LINES[detail]}
             model={model}
+            progress={progress}
             className={cn("[grid-area:stack]", !loading && "pointer-events-none animate-fade-out")}
           />
         ) : null}
@@ -449,28 +455,36 @@ const LINE_WIDTHS = ["100%", "94%", "97%", "89%", "96%", "91%"];
 const SLOW_AFTER_MS = 8000;
 
 /**
- * Shown while the AI coach writes this move's commentary: a status that says so in words (the
- * move, the model, a gently breathing sparkle and a typing ellipsis), then bars shaped like the
- * headline and paragraph under one slow light sweep. The status appears at once — also during
- * the short debounce before the request — while the bars are held back for a beat so a fast
- * answer never flashes them. Reduced motion: everything holds still.
+ * Shown while this move's commentary is made: a status that says so in words (first the engines
+ * analysing the move, how far they have got, then the move and the model writing, with a gently
+ * breathing sparkle and a typing ellipsis), then bars shaped like the headline and paragraph under
+ * one slow light sweep. The status appears at once — also during the short debounce before the
+ * request — while the bars are held back for a beat so a fast answer never flashes them. Reduced
+ * motion: everything holds still.
  */
 function CommentarySkeleton({
   moveLabel,
   lines,
   model,
+  progress,
   className
 }: {
   moveLabel: string;
   lines: number;
   model: string;
+  progress: CommentaryProgress | null;
   className?: string;
 }) {
+  // Before the request starts (the debounce), the analysis is what comes first.
+  const writing = progress?.stage === "writing";
+  const analysis = progress?.stage === "analysing" ? progress.analysis : null;
   const [slow, setSlow] = useState(false);
+  // "Still writing" counts from when the writing starts, not from the analysis.
   useEffect(() => {
+    if (!writing) return;
     const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [writing]);
 
   return (
     <div className={cn("review-skeleton grid content-start gap-3", className)}>
@@ -482,28 +496,47 @@ function CommentarySkeleton({
           <Sparkles className="size-3.5" />
         </span>
         <div className="grid min-w-0 gap-0.5">
-          <p className="text-sm leading-5 font-medium text-fg-secondary">
-            {slow ? "Still writing commentary for" : "Writing commentary for"}{" "}
-            <span className="font-mono text-fg">{moveLabel}</span>
-            <span className="review-ellipsis ml-0.5" aria-hidden>
-              <span>.</span>
-              <span>.</span>
-              <span>.</span>
-            </span>
-          </p>
-          <p
-            key={slow ? "slow" : "model"}
-            className="animate-fade-in truncate text-2xs leading-4 text-fg-subtle"
-            title={`${model} via OpenRouter`}
-          >
-            {slow ? (
-              "Larger models can take up to a minute."
-            ) : (
-              <>
-                <span className="text-fg-muted">{model}</span> via OpenRouter
-              </>
-            )}
-          </p>
+          {!writing ? (
+            <>
+              <p className="text-sm leading-5 font-medium text-fg-secondary">
+                Analysing <span className="font-mono text-fg">{moveLabel}</span>
+                <span className="review-ellipsis ml-0.5" aria-hidden>
+                  <span>.</span>
+                  <span>.</span>
+                  <span>.</span>
+                </span>
+              </p>
+              <p className="animate-fade-in truncate text-2xs leading-4 text-fg-subtle">
+                {analysingLabel(analysis)}
+                {analysis && analysis.total > 0 ? ` ${analysis.done} of ${analysis.total}` : ""}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-5 font-medium text-fg-secondary">
+                {slow ? "Still writing commentary for" : "Writing commentary for"}{" "}
+                <span className="font-mono text-fg">{moveLabel}</span>
+                <span className="review-ellipsis ml-0.5" aria-hidden>
+                  <span>.</span>
+                  <span>.</span>
+                  <span>.</span>
+                </span>
+              </p>
+              <p
+                key={slow ? "slow" : "model"}
+                className="animate-fade-in truncate text-2xs leading-4 text-fg-subtle"
+                title={`${model} via OpenRouter`}
+              >
+                {slow ? (
+                  "Larger models can take up to a minute."
+                ) : (
+                  <>
+                    <span className="text-fg-muted">{model}</span> via OpenRouter
+                  </>
+                )}
+              </p>
+            </>
+          )}
         </div>
       </div>
       <div className="grid" aria-hidden>

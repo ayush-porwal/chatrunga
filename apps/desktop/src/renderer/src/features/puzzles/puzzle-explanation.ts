@@ -1,6 +1,10 @@
 import { buildIdeaFacts } from "@chaturanga/shared/chess/move-ideas";
 import { fenAfterUci } from "@chaturanga/shared/chess/position";
-import { scoreToCentipawns, terminalStateForFen } from "@chaturanga/shared/chess/review";
+import {
+  assessScore,
+  scoreToCentipawns,
+  terminalStateForFen
+} from "@chaturanga/shared/chess/review";
 import type {
   PuzzleInsightPayload,
   PuzzleOutcomeKind,
@@ -14,7 +18,7 @@ import type {
 } from "@chaturanga/shared/types/engine";
 import type { AppSettings } from "@chaturanga/shared/types/settings";
 import type { PuzzleOutcome, PuzzleWrongMove } from "../../stores/puzzle-store";
-import { assessScore, uciLineToSan, uciToSan } from "../game-review/review-utils";
+import { uciLineToSan, uciToSan } from "../game-review/review-utils";
 import { formatPuzzleTag } from "./puzzle-set";
 
 /**

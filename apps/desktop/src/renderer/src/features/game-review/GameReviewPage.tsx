@@ -290,6 +290,7 @@ function GameReviewPageInner({
         hasReview={hasMoves}
         running={isRunning}
         status={selected.status}
+        progress={selected.progress}
         commentary={selected.commentary}
         model={selected.model}
         error={selected.error}

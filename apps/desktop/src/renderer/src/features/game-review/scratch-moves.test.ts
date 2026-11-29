@@ -52,6 +52,19 @@ describe("scratchStep", () => {
     expect(scratchStep(START, "e5")).toBeNull();
     expect(scratchStep("not a fen", "e4")).toBeNull();
   });
+
+  it("passes the move back to the side that just moved, where that is legal", () => {
+    const afterE4 = stepOf(START, "e4").fenAfter;
+    expect(scratchStep(afterE4, "--")).toStrictEqual({
+      san: "--",
+      uci: "0000",
+      fenAfter: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1"
+    });
+    expect(scratchStep(afterE4, "0000")?.san).toBe("--");
+    // Not out of check.
+    const check = "rnbqkbnr/ppppp1pp/8/5p1Q/4P3/8/PPPP1PPP/RNB1KBNR b KQkq - 1 2";
+    expect(scratchStep(check, "--")).toBeNull();
+  });
 });
 
 describe("followGameMoves", () => {
@@ -67,6 +80,14 @@ describe("followGameMoves", () => {
     const followed = followGameMoves(tree, "root", ["e2e4", "e7e5", "g1f3"]);
     expect(followed?.node.san).toBe("Nf3");
     expect(followed?.rest).toStrictEqual([]);
+  });
+
+  it("plays a threat after a pass as moves off the game", () => {
+    const tree = game();
+    const e4 = nodeBySan(tree, "e4");
+    const followed = followGameMoves(tree, e4.id, ["--", "Qh5"]);
+    expect(followed?.node.id).toBe(e4.id);
+    expect(followed?.rest.map((step) => step.san)).toStrictEqual(["--", "Qh5"]);
   });
 
   it("refuses an unknown start or an illegal move", () => {

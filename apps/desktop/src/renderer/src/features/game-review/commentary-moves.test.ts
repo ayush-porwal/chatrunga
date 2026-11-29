@@ -3,11 +3,13 @@ import { importPgnText } from "@chaturanga/shared/chess/pgn";
 import { applySan } from "@chaturanga/shared/chess/position";
 import type { MoveNode } from "@chaturanga/shared/types/chess";
 import type { AnalysisLine, MoveReview } from "@chaturanga/shared/types/engine";
+import { nullMoveFen } from "@chaturanga/shared/chess/null-move";
 import {
   bareSquareOf,
   resolveCommentaryMoves,
   reviewAnchorFor,
   tokenizeCommentary,
+  withCommentaryLines,
   type CommentaryMoveContext,
   type CommentaryMoveToken,
   type CommentarySquareToken
@@ -246,6 +248,54 @@ describe("resolveCommentaryMoves", () => {
     expect(nfxe5.target?.kind).toBe("played");
     expect(qh5.target).toBeNull();
     expect(bxf7.target).toBeNull();
+  });
+
+  it("resolves the options of the move's own analysis, ahead of the review's lines", () => {
+    const { ctx, move } = setup();
+    const analysed = {
+      ...ctx,
+      move: withCommentaryLines(move, {
+        top: [{ multipv: 1, pv: ["a2a4", "g8f6"] }],
+        reply: [{ multipv: 1, pv: ["g8f6", "e5f7"] }]
+      })
+    };
+    const [a4, nf6] = resolveProse("Another option was a4 Nf6.", analysed);
+    expect(a4.target).toMatchObject({ kind: "alternative", moves: ["a4"] });
+    expect(nf6.target).toMatchObject({ kind: "alternative", moves: ["a4", "Nf6"] });
+    const [reply] = resolveProse("Black could answer Nf6.", analysed);
+    expect(reply.target).toMatchObject({
+      kind: "reply",
+      startNodeId: move.nodeId,
+      moves: ["Nf6"]
+    });
+    // The review's own lines still link.
+    const [c3] = resolveProse("Or c3.", analysed);
+    expect(c3.target).toMatchObject({ kind: "alternative", moves: ["c3"] });
+  });
+
+  it("resolves the threat after a pass from the move's own node", () => {
+    const { ctx, move } = setup();
+    const analysed = {
+      ...ctx,
+      move: withCommentaryLines(move, {
+        top: [],
+        reply: [],
+        threat: ["e5f7", "d8h4", "f7h8"]
+      })
+    };
+    const result = resolveProse("It threatens Nxf7 Qh4 Nxh8, winning the rook.", analysed);
+    expect(result.map((item) => item.target?.kind)).toStrictEqual(["threat", "threat", "threat"]);
+    expect(result[0]?.target).toMatchObject({
+      startNodeId: move.nodeId,
+      moves: ["--", "Nxf7"],
+      fenBefore: nullMoveFen(move.fenAfter)
+    });
+    expect(result[2]?.target?.moves).toStrictEqual(["--", "Nxf7", "Qh4", "Nxh8"]);
+    // Numbered as the mover's moves after the pass (6. Nxh8; the game's 6. was Rf1).
+    const [numbered] = resolveProse("6. Nxh8 would follow.", analysed);
+    expect(numbered.target?.kind).toBe("threat");
+    // Without the threat line, the same moves are text.
+    expect(resolveProse("It threatens Nxh8.", ctx)[0]?.target).toBeNull();
   });
 
   it("resolves a single token without run context", () => {
