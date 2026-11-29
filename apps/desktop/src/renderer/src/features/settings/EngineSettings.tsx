@@ -41,6 +41,7 @@ import { engineListRows, progressPercent } from "@/lib/engine-assets";
 import { cardPadded, divider, fieldHint, listRow, well } from "@/lib/ui";
 import { cn } from "@/lib/utils";
 import { ENGINE_PERFORMANCE_DESCRIPTION, EnginePerformanceRows } from "./engine-performance";
+import { MultiEngineSettings } from "./MultiEngineSettings";
 import { splitEngineArgs } from "@/lib/engine-args";
 import { ipcErrorMessage } from "@/lib/ipc-error";
 import { EngineAvatar } from "../analysis/EngineAvatar";
@@ -282,6 +283,8 @@ export function EnginesSection({ appearance }: { appearance: AppSettings }) {
 
       <div className={divider} />
       <EnginePerformanceSettings appearance={appearance} />
+      <div className={divider} />
+      <MultiEngineSettings appearance={appearance} />
     </section>
   );
 }

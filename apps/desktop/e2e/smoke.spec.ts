@@ -269,7 +269,7 @@ test("works offline: library and engine analysis without a network", async ({
   await expect(analysis).toHaveAttribute("aria-checked", "false");
   await analysis.click();
   await expect(analysis).toHaveAttribute("aria-checked", "true");
-  await expect(panel.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
+  await expect(panel.getByRole("tab", { name: /Fake UCI/ })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Go to e4 position" })).toBeVisible({
     timeout: 15_000
   });

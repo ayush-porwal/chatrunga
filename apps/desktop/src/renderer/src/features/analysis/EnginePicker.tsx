@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { engineDisplayName } from "@chaturanga/shared/engine/managed";
 import type { EngineConfig } from "@chaturanga/shared/types/engine";
@@ -34,18 +34,21 @@ export function engineOption(engine: EngineConfig): EnginePickerOption {
 /**
  * The trigger's sizes: `md` fills a row of its own beside the engine's picture (Play settings'
  * engine row), so it shows none; `sm` sits beside a setting's label in a settings group (as tall
- * as the segmented controls there) and leads with the picture.
+ * as the segmented controls there) and leads with the picture; `icon` is a compact action
+ * trigger (its `trigger` content alone, e.g. the engine strip's +).
  */
 const TRIGGER_SIZES = {
   md: "h-10 rounded-[9px] pl-3 pr-2.5 text-[0.84375rem]",
-  sm: "h-8 max-w-60 rounded-lg pl-1 pr-2 text-[0.8125rem]"
+  sm: "h-8 max-w-60 rounded-lg pl-1 pr-2 text-[0.8125rem]",
+  icon: "size-7 justify-center rounded-lg text-fg-muted hover:text-fg [&>svg]:size-4"
 } as const;
 
 /**
  * An engine dropdown whose trigger and options show each engine's picture and name (a native
  * select can't show pictures): a select-only combobox (↓/↑/Enter/Space open it; ↓/↑, Home/End,
  * Enter/Space, Escape/Tab inside; disabled options are skipped) with its list under the trigger.
- * A `value` matching no option shows the first.
+ * A `value` matching no option shows the first. With `trigger`, the picker is an action (pick
+ * one to add): the trigger shows that instead of a choice, and no option is marked chosen.
  */
 export function EnginePicker({
   id,
@@ -55,6 +58,7 @@ export function EnginePicker({
   onChange,
   onOpen,
   size = "sm",
+  trigger,
   className
 }: {
   /** The trigger's id (for a `<label htmlFor>` naming it). */
@@ -67,6 +71,8 @@ export function EnginePicker({
   /** The trigger was pressed, or the list opened from the keyboard. */
   onOpen?: () => void;
   size?: keyof typeof TRIGGER_SIZES;
+  /** The trigger's content instead of the chosen engine (an action picker, see above). */
+  trigger?: ReactNode;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -120,15 +126,21 @@ export function EnginePicker({
         }}
         onKeyDown={onTriggerKeyDown}
       >
-        {size === "sm" ? <EngineAvatar engine={selected?.engine} size="sm" /> : null}
-        <OptionText option={selected} />
-        <ChevronDown
-          className={cn(
-            "size-3.75 shrink-0 text-fg-muted transition-transform duration-standard",
-            open && "rotate-180"
-          )}
-          aria-hidden="true"
-        />
+        {trigger ?? (
+          <>
+            {size === "sm" ? <EngineAvatar engine={selected?.engine} size="sm" /> : null}
+            <OptionText option={selected} />
+          </>
+        )}
+        {trigger ? null : (
+          <ChevronDown
+            className={cn(
+              "size-3.75 shrink-0 text-fg-muted transition-transform duration-standard",
+              open && "rotate-180"
+            )}
+            aria-hidden="true"
+          />
+        )}
       </button>
       {open ? (
         <div
@@ -146,7 +158,7 @@ export function EnginePicker({
             className={settingsListboxSurfaceClass}
           >
             {options.map((option, index) => {
-              const active = index === selectedIndex;
+              const active = !trigger && index === selectedIndex;
               return (
                 <button
                   key={option.value}

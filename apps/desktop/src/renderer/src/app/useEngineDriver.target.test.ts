@@ -71,7 +71,8 @@ const analysisOptions: Parameters<typeof useEngineDriver>[0] = {
   multipv: 3,
   depth: null,
   moveTimeMs: null,
-  resources: ""
+  resources: "",
+  multi: false
 };
 /** One render of `hook` (again: a re-render), its hooks walked from the first. */
 function render(hook: () => void) {
@@ -142,7 +143,8 @@ describe("useEngineDriver", () => {
       engines.startAnalysis.mockClear();
       useAnalysisStore.getState().setTarget(null);
       await settle();
-      expect(engines.stop).toHaveBeenCalledWith();
+      // Only the study's own search stops (engines analysing together would go on).
+      expect(engines.stop).toHaveBeenCalledWith(expect.any(String));
       expect(engines.startAnalysis).not.toHaveBeenCalled();
       expect(useAnalysisStore.getState().status).toBe("idle");
     });
@@ -155,7 +157,7 @@ describe("useEngineDriver", () => {
       // ... then Study unmounts, clearing its target.
       useAnalysisStore.getState().setTarget(null);
       await settle();
-      expect(engines.stop).toHaveBeenCalledWith();
+      expect(engines.stop).toHaveBeenCalledWith(expect.any(String));
       expect(lastSearch()).toBe("board");
       expect(useAnalysisStore.getState().activeEngineId).toBe("sf");
       expect(useAnalysisStore.getState().status).toBe("thinking");
@@ -333,7 +335,7 @@ describe("useEngineDriver", () => {
 
     it("stops the search and keeps its lines: the stopped search's late output changes nothing", async () => {
       const searchId = await pausedAtDepth12();
-      expect(engines.stop).toHaveBeenCalledWith();
+      expect(engines.stop).toHaveBeenCalledWith(searchId);
       const frozen = useAnalysisStore.getState();
       expect(frozen.paused).toMatchObject({ nodeId: "root", move: null });
       expect(frozen.topLines.map((info) => info.depth)).toStrictEqual([12]);
@@ -417,6 +419,30 @@ describe("useEngineDriver", () => {
       expect(engines.startAnalysis).toHaveBeenCalledTimes(1);
       expect(engines.startAnalysis.mock.calls[0][0]).toMatchObject({ moves: [], fresh: true });
       expect(useAnalysisStore.getState()).toMatchObject({ paused: null, topLines: [] });
+    });
+  });
+
+  describe("useEngineDriver with several engines analysing together", () => {
+    it("leaves the board's analysis to them, stopping only its own search, and goes on with targets", async () => {
+      await settle();
+      const boardSearch = engines.startAnalysis.mock.calls.at(-1)![0].searchId;
+      engines.startAnalysis.mockClear();
+      render(() => useEngineDriver({ ...analysisOptions, multi: true }));
+      await settle();
+      expect(engines.stop).toHaveBeenCalledWith(boardSearch);
+      expect(engines.startAnalysis).not.toHaveBeenCalled();
+
+      // Study's engine panel still searches its move with the analysis engine.
+      useAnalysisStore.getState().setTarget(studyTarget);
+      await settle();
+      expect(lastSearch()).toBe("study");
+
+      // Back to one engine: the board is searched again.
+      useAnalysisStore.getState().setTarget(null);
+      useAnalysisStore.getState().restartBoardSearch();
+      render(() => useEngineDriver(analysisOptions));
+      await settle();
+      expect(lastSearch()).toBe("board");
     });
   });
 });

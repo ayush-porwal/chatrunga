@@ -1,10 +1,10 @@
 import { engineDisplayName } from "@chaturanga/shared/engine/managed";
-import { useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { CircleAlert, Cpu, Download, Lock, RotateCcw, Settings } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import type { GoToLine } from "../game-review/MoveLinks";
 import { useGameStore } from "../../stores/game-store";
-import type { EngineConfig, EngineInfo, EngineStatus } from "@chaturanga/shared/types/engine";
+import type { EngineConfig, EngineStatus } from "@chaturanga/shared/types/engine";
 import { useAnalysisStore } from "../../stores/analysis-store";
 import { selectLiveGameInProgress, useLichessStore } from "../../stores/lichess-store";
 import { useEnginesQuery, useSettingsQuery } from "../../queries/api";
@@ -12,12 +12,7 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { defaultSettings, type AppSettings } from "@chaturanga/shared/types/settings";
 import { analysisLimitLabel, canAnalyse, rowEngine } from "./analysis-engine";
-import {
-  engineHolder,
-  onPausedPosition,
-  pausedStatusLabel,
-  type PausedAnalysis
-} from "./live-analysis";
+import { engineHolder } from "./live-analysis";
 import { isMaiaEngine } from "../play/engine-game";
 import { EngineAvatar } from "./EngineAvatar";
 import { EngineLines, useLineInteractions, type LinesPosition } from "./EngineLines";
@@ -39,7 +34,7 @@ export type EnginePanelPosition = LinesPosition & {
 };
 
 /** The game board's position for the Moves tab's engine: picking a line's move walks the board there. */
-function useBoardEnginePosition(): EnginePanelPosition {
+export function useBoardEnginePosition(): EnginePanelPosition {
   const fen = useGameStore((state) => state.currentFen);
   const nodeId = useGameStore((state) => state.currentNodeId);
   const orientation = useGameStore((state) => state.orientation);
@@ -74,7 +69,7 @@ type EnginePanelLayout = {
 };
 
 /** Only what an engine panel shows of the analysis (engine info arrives throttled, ~6 updates a second at most). */
-function useEngineReadout() {
+export function useEngineReadout() {
   return useAnalysisStore(
     useShallow((state) => ({
       status: state.status,
@@ -87,7 +82,7 @@ function useEngineReadout() {
 }
 
 /** The principal line (with MultiPV the latest info can be line 2/3) and its best move. */
-function usePrincipalLine(
+export function usePrincipalLine(
   readout: Pick<ReturnType<typeof useEngineReadout>, "topLines" | "latestInfo" | "bestMove">
 ) {
   const { topLines, latestInfo, bestMove } = readout;
@@ -121,7 +116,7 @@ const NO_ENGINE_TITLE = "No engine installed";
 const NO_ENGINE_TEXT = "Download Stockfish or add a UCI engine you already have.";
 
 /** The analysis settings as they apply (the defaults until the saved ones load). */
-function useAnalysisSettings(): AppSettings {
+export function useAnalysisSettings(): AppSettings {
   const settings = useSettingsQuery();
   return { ...defaultSettings, ...settings.data };
 }
@@ -274,7 +269,7 @@ function searchStopped(status: EngineStatus): boolean {
 /**
  * Restart's label: a search that reached its depth or time limit (no search runs) searches again.
  */
-function restartLabel(status: EngineStatus): string {
+export function restartLabel(status: EngineStatus): string {
   return status === "ready" ? "Search again from scratch" : "Restart analysis from scratch";
 }
 
@@ -412,20 +407,6 @@ function EngineNoticeRow({
 }
 
 /**
- * The position the engine block's lines belong to: the board's, or while paused the paused one
- * (the board may have moved on since): their moves, previews and picks are read from there.
- */
-function useLinesPosition(
-  board: EnginePanelPosition,
-  paused: PausedAnalysis | null
-): EnginePanelPosition {
-  return useMemo(
-    () => (paused ? { ...board, fen: paused.fen, nodeId: paused.nodeId } : board),
-    [board, paused]
-  );
-}
-
-/**
  * The engine an engine panel names (see rowEngine): an engine game's opponent, else the analysis
  * engine chosen now, so picking another in Analysis settings shows at once.
  */
@@ -436,106 +417,95 @@ function useRowEngine(engineGame: boolean): EngineConfig | null {
   return rowEngine({ engines: engines.data, settings, activeEngineId, engineGame });
 }
 
-/** The board's engine row and, while it runs or is paused, its stats and lines. */
-function BoardEngine({
+// Live analysis on (or paused): the engines' strip, loaded with the first analysis.
+const EngineTabsPanel = lazy(() => import("./engine-tabs/EngineTabsPanel"));
+
+/**
+ * The board's engine block: while live analysis runs or is paused, the engines' strip and lines
+ * (engine-tabs); otherwise the engine row, off or naming an engine game's opponent.
+ */
+function BoardEngine(props: { onStartAnalysis?: () => void; onStopAnalysis?: () => void }) {
+  const board = useBoardEnginePosition();
+  const paused = useAnalysisStore((state) => state.paused !== null);
+  if (!board.engineGame && (board.analysing || paused))
+    return (
+      <Suspense fallback={<div className="h-8" />}>
+        <EngineTabsPanel {...props} />
+      </Suspense>
+    );
+  return (
+    <EngineRow
+      board={board}
+      onStartAnalysis={props.onStartAnalysis}
+      onStopAnalysis={props.onStopAnalysis}
+    />
+  );
+}
+
+/**
+ * The engine row: the analysis engine, off (the Analysis switch turns it on), or an engine game's
+ * opponent, whose one line shows once the game is decided.
+ */
+function EngineRow({
+  board,
   onStartAnalysis,
   onStopAnalysis
 }: {
+  board: EnginePanelPosition;
   onStartAnalysis?: () => void;
   onStopAnalysis?: () => void;
 }) {
-  const board = useBoardEnginePosition();
-  const readout = useEngineReadout();
-  const { status, topLines, error } = readout;
-  const { analysing, engineGame } = board;
-  // Switched off with lines found: they stay, frozen (see the analysis store's paused).
-  const paused = useAnalysisStore((state) => (analysing || engineGame ? null : state.paused));
-  const position = useLinesPosition(board, paused);
-  const { fen } = position;
-  const analysisSettings = useAnalysisSettings();
-  // The switch is off with nothing paused and no engine game holds the engine: only the row shows.
-  const off = !analysing && !engineGame && !paused;
+  const { status, topLines, error } = useEngineReadout();
+  const { engineGame } = board;
   // An engine game still being played: its opponent's search is the answer, so none of it shows.
   const gameOn = useGameStore((state) => engineHolder(state, false) === "engine-game");
   const engine = useRowEngine(engineGame);
   const maiaName = useMaiaGameName(engine, engineGame);
-  const interactions = useLineInteractions(fen);
-  const { primary } = usePrincipalLine(readout);
+  const interactions = useLineInteractions(board.fen);
   const failed = status === "error";
-  // An engine game asks for one line; live analysis for as many as its settings say.
-  const reservedLines = engineGame ? 1 : analysisSettings.analysisLines;
-  const restart = useRestart(analysing, paused !== null, onStartAnalysis);
 
   return (
     <>
       <div className="flex min-w-0 items-center gap-3">
         <EngineHeading engine={engine} name={maiaName} failed={failed}>
-          <BoardEngineStatus
-            status={status}
-            analysing={analysing}
-            off={off}
-            paused={paused ? pausedLabel(paused, board, primary) : null}
-            depth={primary?.depth}
-            depthTarget={
-              analysisSettings.analysisLimit === "depth" ? analysisSettings.analysisDepth : null
-            }
-          />
+          {failed ? (
+            <>
+              <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">The engine stopped with an error</span>
+            </>
+          ) : engineGame ? (
+            ENGINE_STATUS_WORDS[status]
+          ) : (
+            "Off"
+          )}
         </EngineHeading>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* An engine that stopped with an error runs no search: Restart is the way on. */}
-          {restart ? (
-            <IconButton
-              label={restartLabel(status)}
-              icon={<RotateCcw />}
-              size="icon-xs"
-              onClick={restart}
-            />
-          ) : null}
-          {/* An engine game's engine is the opponent, not an analysis to switch on. */}
-          {engineGame ? null : <AnalysisSwitch onStart={onStartAnalysis} onStop={onStopAnalysis} />}
-        </div>
+        {/* An engine game's engine is the opponent, not an analysis to switch on. */}
+        {engineGame ? null : (
+          <div className="flex shrink-0 items-center gap-2">
+            <AnalysisSwitch onStart={onStartAnalysis} onStop={onStopAnalysis} />
+          </div>
+        )}
       </div>
       {error ? (
         <Notice tone="danger" title="The engine stopped with an error">
           {error}
         </Notice>
       ) : null}
-      {off || gameOn ? null : (
+      {engineGame && !gameOn ? (
         <div className={cn("grid gap-2.5", failed && "opacity-45")}>
           <EngineLines
-            position={position}
+            position={board}
             lines={topLines}
-            reserved={reservedLines}
+            reserved={1}
             compact={false}
             interactions={interactions}
           />
         </div>
-      )}
+      ) : null}
     </>
   );
 }
 
-/**
- * Restart: while live analysis runs, a fresh search; while paused, the board's position searched
- * from scratch, analysis on again (null: neither, or nothing to switch analysis on with). Both
- * store updates land before the engine driver's next sync (it runs once, after the current task),
- * so it starts one fresh search whatever their order.
- */
-function useRestart(
-  analysing: boolean,
-  paused: boolean,
-  onStartAnalysis: (() => void) | undefined
-): (() => void) | null {
-  const restartFresh = useAnalysisStore((state) => state.restartFresh);
-  if (analysing) return restartFresh;
-  if (!paused || !onStartAnalysis) return null;
-  return () => {
-    onStartAnalysis();
-    restartFresh();
-  };
-}
-
-/** The engine row's image and name over its status (`children`), in red once it failed. */
 /**
  * Maia's name in an engine game against it, with the rating it plays at ("Maia 1500", the game's
  * player name); null otherwise.
@@ -547,6 +517,7 @@ function useMaiaGameName(engine: EngineConfig | null, engineGame: boolean): stri
   return engineGame && isMaiaEngine(engine) && name ? engineDisplayName(name) : null;
 }
 
+/** The engine row's image and name over its status (`children`), in red once it failed. */
 function EngineHeading({
   engine,
   name,
@@ -579,73 +550,12 @@ function EngineHeading({
   );
 }
 
-/** The paused lines' status: where they were found, against the board's position now. */
-function pausedLabel(
-  paused: PausedAnalysis,
-  board: EnginePanelPosition,
-  primary: EngineInfo | null | undefined
-): string {
-  return pausedStatusLabel(
-    paused,
-    onPausedPosition(paused, { currentNodeId: board.nodeId, currentFen: board.fen }),
-    primary?.depth
-  );
-}
-
-/**
- * The engine row's status: an error, paused (`paused`, its label), off, or what the search does.
- */
-function BoardEngineStatus({
-  status,
-  analysing,
-  off,
-  paused,
-  depth,
-  depthTarget
-}: {
-  status: EngineStatus;
-  analysing: boolean;
-  off: boolean;
-  paused: string | null;
-  depth: number | undefined;
-  /** The depth a depth-limited search goes to (null: limited otherwise). */
-  depthTarget: number | null;
-}) {
-  if (status === "error")
-    return (
-      <>
-        <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="truncate">The engine stopped with an error</span>
-      </>
-    );
-  if (paused !== null) return paused;
-  if (off) return "Off";
-  if (analysing && status === "ready") return `Finished at depth ${depth ?? "–"}`;
-  if (analysing)
-    return (
-      <>
-        <span
-          aria-hidden="true"
-          className="size-1.5 shrink-0 rounded-full bg-accent shadow-[0_0_0_3px_rgb(143_182_111/0.2)] motion-safe:animate-pulse"
-        />
-        Analysing
-        {depth ? (
-          <span className="tabular-nums">
-            · depth {depth}
-            {depthTarget ? `/${depthTarget}` : ""}
-          </span>
-        ) : null}
-      </>
-    );
-  return ENGINE_STATUS_WORDS[status];
-}
-
 /**
  * The Analysis switch: on while live analysis runs (the game store's analysis mode, which the
  * engine driver searches), so it always says what the engine is doing. Disabled while the board
  * can't be analysed (a finished position); not shown during an engine game.
  */
-function AnalysisSwitch({ onStart, onStop }: { onStart?: () => void; onStop?: () => void }) {
+export function AnalysisSwitch({ onStart, onStop }: { onStart?: () => void; onStop?: () => void }) {
   const on = useGameStore((state) => state.mode === "analysis");
   return (
     <Switch

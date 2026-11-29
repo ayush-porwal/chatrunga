@@ -403,7 +403,7 @@ test("dragged up, the charts stop where the move list keeps its room under the e
   await expect(counter(page)).toHaveText("4 / 7");
   await page.getByRole("switch", { name: "Analysis" }).click();
   const engine = page.getByRole("region", { name: "Engine" });
-  await expect(engine.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
+  await expect(engine.getByRole("tab", { name: /Fake UCI/ })).toBeVisible();
 
   // Far past the top of the panel.
   const handle = await splitter(page).boundingBox();
