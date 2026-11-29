@@ -4,13 +4,8 @@ import type { Color } from "@chaturanga/shared/types/chess";
 import type { MoveReview } from "@chaturanga/shared/types/engine";
 import type { TacticalFact } from "@chaturanga/shared/schemas";
 import { formatMillisecondsDuration } from "@chaturanga/shared/chess/clock-display";
-import {
-  buildEngineSignals,
-  buildTacticalFacts,
-  hasUsableMaiaData,
-  uciLineToSan,
-  uciToSan
-} from "./review-utils";
+import { uciLineToSan, uciToSan } from "./review-utils";
+import { buildEngineSignals, buildTacticalFacts, hasUsableMaiaData } from "./review-facts";
 import { formatMoveEval, moverWinChances } from "./review-score";
 import { RatingCurve, RatingCurveFrame } from "./RatingCurve";
 import { CandidateMoves } from "./CandidateMoves";

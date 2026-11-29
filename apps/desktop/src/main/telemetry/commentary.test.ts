@@ -21,7 +21,7 @@ const INVALID_ANSWER = "The move loses time after Qh5.";
 function payload(ply: number, extra: Record<string, unknown> = {}): ReviewInsightPayload {
   return reviewInsightPayloadSchema.parse({
     ...extra,
-    schemaVersion: 3,
+    schemaVersion: 4,
     player: { rating: 1500, color: "white" },
     game: {
       ply,
@@ -301,6 +301,18 @@ describe("commentary analytics", () => {
       context: { players: { white: "MagnusFan", black: "kakashi__ofleaf" } }
     });
     named.engines.stockfish.engineName = "My Secret Engine";
+    named.analysis = {
+      engineName: "My Secret Engine",
+      moverOptions: [],
+      replyOptions: [],
+      secondOpinion: {
+        engineName: "Private Net 7",
+        bestMoveSan: "e4",
+        lineSan: ["e4", "e5"],
+        agreesWithBest: true,
+        playedIsItsBest: true
+      }
+    };
     const sent: string[] = [];
     const fetchImpl = vi.fn(async (_url: string | URL, init?: RequestInit) => {
       sent.push(bodyText(init));
@@ -309,7 +321,8 @@ describe("commentary analytics", () => {
     const { events, of } = await run(fetchImpl, [named]);
     expect(sent.join()).toContain("kakashi__ofleaf");
     const stored = JSON.stringify(events);
-    for (const name of ["MagnusFan", "kakashi__ofleaf", "My Secret Engine"]) {
+    expect(sent.join()).toContain("Private Net 7");
+    for (const name of ["MagnusFan", "kakashi__ofleaf", "My Secret Engine", "Private Net 7"]) {
       expect(stored).not.toContain(name);
     }
     expect(JSON.stringify(of("$ai_generation"))).toContain("[Black]");
@@ -318,6 +331,7 @@ describe("commentary analytics", () => {
     expect(redact("magnusfan (White) vs KAKASHI__OFLEAF, by my secret engine")).toBe(
       "[White] (White) vs [Black], by [engine]"
     );
+    expect(redact("private net 7 agrees")).toBe("[second engine] agrees");
     expect(analyticsRedactor(payload(1))("unchanged")).toBe("unchanged");
 
     // Either Unicode spelling of a name, and case-insensitive matches the lowercase can't key.

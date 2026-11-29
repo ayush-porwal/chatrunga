@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { BoardSection } from "./BoardSettings";
 import { EnginesSection } from "./EngineSettings";
 import { OpenRouterSettingsCard } from "./OpenRouterSettingsCard";
+import { CommentaryAnalysisSettings } from "./CommentaryAnalysisSettings";
 import { RatingsSection } from "./RatingsSection";
 import { LichessAccountSection } from "../lichess/LichessAccount";
 import { ChesscomAccountSection } from "../chesscom/ChesscomAccount";
@@ -139,6 +140,7 @@ export const SettingsPage = memo(function SettingsPage({
               <div className="max-w-2xl">
                 <OpenRouterSettingsCard />
               </div>
+              {desktopApiAvailable ? <CommentaryAnalysisSettings appearance={appearance} /> : null}
             </section>
           </SectionAnchor>
         </SettingsGroup>

@@ -75,8 +75,11 @@ function play(fen: string, uci: string): Played | null {
   }
 }
 
+/** The king taking its own rook (chessops' castling) or moving two files (UCI's `e1g1`). */
 function isCastle(played: Played): boolean {
-  return played.role === "king" && played.before.board.getColor(played.move.to) === played.mover;
+  if (played.role !== "king") return false;
+  const { from, to } = played.move;
+  return played.before.board.getColor(to) === played.mover || Math.abs((to % 8) - (from % 8)) > 1;
 }
 
 function landingSquare(played: Played): Square {
@@ -489,6 +492,9 @@ export type IdeaFactsInput = {
   early?: boolean;
 };
 
+/** How a line's outcome fact is introduced ("best line: over 4 plies …"). */
+type LineLabel = "best line" | "main line" | "line";
+
 /**
  * The threat and material outcome of the engine line starting with `move`.
  * The best move lists its threat first; when the played move was best, the
@@ -498,7 +504,7 @@ function lineFacts(
   move: Played,
   fenBefore: string,
   line: readonly string[] | undefined,
-  label: "best line" | "main line"
+  label: LineLabel
 ): string[] {
   if (!line?.length) return [];
   const threat = lineThreat(move, line);
@@ -534,7 +540,7 @@ export function buildIdeaFacts(input: IdeaFactsInput): IdeaFacts | null {
   };
 
   if (input.bestUci && input.bestUci !== input.playedUci) {
-    const best = bestMoveIdea(input.fenBefore, input.bestUci, input.bestLine);
+    const best = moveLineIdea(input.fenBefore, input.bestUci, input.bestLine, "best line");
     if (best) result.best = best;
   } else {
     const facts = [
@@ -554,16 +560,21 @@ export function buildIdeaFacts(input: IdeaFactsInput): IdeaFacts | null {
   return result;
 }
 
-/** The engine's best move (when another move was played): what it does, then its line's outcome. */
-function bestMoveIdea(
-  fenBefore: string,
-  bestUci: string,
-  bestLine: readonly string[] | undefined
+/**
+ * What a move does, then what its engine line threatens and how its material comes out: the best
+ * move's facts when another move was played, and any other line's (a candidate, a threat). Null
+ * when the move can't be played from `fen`.
+ */
+export function moveLineIdea(
+  fen: string,
+  uci: string,
+  line: readonly string[] | undefined,
+  label: LineLabel = "line"
 ): NonNullable<IdeaFacts["best"]> | null {
-  const best = play(fenBefore, bestUci);
-  if (!best) return null;
-  const facts = [...moveFacts(best), ...lineFacts(best, fenBefore, bestLine, "best line")];
-  return { san: best.san, facts: facts.slice(0, MAX_FACTS) };
+  const move = play(fen, uci);
+  if (!move) return null;
+  const facts = [...moveFacts(move), ...lineFacts(move, fen, line, label)];
+  return { san: move.san, facts: facts.slice(0, MAX_FACTS) };
 }
 
 /** The opponent's best reply to the played move, with its line's outcome. */

@@ -4,7 +4,11 @@ import type { MoveReview } from "@chaturanga/shared/types/engine";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGameStore } from "../../stores/game-store";
-import type { CommentaryMoveContext, MoveNavigationTarget } from "./commentary-moves";
+import {
+  withCommentaryLines,
+  type CommentaryMoveContext,
+  type MoveNavigationTarget
+} from "./commentary-moves";
 import { CommentaryProse } from "./CommentaryProse";
 import { playCoachLine } from "./useReviewPanelAnchor";
 import type { CommentaryDetail } from "./review-utils";
@@ -46,9 +50,10 @@ export function MomentCommentary({
 }) {
   const result = useGameReviewCommentary({ ...options, enabled: true, move, visible: true });
   const moveTree = useGameStore((state) => state.moveTree);
+  const lines = result.commentary?.lines;
   const context = useMemo<CommentaryMoveContext>(
-    () => ({ move, moves, moveTree }),
-    [move, moveTree, moves]
+    () => ({ move: withCommentaryLines(move, lines), moves, moveTree }),
+    [lines, move, moveTree, moves]
   );
   const onGoToLine = useCallback(
     (target: MoveNavigationTarget) => playCoachLine(move.nodeId, target),
@@ -93,7 +98,7 @@ export function MomentCommentary({
     );
   }
   return (
-    <div className="grid gap-1.5" role="status" aria-label="Writing commentary">
+    <div className="grid gap-1.5" role="status" aria-label="Loading commentary">
       <Skeleton className="h-3 w-3/5 rounded" />
       <Skeleton className="h-3 w-full rounded" />
       <Skeleton className="h-3 w-4/5 rounded" />

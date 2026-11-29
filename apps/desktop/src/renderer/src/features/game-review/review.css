@@ -59,48 +59,9 @@
   }
 }
 
-/* The AI coach is at work: the sparkle badge breathes, the ellipsis types. */
-.review-glyph {
-  animation: review-breathe 2.4s ease-in-out infinite;
-}
-
-@keyframes review-breathe {
-  50% {
-    transform: scale(1.08);
-    opacity: 0.75;
-  }
-}
-
-.review-ellipsis > span {
-  animation: review-type 1.2s ease-in-out infinite both;
-}
-
-.review-ellipsis > span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.review-ellipsis > span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes review-type {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  40% {
-    opacity: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .review-skeleton .ui-skeleton {
     background-image: none;
     animation: ui-fade-in var(--transition-duration-standard) var(--ease-enter) 120ms both;
-  }
-
-  .review-glyph,
-  .review-ellipsis > span {
-    animation: none;
   }
 }

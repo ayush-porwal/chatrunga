@@ -291,7 +291,6 @@ function GameReviewPageInner({
         running={isRunning}
         status={selected.status}
         commentary={selected.commentary}
-        model={selected.model}
         error={selected.error}
         detail={settings.reviewCommentaryDetail}
         userRating={userRating}

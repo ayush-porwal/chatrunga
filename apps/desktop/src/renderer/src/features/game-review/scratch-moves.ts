@@ -1,4 +1,5 @@
 import { applySan, applyUserMove } from "@chaturanga/shared/chess/position";
+import { NULL_MOVE_SAN, NULL_MOVE_UCI, nullMoveFen } from "@chaturanga/shared/chess/null-move";
 import type { MoveNode } from "@chaturanga/shared/types/chess";
 import { userMoveFromUci } from "@/lib/uci";
 import { useGameStore } from "../../stores/game-store";
@@ -11,8 +12,16 @@ import { activeScratchLine, type ScratchLine } from "../game/scratch-line";
  * the game store only shows the line (showScratchLine).
  */
 
-/** One move (SAN, or UCI with any promotion letter) played from `fen`; null when it isn't legal there. */
+/**
+ * One move (SAN, or UCI with any promotion letter) played from `fen`; null when it isn't legal
+ * there. A pass ("--" or UCI's "0000": a commentary's threat is shown after one) hands the move
+ * back to the side that just moved, when that is legal (chess/null-move.ts).
+ */
 export function scratchStep(fen: string, move: string): BestLineStep | null {
+  if (move === NULL_MOVE_SAN || move === NULL_MOVE_UCI) {
+    const fenAfter = nullMoveFen(fen);
+    return fenAfter ? { san: NULL_MOVE_SAN, uci: NULL_MOVE_UCI, fenAfter } : null;
+  }
   try {
     const userMove = userMoveFromUci(move);
     const applied = userMove ? applyUserMove(fen, userMove) : applySan(fen, move);

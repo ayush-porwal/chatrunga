@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   ArrowRight,
   Bot,
@@ -9,7 +9,8 @@ import {
   Users
 } from "lucide-react";
 import type { MoveReview, ReviewCommentary } from "@chaturanga/shared/types/engine";
-import { buildRatingCurveForMove, moveLabel, type CommentaryDetail } from "./review-utils";
+import type { CommentaryDetail } from "./review-utils";
+import { buildRatingCurveForMove } from "./review-facts";
 import { formatScore, terminalEvalLabel } from "./review-score";
 import { renderHeadline } from "@chaturanga/shared/chess/headline";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,6 @@ export function ReviewCommentaryPanel({
   running,
   status,
   commentary,
-  model,
   error,
   detail,
   userRating,
@@ -65,8 +65,6 @@ export function ReviewCommentaryPanel({
   status: CommentaryStatus;
   /** The AI explanation, when `status` is "ready". */
   commentary: ReviewCommentary | undefined;
-  /** The OpenRouter model that is writing the commentary (named while it loads). */
-  model: string;
   /** Why the request failed, when `status` is "error". */
   error?: string | null;
   /** Requested length; sizes the loading placeholder like the text it stands in for. */
@@ -139,9 +137,7 @@ export function ReviewCommentaryPanel({
         {skeleton.present ? (
           <CommentarySkeleton
             key="loading"
-            moveLabel={moveLabel(move)}
             lines={SKELETON_LINES[detail]}
-            model={model}
             className={cn("[grid-area:stack]", !loading && "pointer-events-none animate-fade-out")}
           />
         ) : null}
@@ -445,82 +441,31 @@ const SKELETON_LINES: Record<CommentaryDetail, number> = { concise: 3, balanced:
 /** Ragged right edge, so the placeholder reads as a paragraph rather than a stack of bars. */
 const LINE_WIDTHS = ["100%", "94%", "97%", "89%", "96%", "91%"];
 
-/** After this long the status line reassures that the model is still working. */
-const SLOW_AFTER_MS = 8000;
-
 /**
- * Shown while the AI coach writes this move's commentary: a status that says so in words (the
- * move, the model, a gently breathing sparkle and a typing ellipsis), then bars shaped like the
- * headline and paragraph under one slow light sweep. The status appears at once — also during
- * the short debounce before the request — while the bars are held back for a beat so a fast
- * answer never flashes them. Reduced motion: everything holds still.
+ * Shown while this move's commentary is made (the move analysed, then the model writing): bars
+ * shaped like the headline and paragraph under one slow light sweep, and nothing else. The bars
+ * are held back for a beat so a fast answer never flashes them. Reduced motion: they hold still.
  */
-function CommentarySkeleton({
-  moveLabel,
-  lines,
-  model,
-  className
-}: {
-  moveLabel: string;
-  lines: number;
-  model: string;
-  className?: string;
-}) {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-
+function CommentarySkeleton({ lines, className }: { lines: number; className?: string }) {
   return (
-    <div className={cn("review-skeleton grid content-start gap-3", className)}>
-      <div className="flex items-start gap-2.5" role="status">
-        <span
-          className="review-glyph mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
-          aria-hidden
-        >
-          <Sparkles className="size-3.5" />
-        </span>
-        <div className="grid min-w-0 gap-0.5">
-          <p className="text-sm leading-5 font-medium text-fg-secondary">
-            {slow ? "Still writing commentary for" : "Writing commentary for"}{" "}
-            <span className="font-mono text-fg">{moveLabel}</span>
-            <span className="review-ellipsis ml-0.5" aria-hidden>
-              <span>.</span>
-              <span>.</span>
-              <span>.</span>
-            </span>
-          </p>
-          <p
-            key={slow ? "slow" : "model"}
-            className="animate-fade-in truncate text-2xs leading-4 text-fg-subtle"
-            title={`${model} via OpenRouter`}
-          >
-            {slow ? (
-              "Larger models can take up to a minute."
-            ) : (
-              <>
-                <span className="text-fg-muted">{model}</span> via OpenRouter
-              </>
-            )}
-          </p>
-        </div>
+    <div
+      className={cn("review-skeleton grid content-start", className)}
+      role="status"
+      aria-label="Loading commentary"
+    >
+      <div className="flex h-7 items-center">
+        <Skeleton className="h-4 w-3/5 rounded" />
       </div>
-      <div className="grid" aria-hidden>
-        <div className="flex h-7 items-center">
-          <Skeleton className="h-4 w-3/5 rounded" />
+      {Array.from({ length: lines }, (_, index) => (
+        <div key={index} className="flex h-7 items-center">
+          <Skeleton
+            className="h-3 rounded"
+            style={{
+              width: index === lines - 1 ? "58%" : LINE_WIDTHS[index % LINE_WIDTHS.length]
+            }}
+          />
         </div>
-        {Array.from({ length: lines }, (_, index) => (
-          <div key={index} className="flex h-7 items-center">
-            <Skeleton
-              className="h-3 rounded"
-              style={{
-                width: index === lines - 1 ? "58%" : LINE_WIDTHS[index % LINE_WIDTHS.length]
-              }}
-            />
-          </div>
-        ))}
-      </div>
+      ))}
     </div>
   );
 }

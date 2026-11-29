@@ -563,7 +563,7 @@ export async function analysePositionsWithEngine(
   }
 }
 
-function buildMoveReview(input: {
+export function buildMoveReview(input: {
   move: ReviewMoveInputItem;
   playedUci: string;
   topLines: AnalysisLine[];

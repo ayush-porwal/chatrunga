@@ -104,7 +104,7 @@ test("ratings synced from Lichess are plain read-only text; disconnected, they'r
   await expect(ratingField(page, "Rapid")).toHaveValue("1650");
 });
 
-test("the AI section holds the one model and key; Review settings link to it and to the ratings", async ({
+test("the AI section holds the one model and key and the commentary's analysis; Review settings link to it and to the ratings", async ({
   launch,
   profile
 }) => {
@@ -116,6 +116,14 @@ test("the AI section holds the one model and key; Review settings link to it and
   await expect(ai.getByLabel("OpenRouter model")).toBeVisible();
   await expect(ai.getByLabel("OpenRouter API key")).toBeVisible();
   await expect(ai).toContainText("No key saved. AI features need one.");
+  // The commentary's own analysis of a move: no second engine, depth 30, at most 10 s a position.
+  await expect(ai.getByRole("combobox", { name: "Second engine for commentary" })).toContainText(
+    "None"
+  );
+  await expect(ai.getByLabel("Analysis depth")).toHaveValue("30");
+  await expect(ai.getByLabel("Time per position")).toHaveValue("10");
+  await ai.getByLabel("Time per position").selectOption("20");
+  await expect(ai.getByLabel("Time per position")).toHaveValue("20");
 
   // Review settings no longer hold the key: they name the rating used and link to app Settings.
   await importPgnFile(app, page, writePgn(profile, "ruy-lopez.pgn", RUY_LOPEZ_PGN));

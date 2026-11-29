@@ -104,6 +104,8 @@ const api: ChaturangaApi = {
     reviewGame: (input) => ipcRenderer.invoke("engines:reviewGame", input),
     cancelReview: (reviewId) => ipcRenderer.invoke("engines:cancelReview", reviewId),
     analysePositions: (input) => ipcRenderer.invoke("engines:analysePositions", input),
+    analyseMoveForCommentary: (input) =>
+      ipcRenderer.invoke("engines:analyseMoveForCommentary", input),
     maiaCurve: (input) => ipcRenderer.invoke("engines:maiaCurve", input),
     maiaMoves: (input) => ipcRenderer.invoke("engines:maiaMoves", input),
     stop: (searchId) => ipcRenderer.invoke("engines:stop", searchId),

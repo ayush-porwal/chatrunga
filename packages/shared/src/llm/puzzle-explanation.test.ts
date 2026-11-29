@@ -135,12 +135,12 @@ describe("puzzle explanation contract", () => {
   it("caps the body by the requested detail", () => {
     const long = JSON.stringify({
       headline: "Mate on f7",
-      body: "Qxf7# is mate. ".repeat(30).trim()
+      body: "Qxf7# is mate. ".repeat(40).trim()
     });
     expect(validatePuzzleProse(long, payload())).toMatchObject({ ok: false, reason: "TOO_LONG" });
     expect(
       buildRetryMessage({ ok: false, reason: "TOO_LONG", details: "len=500" }, payload())
-    ).toContain("under 330 characters");
+    ).toContain("under 380 characters");
   });
 
   it("only grounds the start position for a solved puzzle (no mistake facts)", () => {

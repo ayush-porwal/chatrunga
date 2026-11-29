@@ -46,6 +46,10 @@ describe("parseSettingValue", () => {
     expect(parseSettingValue("multiEngineThreads", "own")).toBe("own");
     expect(parseSettingValue("multiEngineSharedThreads", 6)).toBe(6);
     expect(parseSettingValue("multiEngineHash", "split")).toBe("split");
+    expect(parseSettingValue("commentarySecondEngineId", "lc0")).toBe("lc0");
+    expect(parseSettingValue("commentarySecondEngineId", null)).toBeNull();
+    expect(parseSettingValue("commentaryDepth", 40)).toBe(40);
+    expect(parseSettingValue("commentaryTimeSec", 30)).toBe(30);
   });
 
   it("rejects values of the wrong type or out of range", () => {
@@ -72,6 +76,13 @@ describe("parseSettingValue", () => {
       /analysisExtraEngineIds/
     );
     expect(() => parseSettingValue("multiEngineThreads", "half")).toThrow(/multiEngineThreads/);
+    expect(() => parseSettingValue("commentaryDepth", 5)).toThrow(/setting commentaryDepth/);
+    expect(() => parseSettingValue("commentaryDepth", 30.5)).toThrow(/setting commentaryDepth/);
+    expect(() => parseSettingValue("commentaryTimeSec", 0)).toThrow(/setting commentaryTimeSec/);
+    expect(() => parseSettingValue("commentaryTimeSec", 600)).toThrow(/setting commentaryTimeSec/);
+    expect(() => parseSettingValue("commentarySecondEngineId", 3)).toThrow(
+      /setting commentarySecondEngineId/
+    );
     expect(() => parseSettingValue("multiEngineSharedThreads", 0)).toThrow(
       /multiEngineSharedThreads/
     );

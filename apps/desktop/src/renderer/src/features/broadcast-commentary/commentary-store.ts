@@ -3,26 +3,32 @@ import type {
   ExplainBroadcastMoveInput,
   ExplainBroadcastMoveResult
 } from "@chaturanga/shared/ipc/chaturanga-api";
-import type { BroadcastCommentaryPayload } from "@chaturanga/shared/schemas/broadcast-commentary";
-import type { BroadcastMoveCommentary } from "@chaturanga/shared/types/engine";
+import type { ReviewInsightPayload } from "@chaturanga/shared/schemas";
+import type {
+  BroadcastMoveCommentary,
+  CommentaryLines,
+  CommentaryMoveAnalysis
+} from "@chaturanga/shared/types/engine";
+import {
+  AnalysisCancelled,
+  analyseMoveForCommentary,
+  analysisFailure
+} from "../../ipc/move-analysis";
+import { analysisLines } from "../game-review/review-facts";
 
 /**
  * The AI commentary of followed broadcast games while the app runs, by move (commentaryKey):
  * written once, then kept, so stepping through the game, switching tabs or boards and coming back
- * never asks again. With AI
- * commentary on, each live move is explained as it arrives (only the newest: a newer move cancels
- * the explanation still running for an older one); any move can be explained on request.
+ * never asks again. Each move is first analysed in depth by the engines (its options, threat,
+ * plans and a second opinion), then explained from those facts. With AI commentary on, each live
+ * move is explained as it arrives (only the newest: a newer move cancels the analysis or
+ * explanation still running for an older one); any move can be explained on request.
  */
 
-type CommentaryPhase = "writing" | "ready" | "error";
+/** `loading`: the move is being analysed, then explained. */
+type CommentaryPhase = "loading" | "ready" | "error";
 
-/**
- * The engine's lines a move was explained with (UCI): the best from before it, the reply after it.
- * The prose may name their moves; they become links (CommentaryProse).
- */
-export type CommentaryLines = { best: readonly string[]; reply: readonly string[] };
-
-const NO_LINES: CommentaryLines = { best: [], reply: [] };
+const NO_LINES: CommentaryLines = { top: [], reply: [] };
 
 export type CommentaryEntry = {
   gameId: string;
@@ -37,6 +43,7 @@ export type CommentaryEntry = {
   requestId: string | null;
   commentary: BroadcastMoveCommentary | null;
   error: string | null;
+  /** The lines the move was explained with (its prose's moves link to them). */
   lines: CommentaryLines;
 };
 
@@ -46,7 +53,9 @@ export const useBroadcastCommentaryStore = create<{
 
 /** What a request talks to: the desktop bridge, or a test double. */
 export type CommentaryDeps = {
+  analyse: typeof analyseMoveForCommentary;
   explain: (input: ExplainBroadcastMoveInput) => Promise<ExplainBroadcastMoveResult>;
+  /** Cancels a running explanation (the analysis is cancelled through its signal). */
   cancel: (requestId: string) => void;
   newId: () => string;
 };
@@ -57,15 +66,18 @@ export type CommentaryRequest = {
   label: string;
   moverName: string;
   auto: boolean;
-  /** The move's facts; null when they couldn't be put together. */
-  payload: BroadcastCommentaryPayload | null;
-  /** The engine's lines in those facts, when it had any. */
-  lines?: CommentaryLines;
+  /** The move to analyse; null when it couldn't be read. */
+  move: { fenBefore: string; playedUci: string } | null;
+  /** The move's facts from its analysis; null when they don't fit together. */
+  buildPayload: (analysis: CommentaryMoveAnalysis) => ReviewInsightPayload | null;
 };
 
 const NO_ANSWER_ERROR = "OpenRouter didn't return commentary for this move.";
 const REQUEST_ERROR = "The commentary couldn't be requested. Try again in a moment.";
 const FACTS_ERROR = "This move's details couldn't be put together for the commentator.";
+
+/** The running requests' analyses, by request id (aborted to cancel them). */
+const analyses = new Map<string, AbortController>();
 
 function setEntry(key: string, entry: CommentaryEntry | null): void {
   useBroadcastCommentaryStore.setState((state) => {
@@ -85,6 +97,7 @@ function desktopDeps(): CommentaryDeps | null {
   const api = window.chaturanga;
   if (!api) return null;
   return {
+    analyse: analyseMoveForCommentary,
     explain: (input) => api.commentary.explainBroadcastMove(input),
     cancel: (requestId) =>
       void api.commentary.cancelBroadcastMove(requestId).catch(() => undefined),
@@ -105,23 +118,24 @@ export function cancelCommentary(
   for (const [key, entry] of Object.entries(useBroadcastCommentaryStore.getState().entries)) {
     if (!entry?.requestId || (gameId !== null && entry.gameId !== gameId)) continue;
     if (autoOnly && !entry.auto) continue;
+    analyses.get(entry.requestId)?.abort();
     deps?.cancel(entry.requestId);
     setEntry(key, null);
   }
 }
 
 /**
- * Explains a move once: a move already written (or being written) isn't asked again; one that
- * failed is asked again (Retry). A live move's request (`auto`) first cancels the game's older
- * live-move requests still running, so only the newest is explained.
+ * Explains a move once: a move already explained (or being analysed or written) isn't asked
+ * again; one that failed is asked again (Retry). A live move's request (`auto`) first cancels the
+ * game's older live-move requests still running, so only the newest is explained.
  */
 export async function requestCommentary(
   request: CommentaryRequest,
   deps: CommentaryDeps | null = desktopDeps()
 ): Promise<void> {
-  const { key, payload } = request;
+  const { key } = request;
   const current = useBroadcastCommentaryStore.getState().entries[key];
-  if (current?.phase === "writing" || current?.phase === "ready") return;
+  if (current && current.phase !== "error") return;
   if (request.auto) cancelCommentary(request.gameId, { autoOnly: true }, deps);
   const base: CommentaryEntry = {
     gameId: request.gameId,
@@ -132,18 +146,45 @@ export async function requestCommentary(
     requestId: null,
     commentary: null,
     error: null,
-    lines: request.lines ?? NO_LINES
+    lines: NO_LINES
   };
   if (!deps) {
     setEntry(key, { ...base, error: "Commentary needs the desktop app." });
     return;
   }
-  if (!payload) {
+  if (!request.move) {
     setEntry(key, { ...base, error: FACTS_ERROR });
     return;
   }
   const requestId = deps.newId();
-  setEntry(key, { ...base, phase: "writing", requestId });
+  const controller = new AbortController();
+  analyses.set(requestId, controller);
+  setEntry(key, { ...base, phase: "loading", requestId });
+  try {
+    const analysis = await deps.analyse(request.move, { requestId, signal: controller.signal });
+    const payload = request.buildPayload(analysis);
+    if (!payload) {
+      patchEntry(key, requestId, { phase: "error", requestId: null, error: FACTS_ERROR });
+      return;
+    }
+    patchEntry(key, requestId, { lines: analysisLines(analysis) });
+    await explain(key, requestId, payload, deps);
+  } catch (error) {
+    // Cancelled: the entry is gone already.
+    if (error instanceof AnalysisCancelled) return;
+    patchEntry(key, requestId, { phase: "error", requestId: null, error: analysisFailure(error) });
+  } finally {
+    analyses.delete(requestId);
+  }
+}
+
+/** The explanation of an analysed move, into its entry (when it is still the running request). */
+async function explain(
+  key: string,
+  requestId: string,
+  payload: ReviewInsightPayload,
+  deps: CommentaryDeps
+): Promise<void> {
   try {
     const answer = await deps.explain({ requestId, payload });
     if (answer.cancelled) return;

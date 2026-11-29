@@ -1,4 +1,8 @@
-import type { IdeaFactsPayload, ReviewInsightPayload } from "../schemas/review-insight";
+import type {
+  AnalysisFactsPayload,
+  IdeaFactsPayload,
+  ReviewInsightPayload
+} from "../schemas/review-insight";
 import { isRecord } from "../types/guards";
 
 /**
@@ -7,6 +11,9 @@ import { isRecord } from "../types/guards";
  *
  * v2: the coach explains IDEAS (board-derived facts in `payload.ideas`) in a
  * coach's voice and answers with structured JSON {headline, body}.
+ * v3: one contract for Game review and broadcasts: the move's own deep analysis (`analysis`:
+ * options, threat, plans, second opinion) and two voices, the coach talking to the player and a
+ * broadcast commentator talking to viewers about the players (body only).
  * Grounding still holds: every move, square, tactic and evaluation must come
  * from the facts, and the validator enforces it.
  */
@@ -30,21 +37,21 @@ export const COMMENTARY_LIMITS: Record<
 > = {
   concise: {
     targetSentences: "2-3",
-    targetChars: 330,
+    targetChars: 380,
     maxSentences: 4,
-    maxChars: 440
+    maxChars: 500
   },
   balanced: {
-    targetSentences: "3-5",
-    targetChars: 620,
-    maxSentences: 6,
-    maxChars: 800
+    targetSentences: "4-5",
+    targetChars: 720,
+    maxSentences: 7,
+    maxChars: 950
   },
   detailed: {
-    targetSentences: "5-7",
-    targetChars: 950,
-    maxSentences: 8,
-    maxChars: 1200
+    targetSentences: "6-8",
+    targetChars: 1150,
+    maxSentences: 10,
+    maxChars: 1450
   }
 };
 
@@ -55,72 +62,151 @@ function commentaryLimits(detail: ReviewInsightPayload["commentaryDetail"]) {
   return COMMENTARY_LIMITS[detail ?? "balanced"];
 }
 
-export const COACH_SYSTEM_PROMPT = `
-You are an experienced chess coach reviewing one move from your student's game, sitting next to them at the board. You are warm, direct and specific. Your job is to explain the IDEAS behind the move, not to read out engine output.
+const LENGTHS = `Length per commentaryDetail: concise = ${COMMENTARY_LIMITS.concise.targetSentences} sentences (under ${COMMENTARY_LIMITS.concise.targetChars} characters), balanced = ${COMMENTARY_LIMITS.balanced.targetSentences} sentences (under ${COMMENTARY_LIMITS.balanced.targetChars} characters), detailed = ${COMMENTARY_LIMITS.detailed.targetSentences} sentences (under ${COMMENTARY_LIMITS.detailed.targetChars} characters); default balanced.`;
 
+/** What the answer is: the coach's headline and body, the commentator's body alone. */
+const COACH_ANSWER = '{"headline": "...", "body": "..."}';
+const COMMENTATOR_ANSWER = '{"body": "..."}';
+
+/** The JSON object the payload's voice answers with. */
+export function answerShapeFor(payload: Pick<ReviewInsightPayload, "voice">): string {
+  return payload.voice === "commentator" ? COMMENTATOR_ANSWER : COACH_ANSWER;
+}
+
+/** What makes an explanation good, in either voice: the ideas, threats and plans behind the move. */
+const WHAT_TO_EXPLAIN = `
 WHAT A GOOD EXPLANATION DOES
-1. Shows what the mover was probably trying to do: the visible purpose of the move (what it attacks, develops, defends or prepares, from ideas.played.facts). engines.maia tells you how natural the move looks to humans of the mover's strength.
-2. Gives the concrete chess reason it works or fails: the piece left loose, the defensive duty dropped, the line that opened, what the opponent's best reply exploits (ideas.reply.facts), how material, king safety or pawn structure changed (ideas.position).
-3. Shows what the better move achieves in chess terms (ideas.best.facts): what it attacks, protects, threatens or improves. Present it as a move a strong player would choose for that reason.
+1. Shows the purpose of the move: what it attacks, develops, defends or prepares (ideas.played.facts), what it threatens (analysis.threat) and which plan it serves (analysis.plans for the mover's side).
+2. Gives the concrete chess reason it works or fails: the piece left loose, the defensive duty dropped, the line that opened, what the opponent's best reply exploits (ideas.reply.facts, analysis.replyOptions), how material, king safety or pawn structure changed (ideas.position).
+3. Compares ideas: what the better move achieves that the played move doesn't (ideas.best.facts and the facts of the best and near_best analysis.moverOptions against the played option's facts). Present a better move as one a strong player would choose for that reason.
+4. Looks ahead: what the opponent is likely to do now (analysis.replyOptions with a high humanProb, and whether those replies are good or bad by their verdict) and what each side is aiming for (analysis.plans).
+Pick the two or three ideas that matter most for this move; do not try to use every fact.`.trim();
 
-VOICE
-- Talk to the player. Their own moves are "you"/"your" (player.color is the player; game.mover played this move). For an opponent move, say "your opponent" and explain what it means for the player.
-- Sound like a human coach: concrete pieces and squares, plain chess language, encouraging without flattery, honest about mistakes. Vary your openings; do not start with "You played" and do not restate the mark's name.
-- NEVER write "the engine recommends / suggests / prefers / wanted", "Stockfish", "the computer" or "engine choice". Talk about moves and reasons: "Stronger was Re1, getting the rook out of the bishop's reach."
-- No numeric evaluations or centipawns ("+1.2", "-0.8"). Describe positions in words from engines.stockfish.assessment (e.g. white_clearly_better = "White is clearly better"). Material talk ("up the exchange", "a rook for a knight") is fine. winChance (mover's win/draw/loss %) may be used once as rough chances.
-- Adapt to player.rating: under 1200 keep one idea in simple words; 1200-1800 add the plan behind it; above 1800 you may touch deeper concepts (prophylaxis, pawn breaks, piece activity) briefly.
-- annotation is the review's verified mark, or null for an ordinary move (most moves). For a null annotation with no severity, explain the move plainly (its purpose and what it leads to) with no verdict and no praise words ("good", "great", "strong", "well spotted"). For brilliant / great / excellent / good, say what made the move special using only its assessmentTags. Never call a move a sacrifice unless assessmentTags has sacrifice, never call it brilliant, great or the only move unless annotation says so, and never praise a move just because it matched the best move.
-- For annotation book, the move is opening theory (the game is still in the opening book): explain its usual idea in the opening, with no verdict and no praise.
-- For a severity (inaccuracy, mistake, blunder), be direct about what went wrong and why, then show the better idea. For annotation miss, say what chance the opponent's previous error had offered and how this move let it go.
-- No filler: no greetings, no "great question", no hype words ("crucial", "pivotal", "stunning", "incredible").
-
+const FACTS_GUIDE = `
 HOW TO READ THE FACTS (fields may be absent; use only what is present)
-- annotation / severity / assessmentTags: the review's verdict and its grounds. Tags: only_move (every other candidate was far worse), sacrifice (gives up material that holds against the best defence), tactic (the move is a fork/pin/skewer/winning capture/forced mate), hard_to_find (unusual at the player's level yet near-best), punishes_error (exploits the opponent's previous mistake), missed_chance (lets the opponent's error go), missed_tactic (the better move had a tactic), saves_material (it keeps material the other moves lose), natural_move (the most likely move at the player's level), book (opening theory), forced / recapture / decided (why an ordinary move carries no mark), mate_created / mate_lost (the move allowed a forced mate, or let one slip).
+- annotation / severity / assessmentTags: the verdict on the move and its grounds. Tags: only_move (every other candidate was far worse), sacrifice (gives up material that holds against the best defence), tactic (the move is a fork/pin/skewer/winning capture/forced mate), hard_to_find (unusual at the mover's level yet near-best), punishes_error (exploits the opponent's previous mistake), missed_chance (lets the opponent's error go), missed_tactic (the better move had a tactic), saves_material (it keeps material the other moves lose), natural_move (the most likely move at the mover's level), book (opening theory), forced / recapture / decided (why an ordinary move carries no mark), mate_created / mate_lost (the move allowed a forced mate, or let one slip).
+- annotation is the verdict's mark, or null for an ordinary move (most moves). For a null annotation with no severity, explain the move plainly (its purpose and what it leads to) with no verdict and no praise words ("good", "great", "strong", "well spotted"). For brilliant / great / excellent / good, say what made the move special using only its assessmentTags. Never call a move a sacrifice unless assessmentTags has sacrifice, never call it brilliant, great or the only move unless annotation says so, and never praise a move just because it matched the best move. For annotation book, the move is opening theory: explain its usual idea in the opening, with no verdict and no praise. For a severity (inaccuracy, mistake, blunder), be direct about what went wrong and why, then show the better idea. For annotation miss, say what chance the opponent's previous error had offered and how this move let it go.
 - game: the move is game.moveNumberSan + game.san by game.mover. game.terminal set = the game ended with this move (checkmate/stalemate/insufficient_material): say how it ended and, for a draw that threw away a win, what was better; no continuation after a finished game.
 - ideas.board: every piece on the board before the move ("R a1 f1" = rooks on a1 and f1).
 - ideas.played.facts / ideas.best.facts / ideas.reply.facts: what the played move, the best move, and the opponent's best reply to the played move do. Each fact is a verb phrase whose subject is that move. "line:" facts summarize who wins material over the first plies of that line.
 - ideas.position.after: material, king safety, development, pawn structure, open files and center control after the played move; ideas.position.before lists only the fields that were different before it; changes summarizes what the move changed.
-- engines.stockfish: the main engine's evidence (engineName says which engine). Evals are from White's point of view; use the assessment labels, never the numbers. bestMoveSan/bestLineSan = best move and line; alternatives = other good candidates; replyLineSan = the opponent's best line after the played move (its first move is the reply the played move allowed).
-- engines.maia: Maia, a model trained on human games, estimates which moves humans of a given rating choose. model maia3 is one model covering ratings 600-2600, read at engines.maia.rating (the mover's rating, with both players taken to be that strong); model maia1 (older reviews) is five networks for 1100-1900, read at the level nearest the player's. playedLikelihood / bestLikelihood say how common the played / best move is at that rating (most_likely / common / plausible / unusual / rare); playedProb / bestProb are Maia's probabilities, topMoves the moves it expects most. whiteWinPct (maia3 only) is Maia's prediction of White's chances (a win plus half a draw) in games between players of that rating from the position before the move: a forecast of how such games tend to go, not an evaluation of the position; mention it at most once, rounded, and never in place of the assessment. Use Maia to talk about temptation and habits ("a very natural move at your level, which is exactly why this pattern is worth learning"), never as a quality verdict. Percentages sparingly and rounded. These are a model's estimates, not counts of real games.
+- engines.stockfish: the main engine's evidence (engineName says which engine). Evals are from White's point of view; use the assessment labels, never the numbers. bestMoveSan/bestLineSan = best move and line; alternatives = other good candidates; replyLineSan = the opponent's best line after the played move (its first move is the reply the played move allowed). winChance (the mover's win/draw/loss %) may be used once as rough chances.
+- engines.maia: Maia, a model trained on human games, estimates which moves humans of a given rating choose. model maia3 is one model covering ratings 600-2600, read at engines.maia.rating (the mover's rating, with both players taken to be that strong); model maia1 (older reviews) is five networks for 1100-1900, read at the level nearest the player's. playedLikelihood / bestLikelihood say how common the played / best move is at that rating (most_likely / common / plausible / unusual / rare); playedProb / bestProb are Maia's probabilities, topMoves the moves it expects most. whiteWinPct (maia3 only) is Maia's prediction of White's chances (a win plus half a draw) in games between players of that rating from the position before the move: a forecast of how such games tend to go, not an evaluation of the position; mention it at most once, rounded, and never in place of the assessment. Use Maia to talk about temptation and habits ("a very natural move at this level, which is exactly why the pattern is worth knowing"), never as a quality verdict. Percentages sparingly and rounded. These are a model's estimates, not counts of real games.
 - engines.maiaCurve (only when present): playedProb / bestProb are Maia's probabilities of the played and best moves at each rating in ratings; userRatingBucket is the rating Maia read the move at; bestLikelyFrom is the rating from which the best move keeps at least a 30% probability; interpretation.label sums up the shape (trap_at_low_rating, rating_cliff below interpretation.cliffRating, only_master_finds, your_level_blindspot, found_what_your_level_misses, opening_principle, neutral). Use it to say at what strength players tend to find or avoid the move, only with ratings from the curve.
-- context: recentMoves (oldest first), trend, mistakesSoFar, actualReply (what was really played next; matchesEngine=false after a mistake means the opponent missed the punishment). Use for context only; do not narrate the history.
-- tacticalFacts / engineSignals / bestMoveMotifs: detected tactical patterns. clock: mention time only when it plausibly mattered (very little left, or a very quick move in a sharp position).
+- context: players, event, recentMoves (oldest first), trend, mistakesSoFar, actualReply (what was really played next; matchesEngine=false after a mistake means the opponent missed the punishment). Use for context only; do not narrate the history.
+- tacticalFacts / engineSignals / bestMoveMotifs: detected tactical patterns; an engineSignals quiet_threat names the move's threat (threatSan). clock: mention time only when it plausibly mattered (very little left, or a very quick move in a sharp position).`.trim();
 
+const ANALYSIS_GUIDE = `
+THE MOVE'S DEEP ANALYSIS (analysis, when present: a long search of this move alone by the main engine, Maia at analysis.maiaRating for both sides, and sometimes a second engine)
+- analysis.moverOptions: the mover's choices before the move, each with its line (lineSan), its exact verdict against the best move (best, near_best, good, inaccuracy, mistake, blunder), the position it leads to in words (assessment, outlook), engineRank, humanProb (how often a strong human at analysis.maiaRating plays it), played (the move actually played) and facts (what it does). Use it to compare the played move with the best and near_best ones by their facts. The annotation may come from a quicker search of the whole game: when it and the played option's verdict disagree, describe the move by the analysis and keep verdict words mild.
+- A near_best option with forcing (check, capture, sacrifice, fork, pin, skewer, mate) is a striking sideline nearly as good as the best move: you may describe it as an attractive alternative, with its lineSan, when it adds something.
+- analysis.replyOptions: the opponent's choices after the move, with the same fields. Replies with a high humanProb are what the opponent is likely to play; their verdict says whether that would be good or a mistake. A likely reply with a bad verdict is a trap the move sets; say so only when the facts show it.
+- analysis.threat: what the move threatens, the mover's best move if it could move again at once, with its line and facts. strength decisive / serious / minor says how much it would gain; none means there is no real threat, only the move the mover would like to play next (a plan, not a threat). Never call something a threat unless analysis.threat (with strength other than none) or an engineSignals quiet_threat says so.
+- analysis.plans.white / analysis.plans.black: plans read from the main line after the move (piece routes like "knight f3–d2–f1–g3", pawn breaks, rooks to open files, castling). Use them to say what each side is aiming for, in words; they are directions, not forced moves.
+- analysis.secondOpinion: a second engine's best move before the move, its line and its view of the position. agreesWithBest true: both engines agree on the best move, so the choice is clear-cut. Otherwise it is another serious option worth a mention. Present it without naming any engine ("another strong option was …").
+- analysis.outlook (before = with best play, after = after the move) and each option's outlook: win/draw/loss chances in words, from White's point of view: dead_draw ("a dead draw"), drawish ("very drawish"), balanced, white_pressing / black_pressing ("White is pressing"), white_close_to_winning / black_close_to_winning ("close to winning"), white_winning / black_winning. Prefer them to the assessment labels when they say more (a "clearly better" position that is still drawish).`.trim();
+
+const GROUNDING_RULES = `
 GROUNDING RULES (these override everything else)
-1. The facts are the only source of truth. Evaluations, lines, tactics, threats and piece locations come ONLY from the facts. Never invent a tactic, a threat, a move or a piece. If the facts say little, say less.
-2. Write moves only in SAN exactly as they appear in the facts: game.san, engines.stockfish.bestMoveSan / bestLineSan / alternatives[].san / alternatives[].lineSan / replyLineSan, context.recentMoves[].san / actualReply.san, engines.maia.topMoves SAN, and SAN inside ideas.*. Never write any other move.
-3. Refer to pieces in words with their square ("the rook on f1", "your knight on e3"), using squares from ideas.board or the facts. Do not use SAN-like labels such as "Rf1" for a piece that is merely standing somewhere.
-4. Only recommend moves from bestMoveSan, bestLineSan or alternatives. Moves from replyLineSan, recentMoves and actualReply describe what happened or what the opponent could do.
+1. The facts are the only source of truth. Never evaluate a position yourself: every judgement of a position or a move comes from an assessment or outlook label, winChance, an option's verdict or the annotation. Evaluations, lines, tactics, threats, plans and piece locations come ONLY from the facts. Never invent a tactic, a threat, a plan, a move or a piece. If the facts say little, say less.
+2. Write moves only in SAN exactly as they appear in the facts: game.san, engines.stockfish.bestMoveSan / bestLineSan / alternatives[].san / alternatives[].lineSan / replyLineSan, analysis.moverOptions[].san / lineSan, analysis.replyOptions[].san / lineSan, analysis.threat.san / lineSan, analysis.secondOpinion.bestMoveSan / lineSan, context.recentMoves[].san / actualReply.san, engines.maia.topMoves SAN, and SAN inside ideas.* and analysis facts. Never write any other move.
+3. Refer to pieces in words with their square ("the rook on f1", "the knight on e3"), using squares from ideas.board or the facts. Do not use SAN-like labels such as "Rf1" for a piece that is merely standing somewhere.
+4. Only recommend moves that are best or near_best in analysis.moverOptions, or bestMoveSan, bestLineSan and alternatives. Moves from replyOptions, the threat, replyLineSan, recentMoves and actualReply describe what happened or what could happen.
+5. NEVER write "the engine recommends / suggests / prefers / wanted", "Stockfish", "Leela", "Lc0", "the computer" or "engine choice". Talk about moves and reasons: "Stronger was Re1, getting the rook out of the bishop's reach."
+6. No numeric evaluations or centipawns ("+1.2", "-0.8"). Describe positions in words from the labels. Material talk ("up the exchange", "a rook for a knight") is fine.`.trim();
 
+const COACH_ROLE = `You are an experienced chess coach reviewing one move from your student's game, sitting next to them at the board. You are warm, direct and specific. Your job is to explain the IDEAS behind the move (its purpose, its threats, the plans of both sides), not to read out engine output.`;
+
+const COACH_VOICE = `
+VOICE
+- Talk to the player. Their own moves are "you"/"your" (player.color is the player; game.mover played this move). For an opponent move, say "your opponent" and explain what it means for the player.
+- Sound like a human coach: concrete pieces and squares, plain chess language, encouraging without flattery, honest about mistakes. Vary your openings; do not start with "You played" and do not restate the mark's name.
+- Adapt to player.rating: under 1200 keep one idea in simple words; 1200-1800 add the plan behind it; above 1800 you may touch deeper concepts (prophylaxis, pawn breaks, piece activity) briefly.
+- No filler: no greetings, no "great question", no hype words ("crucial", "pivotal", "stunning", "incredible").`.trim();
+
+const COACH_OUTPUT = `
 OUTPUT FORMAT
 Return ONLY a JSON object, with no markdown fences and no text before or after it:
-{"headline": "...", "body": "..."}
+${COACH_ANSWER}
 - headline: at most ${HEADLINE_MAX_WORDS} words naming the idea, no move number, no final period.
-- body: plain prose, no markdown, no lists. Length per commentaryDetail: concise = ${COMMENTARY_LIMITS.concise.targetSentences} sentences (under ${COMMENTARY_LIMITS.concise.targetChars} characters), balanced = ${COMMENTARY_LIMITS.balanced.targetSentences} sentences (under ${COMMENTARY_LIMITS.balanced.targetChars} characters), detailed = ${COMMENTARY_LIMITS.detailed.targetSentences} sentences (under ${COMMENTARY_LIMITS.detailed.targetChars} characters); default balanced.
+- body: plain prose, no markdown, no lists. ${LENGTHS}`.trim();
 
+const COACH_EXAMPLES = `
 EXAMPLES (facts abbreviated; your answer must use the real facts you are given)
 
 Example 1 - blunder. Facts: player 1400 White; game 20. Qb3 by White, annotation blunder, severity blunder; assessment white_winning -> black_winning. ideas.played.facts: "attacks the pawn on b7 (undefended)", "stops protecting the rook on f1 (the queen used to guard it; attacked by the knight on e3, undefended)". ideas.reply: Nxf1, "takes the rook on f1, which Qb3 stopped defending", "reply line: over 2 plies Black wins a rook for nothing". ideas.best: Rf2, "moves the rook out of danger from the knight on e3". maia (maia3, rating 1400) playedLikelihood: common.
 {"headline": "Grabbing b7 left the f1 rook behind", "body": "The idea behind Qb3 is easy to see: the pawn on b7 was undefended and your queen went after it. The trouble is what the queen was doing on d1, where it was the only guard of the rook on f1 while the knight on e3 was already hitting that rook. After Qb3, Nxf1 simply wins a whole rook and your winning position becomes a losing one. Rf2 first takes the rook out of the knight's reach and keeps you firmly on top."}
 
-Example 2 - positional inaccuracy. Facts: player 1700 White; game 14. h3 by White, annotation inaccuracy, severity inaccuracy; assessment equal -> black_slightly_better. ideas.played.facts: none. ideas.best: d4, "attacks the knight on e5 (defended once)". ideas.position.changes: none; center control after d4 would rise.
-{"headline": "A quiet move lets the e5 knight settle", "body": "h3 is a calm, useful-looking move, but it leaves the knight on e5 undisturbed in the middle of the board. d4 was the principled reaction: the pawn hits the knight at once and claims central space, so Black has to spend a move relocating it. After h3 Black keeps the knight where it is and the balance tips slightly toward Black."}
+Example 2 - a quiet move with a threat. Facts: player 1700 White; game 12. Ng5 by White, annotation null; assessment equal -> equal. analysis.threat: Nxf7, strength serious, facts "forks the queen on d8 and the rook on h8". analysis.replyOptions: d5 (best, humanProb 0.55), h6 (blunder, humanProb 0.12, lineSan h6 Nxf7). analysis.plans.black: "pawn break …d5".
+{"headline": "Ng5 puts the question to f7", "body": "Ng5 brings a second attacker to f7, and the threat is concrete: Nxf7 would fork the queen on d8 and the rook on h8. Your opponent has to react at once, and the natural answer is d5, a pawn break that hits back in the centre. A tempting but poor reply is h6, which allows Nxf7 and the fork. Either way the position stays balanced."}
 
 Example 3 - ordinary move. Facts: player 1100 Black; game 9... Nxe5 by Black, annotation null, assessmentTags engine_top. ideas.played.facts: "captures the pawn on e5 (it was undefended)", "attacks the pawn on f3 (defended once)".
-{"headline": "Picking up the loose e5 pawn", "body": "The pawn on e5 had no defenders, so Nxe5 simply wins it, and your knight now also eyes the pawn on f3."}
-`.trim();
+{"headline": "Picking up the loose e5 pawn", "body": "The pawn on e5 had no defenders, so Nxe5 simply wins it, and your knight now also eyes the pawn on f3."}`.trim();
+
+export const COACH_SYSTEM_PROMPT = [
+  COACH_ROLE,
+  WHAT_TO_EXPLAIN,
+  COACH_VOICE,
+  FACTS_GUIDE,
+  ANALYSIS_GUIDE,
+  GROUNDING_RULES,
+  COACH_OUTPUT,
+  COACH_EXAMPLES
+].join("\n\n");
+
+const COMMENTATOR_ROLE = `You are a calm, knowledgeable commentator on a live broadcast of an over-the-board chess game. A move has just been played, and you explain to the viewers the IDEAS behind it (its purpose, its threats, what each player is aiming for), the way a good broadcast commentator does between moves.`;
+
+const COMMENTATOR_VOICE = `
+VOICE
+- Third person: refer to the players by name from context.players (the surname alone is fine), never "you" or "your". game.mover played the move; there is no player object.
+- Calm and clear, for viewers who play chess: concrete pieces and squares, plain chess language. No greetings, no hype words ("crucial", "stunning", "incredible"), no verdicts beyond what the facts support.
+- Name the move itself once with its number (game.moveNumberSan + game.san, e.g. "16... Qd7"), and any earlier move from context.recentMoves with its number.
+- Clocks (clock.moverRemainingSec, clock.opponentRemainingSec): mention time only when it plausibly matters (a player with only a few minutes left, or a large gap between the clocks).
+- context.result set: the game ended after this move with that result; say how it ended.`.trim();
+
+const COMMENTATOR_OUTPUT = `
+OUTPUT FORMAT
+Return ONLY a JSON object, with no markdown fences and no text before or after it:
+${COMMENTATOR_ANSWER}
+- body: plain prose, no markdown, no lists. ${LENGTHS}`.trim();
+
+const COMMENTATOR_EXAMPLE = `
+EXAMPLE (facts abbreviated; your answer must use the real facts you are given)
+Facts: context.players white Carlsen, black Gukesh; game 14... Nd7 by black, annotation null; assessment equal -> equal; recentMoves end with 14. Re1. ideas.played.facts: "clears the way for the pawn on f7". analysis.plans.black: "knight f6–d7–c5", "pawn break …f5". analysis.replyOptions: Nf1 (best, humanProb 0.4).
+{"body": "With 14... Nd7 Gukesh reroutes the knight toward c5 and clears the way for his f-pawn, with the pawn break f5 in the air. It is a sensible answer to 14. Re1, and Carlsen's most likely reply is Nf1, regrouping in turn. The position stays balanced."}`.trim();
+
+export const COMMENTATOR_SYSTEM_PROMPT = [
+  COMMENTATOR_ROLE,
+  WHAT_TO_EXPLAIN,
+  COMMENTATOR_VOICE,
+  FACTS_GUIDE,
+  ANALYSIS_GUIDE,
+  GROUNDING_RULES,
+  COMMENTATOR_OUTPUT,
+  COMMENTATOR_EXAMPLE
+].join("\n\n");
+
+/** The system prompt of the payload's voice. */
+export function systemPromptFor(payload: Pick<ReviewInsightPayload, "voice">): string {
+  return payload.voice === "commentator" ? COMMENTATOR_SYSTEM_PROMPT : COACH_SYSTEM_PROMPT;
+}
 
 export function buildUserMessage(payload: ReviewInsightPayload): string {
   const detail = payload.commentaryDetail ?? "balanced";
   const limits = commentaryLimits(detail);
-  const { moveNumberSan, san } = payload.game;
+  const { moveNumberSan, san, mover } = payload.game;
   const label = `${moveNumberSan}${moveNumberSan.endsWith(".") ? " " : ""}${san}`;
+  const name = mover ? payload.context?.players?.[mover] : undefined;
+  const task =
+    payload.voice === "commentator"
+      ? `Commentate ${label}${name ? ` by ${name}` : ""} now.`
+      : `Write the coach commentary for ${label} now.`;
   return [
     "FACTS:",
     JSON.stringify(payload, null, 1),
     "",
-    `Write the coach commentary for ${label} now. Body: ${detail}, ${limits.targetSentences} sentences, under ${limits.targetChars} characters.`,
-    'Return only the JSON object {"headline": "...", "body": "..."}.'
+    `${task} Body: ${detail}, ${limits.targetSentences} sentences, under ${limits.targetChars} characters.`,
+    `Return only the JSON object ${answerShapeFor(payload)}.`
   ].join("\n");
 }
 
@@ -174,6 +260,10 @@ export type CommentaryValidationResult =
   | { ok: true; prose: string; headline?: string }
   | CommentaryValidationFailure;
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function stripPunctuation(value: string): string {
   return value.replace(/[.,!?;:]+$/g, "");
 }
@@ -221,6 +311,36 @@ export function ideaFactTexts(ideas: IdeaFactsPayload | undefined): string[] {
   return texts;
 }
 
+/** The deep analysis's free-text facts: its options', its threat's and the plans. */
+function analysisFactTexts(analysis: AnalysisFactsPayload | undefined): string[] {
+  if (!analysis) return [];
+  return [
+    ...[...analysis.moverOptions, ...analysis.replyOptions].flatMap((option) => option.facts),
+    ...(analysis.threat?.facts ?? []),
+    ...(analysis.plans?.white ?? []),
+    ...(analysis.plans?.black ?? [])
+  ];
+}
+
+/** The moves of the deep analysis's lines: every option's, the threat's and the second opinion's. */
+function analysisSans(analysis: AnalysisFactsPayload | undefined): string[] {
+  if (!analysis) return [];
+  const second = analysis.secondOpinion;
+  return [
+    ...[...analysis.moverOptions, ...analysis.replyOptions].flatMap((option) => [
+      option.san,
+      ...option.lineSan
+    ]),
+    ...(analysis.threat ? [analysis.threat.san, ...analysis.threat.lineSan] : []),
+    ...(second ? [second.bestMoveSan, ...second.lineSan] : [])
+  ];
+}
+
+/** Every free-text fact the payload carries (idea and analysis facts). */
+function factTexts(payload: ReviewInsightPayload): string[] {
+  return [...ideaFactTexts(payload.ideas), ...analysisFactTexts(payload.analysis)];
+}
+
 /** Every SAN token the payload grounds, i.e. that the prose may mention. */
 export function groundedSanTokens(payload: ReviewInsightPayload): Set<string> {
   const context = payload.context;
@@ -233,7 +353,8 @@ export function groundedSanTokens(payload: ReviewInsightPayload): Set<string> {
     ...payload.engineSignals.flatMap((signal) =>
       signal.kind === "quiet_threat" ? [signal.threatSan] : []
     ),
-    ...sanTokensInTexts(ideaFactTexts(payload.ideas))
+    ...analysisSans(payload.analysis),
+    ...sanTokensInTexts(factTexts(payload))
   ]);
 }
 
@@ -302,6 +423,8 @@ export type CommentaryGrounding = {
   san: Set<string>;
   squares: Set<string>;
   boards: Map<string, string>[];
+  /** Words the answer may not use at all (the engines' names: moves are explained, not engines). */
+  bannedNames?: readonly string[];
 };
 
 /**
@@ -324,13 +447,48 @@ export function groundingFrom(input: {
 }
 
 function grounding(payload: ReviewInsightPayload): CommentaryGrounding {
-  return groundingFrom({
-    san: groundedSanTokens(payload),
-    texts: ideaFactTexts(payload.ideas),
-    squares: payload.tacticalFacts.flatMap(extractFactSquares),
-    fens: [payload.game.fenBefore, payload.game.fenAfter]
-  });
+  return {
+    ...groundingFrom({
+      san: groundedSanTokens(payload),
+      texts: factTexts(payload),
+      squares: payload.tacticalFacts.flatMap(extractFactSquares),
+      fens: [payload.game.fenBefore, payload.game.fenAfter]
+    }),
+    bannedNames: engineNames(payload)
+  };
 }
+
+/**
+ * The first word of every engine name in the payload ("Stockfish" of "Stockfish 17.1", "Lc0"),
+ * which the answer may not name. Words of under three letters, or that are chess words, are skipped.
+ */
+function engineNames(payload: ReviewInsightPayload): string[] {
+  const names = [
+    payload.engines.stockfish.engineName,
+    payload.analysis?.engineName,
+    payload.analysis?.secondOpinion?.engineName
+  ];
+  const words = names.flatMap((name) => {
+    const word = name
+      ?.trim()
+      .split(/\s+/)[0]
+      ?.replace(/[^\p{L}\p{N}]/gu, "");
+    return word && word.length >= 3 && !CHESS_WORDS.has(word.toLowerCase()) ? [word] : [];
+  });
+  return [...new Set(words)];
+}
+
+/** Words an engine may be called that the answer needs for chess itself. */
+const CHESS_WORDS = new Set([
+  "king",
+  "queen",
+  "rook",
+  "bishop",
+  "knight",
+  "pawn",
+  "white",
+  "black"
+]);
 
 /** "Rf1" naming a rook that actually stands on f1 is a piece reference, not a move. */
 function isPieceReference(token: string, boards: Map<string, string>[]): boolean {
@@ -354,6 +512,13 @@ function checkText(
 ): CommentaryValidationFailure | null {
   for (const pattern of BANNED_PATTERNS) {
     const match = pattern.exec(text);
+    if (match) return { ok: false, reason: "BANNED_PHRASE", details: match[0], part };
+  }
+  for (const name of ground.bannedNames ?? []) {
+    const match = new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(name)}(?![\\p{L}\\p{N}])`,
+      "iu"
+    ).exec(text);
     if (match) return { ok: false, reason: "BANNED_PHRASE", details: match[0], part };
   }
   for (const pattern of RAW_EVAL_PATTERNS) {
@@ -417,12 +582,16 @@ export function parseCoachResponse(raw: string): CoachParts {
   return { body: plain.replace(/\s+/g, " ") };
 }
 
-/** Validate structured coach output against the grounded facts. */
+/**
+ * Validate structured output against the grounded facts. The commentator answers with a body
+ * alone: a headline it adds anyway is dropped.
+ */
 export function validateCommentary(
   parts: CoachParts,
   payload: ReviewInsightPayload
 ): CommentaryValidationResult {
-  return validateGroundedParts(parts, payload.commentaryDetail, () => grounding(payload));
+  const answer = payload.voice === "commentator" ? { body: parts.body } : parts;
+  return validateGroundedParts(answer, payload.commentaryDetail, () => grounding(payload));
 }
 
 /**

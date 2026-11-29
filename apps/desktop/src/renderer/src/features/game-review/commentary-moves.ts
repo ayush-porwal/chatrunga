@@ -1,7 +1,8 @@
 import { applySan, fenAfterUci } from "@chaturanga/shared/chess/position";
 import { isSquare } from "@chaturanga/shared/chess/square";
 import type { MoveNode, Square } from "@chaturanga/shared/types/chess";
-import type { AnalysisLine, MoveReview } from "@chaturanga/shared/types/engine";
+import { NULL_MOVE_SAN, NULL_MOVE_UCI, nullMoveFen } from "@chaturanga/shared/chess/null-move";
+import type { AnalysisLine, CommentaryLines, MoveReview } from "@chaturanga/shared/types/engine";
 import { uciToSan } from "./review-utils";
 
 /**
@@ -43,7 +44,15 @@ export type MoveNavigationTarget = {
   moves: string[];
 };
 
-type LineKind = "played" | "history" | "reply" | "best" | "alternative" | "human" | "game";
+type LineKind =
+  | "played"
+  | "history"
+  | "reply"
+  | "best"
+  | "alternative"
+  | "human"
+  | "threat"
+  | "game";
 
 type ResolvedCommentaryMove = MoveNavigationTarget & {
   kind: LineKind;
@@ -71,7 +80,38 @@ export type CommentaryMoveFacts = Pick<
   | "bestLine"
   | "moverPrediction"
   | "humanPredictions"
-> & { topLines: readonly ResolverLine[]; replyLines?: readonly ResolverLine[] };
+> & {
+  topLines: readonly ResolverLine[];
+  replyLines?: readonly ResolverLine[];
+  /**
+   * What the move threatens (UCI): the line the mover would play if it could move again at once,
+   * from `fenAfter` with the mover to move (chess/null-move.ts). A link into it shows it on the
+   * board after a pass.
+   */
+  threatLine?: readonly string[];
+};
+
+/**
+ * `move` with the lines of its own analysis its commentary was written from (saved with the
+ * explanation) ahead of the review's, so every move the commentary names links to the board: the
+ * mover's options and the opponent's, and the threat.
+ */
+export function withCommentaryLines<T extends CommentaryMoveFacts>(
+  move: T,
+  lines: CommentaryLines | undefined
+): T {
+  if (!lines) return move;
+  const after = (first: readonly ResolverLine[], more: readonly ResolverLine[]) => [
+    ...first,
+    ...more.map((line, index) => ({ multipv: first.length + index + 1, pv: line.pv }))
+  ];
+  return {
+    ...move,
+    topLines: after(lines.top, move.topLines),
+    replyLines: after(lines.reply, move.replyLines ?? []),
+    ...(lines.threat?.length ? { threatLine: lines.threat } : {})
+  };
+}
 
 export type CommentaryMoveContext = {
   /** The move the commentary is about. */
@@ -393,6 +433,26 @@ function humanCandidates(move: CommentaryMoveFacts, parentId: string): Candidate
   }));
 }
 
+/**
+ * The threat (from the move's node): the opponent passes ("--"), then the mover's threat line.
+ * Only the threat's own moves are matched; a link into it plays the pass too, so the board shows
+ * the threat from the position after the move. Null without a threat, or when passing is impossible.
+ */
+function threatPass(move: CommentaryMoveFacts, nodeId: string): SearchPass | null {
+  const fen = move.threatLine?.length ? safe(() => nullMoveFen(move.fenAfter)) : null;
+  if (!fen || !move.threatLine) return null;
+  const threat = lineFromUcis(nodeId, move.ply + 1, fen, move.threatLine);
+  if (!threat.sans.length) return null;
+  const line: CandidateLine = {
+    startNodeId: nodeId,
+    startPly: move.ply,
+    sans: [NULL_MOVE_SAN, ...threat.sans],
+    ucis: [NULL_MOVE_UCI, ...threat.ucis],
+    fens: [move.fenAfter, ...threat.fens]
+  };
+  return { kind: "threat", line, indices: range(line.sans.length).slice(1) };
+}
+
 /** The rest of the main line (what no pass covers yet), nearest the played move first. */
 function restOfGamePass(
   mainline: CandidateLine,
@@ -411,8 +471,8 @@ function restOfGamePass(
 
 /**
  * Candidate lines in priority order: the played move, nearby game history (nearest first), the
- * reply line, the best line, each alternative, other replies, Maia's human moves, then the rest
- * of the game.
+ * reply line, the best line, each alternative, other replies, Maia's human moves, the threat, then
+ * the rest of the game.
  */
 function buildSearchPasses(ctx: CommentaryMoveContext): SearchPass[] {
   const { move, moveTree } = ctx;
@@ -435,6 +495,8 @@ function buildSearchPasses(ctx: CommentaryMoveContext): SearchPass[] {
   ];
   for (const { kind, line } of candidates)
     if (line.sans.length) passes.push({ kind, line, indices: range(line.sans.length) });
+  const threat = node ? threatPass(move, node.id) : null;
+  if (threat) passes.push(threat);
   if (mainline.sans.length) passes.push(restOfGamePass(mainline, playedIndex, passes));
   return passes;
 }

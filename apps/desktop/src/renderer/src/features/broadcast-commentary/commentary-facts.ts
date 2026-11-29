@@ -1,26 +1,22 @@
-import {
-  broadcastCommentaryPayloadSchema,
-  type BroadcastCommentaryPayload
-} from "@chaturanga/shared/schemas/broadcast-commentary";
-import { scoreFromWhitePerspective } from "@chaturanga/shared/chess/review";
+import type { ReviewInsightPayload } from "@chaturanga/shared/schemas";
+import { parseClock } from "@chaturanga/shared/chess/move-times";
+import { standardCastlingUci } from "@chaturanga/shared/chess/review";
 import type { BroadcastPlayer, BroadcastResult } from "@chaturanga/shared/types/broadcast";
 import type { Color, MoveNode } from "@chaturanga/shared/types/chess";
-import type { EngineScore } from "@chaturanga/shared/types/engine";
-import { useAnalysisStore } from "../../stores/analysis-store";
-import { assessScore, uciLineToSan } from "../game-review/review-utils";
+import type { CommentaryMoveAnalysis } from "@chaturanga/shared/types/engine";
+import type { CommentaryDetail } from "../game-review/review-utils";
+import { buildInsightPayload, type CommentatorFacts } from "../game-review/review-facts";
 
 /**
- * The facts the AI commentator gets for one move of a followed broadcast game: who played it,
- * where it stands in the game, the line before it, the clocks and whatever engine evaluations are
- * known (the analysis panel's search, else the boards' quick evaluations).
+ * The facts the AI commentator gets for one move of a followed broadcast game: the same payload
+ * Game review's coach gets (review-facts.ts), from the move's own deep analysis
+ * (engines.analyseMoveForCommentary) and the broadcast's game — the players, the event, the line
+ * so far, what came next and the clocks — in the commentator's voice.
  */
 
-/** An engine's reading of a position: its score (White's point of view) and best line (UCI). */
-export type PositionReading = { score: EngineScore | null; pv: readonly string[] };
-
-/** Moves of the line before the commentated one that are sent, and engine line length. */
-const RECENT_MOVES = 10;
-const LINE_MOVES = 8;
+/** Moves of the line before the commentated one that are sent. */
+const RECENT_MOVES = 8;
+const SAN_TOKEN = /^(O-O(-O)?[+#]?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?)$/;
 
 /** The commentary entry of a live move: the game, and the move by its ply and UCI. */
 export function commentaryKey(gameId: string, node: Pick<MoveNode, "ply" | "uci">): string {
@@ -76,113 +72,136 @@ export function liveLineTo(
   return line;
 }
 
-function player(value: BroadcastPlayer) {
+/** The live move after `nodeId`, when the game went on from it. */
+export function liveMoveAfter(
+  moveTree: readonly MoveNode[],
+  liveIds: readonly string[],
+  nodeId: string
+): MoveNode | null {
+  const index = liveIds.indexOf(nodeId);
+  const nextId = index >= 0 ? liveIds[index + 1] : undefined;
+  return (nextId && moveTree.find((node) => node.id === nextId)) || null;
+}
+
+/** Remaining time in whole seconds from a `[%clk]` reading. */
+function clockSeconds(clock: string | null | undefined): number | undefined {
+  const ms = parseClock(clock);
+  return ms === null ? undefined : Math.max(0, Math.min(86_400, Math.round(ms / 1000)));
+}
+
+const RESULTS: Partial<Record<BroadcastResult, "1-0" | "0-1" | "1/2-1/2">> = {
+  "1-0": "1-0",
+  "0-1": "0-1",
+  "½-½": "1/2-1/2"
+};
+
+/** The broadcast's side of the facts: the game around the move and the clocks. */
+function commentatorFacts(input: {
+  players: { white: BroadcastPlayer; black: BroadcastPlayer };
+  event: { tournament: string; round: string };
+  line: readonly MoveNode[];
+  next: MoveNode | null;
+  result: BroadcastResult | null;
+  analysis: CommentaryMoveAnalysis;
+}): CommentatorFacts {
+  const node = input.line.at(-1);
+  const previous = input.line.at(-2);
+  const name = (player: BroadcastPlayer) => player.name.trim().slice(0, 60) || undefined;
+  const rating = (player: BroadcastPlayer) =>
+    player.rating !== null && player.rating >= 0 && player.rating <= 3500
+      ? Math.round(player.rating)
+      : undefined;
+  const event = [input.event.tournament.trim(), input.event.round.trim()]
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 80);
+  const recentMoves = input.line
+    .slice(-RECENT_MOVES - 1, -1)
+    .filter((move) => move.san && SAN_TOKEN.test(move.san))
+    .map((move) => ({
+      moveNumberSan: moveNumberSan(move.fenBefore),
+      san: move.san!,
+      mover: turnOf(move.fenBefore)
+    }));
+  const actualReply = actualReplyFacts(node, input.next, input.analysis);
+  const result = input.result ? RESULTS[input.result] : undefined;
+  const clock = defined({
+    moverRemainingSec: clockSeconds(node?.clockAfter),
+    opponentRemainingSec: clockSeconds(previous?.clockAfter)
+  });
   return {
-    name: value.name.trim().slice(0, 80),
-    ...(value.title ? { title: value.title } : {}),
-    ...(value.rating !== null ? { rating: value.rating } : {})
+    context: defined({
+      players: defined({ white: name(input.players.white), black: name(input.players.black) }),
+      ratings: emptyToUndefined(
+        defined({ white: rating(input.players.white), black: rating(input.players.black) })
+      ),
+      event: event || undefined,
+      recentMoves: recentMoves.length ? recentMoves : undefined,
+      result,
+      actualReply
+    }),
+    ...(Object.keys(clock).length ? { clock } : {})
   };
 }
 
-function engineFacts(node: MoveNode, reading: (fen: string) => PositionReading | null) {
-  const before = reading(node.fenBefore);
-  const after = reading(node.fenAfter);
-  const bestLineSan = uciLineToSan(node.fenBefore, before?.pv.slice(0, LINE_MOVES) ?? []);
-  const replyLineSan = uciLineToSan(node.fenAfter, after?.pv.slice(0, LINE_MOVES) ?? []);
-  const facts = {
-    ...(assessScore(before?.score) ? { before: assessScore(before?.score) } : {}),
-    ...(assessScore(after?.score) ? { after: assessScore(after?.score) } : {}),
-    ...(bestLineSan.length
-      ? {
-          bestMoveSan: bestLineSan[0],
-          bestLineSan,
-          playedIsBest: before?.pv[0] === node.uci
-        }
-      : {}),
-    ...(replyLineSan.length ? { replyLineSan } : {})
+/** The move the game went on with after `node`, and whether it was the engine's best reply. */
+function actualReplyFacts(
+  node: MoveNode | undefined,
+  next: MoveNode | null,
+  analysis: CommentaryMoveAnalysis
+) {
+  if (!node || !next?.san || next.fenBefore !== node.fenAfter || !SAN_TOKEN.test(next.san)) {
+    return undefined;
+  }
+  const bestReply = analysis.move.replyLines?.[0]?.pv[0];
+  return {
+    moveNumberSan: moveNumberSan(next.fenBefore),
+    san: next.san,
+    // The broadcast's castling may be king-takes-rook (e1h1); the engine's is e1g1.
+    matchesEngine: Boolean(
+      bestReply && next.uci && standardCastlingUci(next.fenBefore, next.uci) === bestReply
+    )
   };
-  return Object.keys(facts).length ? facts : undefined;
 }
 
 /**
- * The commentator's facts for the last move of `line` (the live line from its first move), checked
- * with the schema main validates with. Null when they don't fit it.
+ * The commentator's facts for the last move of `line` (the live line from its first move), from
+ * the move's deep analysis. Null when the analysis isn't of that move, or the engine found nothing
+ * to ground an explanation on.
  */
 export function buildCommentaryPayload(input: {
   players: { white: BroadcastPlayer; black: BroadcastPlayer };
   event: { tournament: string; round: string };
   line: readonly MoveNode[];
+  /** The live move after it, when the game went on. */
+  next: MoveNode | null;
   /** The game's result, when the move is its last one. */
   result: BroadcastResult | null;
-  reading: (fen: string) => PositionReading | null;
-}): BroadcastCommentaryPayload | null {
+  analysis: CommentaryMoveAnalysis;
+  detail: CommentaryDetail;
+}): ReviewInsightPayload | null {
   const node = input.line.at(-1);
-  if (!node?.san || !node.uci) return null;
-  const previous = input.line.at(-2);
-  const engine = engineFacts(node, input.reading);
-  const parsed = broadcastCommentaryPayloadSchema.safeParse({
-    schemaVersion: 1,
-    event: {
-      ...(input.event.tournament.trim()
-        ? { tournament: input.event.tournament.slice(0, 120) }
-        : {}),
-      ...(input.event.round.trim() ? { round: input.event.round.slice(0, 80) } : {})
-    },
-    players: { white: player(input.players.white), black: player(input.players.black) },
-    move: {
-      moveNumberSan: moveNumberSan(node.fenBefore),
-      san: node.san,
-      uci: node.uci,
-      mover: turnOf(node.fenBefore),
-      fenBefore: node.fenBefore,
-      fenAfter: node.fenAfter,
-      ...(node.clockAfter ? { moverClock: node.clockAfter } : {}),
-      ...(previous?.clockAfter ? { opponentClock: previous.clockAfter } : {}),
-      ...(input.result && input.result !== "*" ? { result: input.result } : {})
-    },
-    recentMoves: input.line.slice(-RECENT_MOVES - 1, -1).map((move) => ({
-      moveNumberSan: moveNumberSan(move.fenBefore),
-      san: move.san
-    })),
-    ...(engine ? { engine } : {})
-  });
-  return parsed.success ? parsed.data : null;
+  const deep = input.analysis.move;
+  if (!node?.san || !node.uci || deep.fenBefore !== node.fenBefore) return null;
+  if (deep.playedMove !== standardCastlingUci(node.fenBefore, node.uci)) return null;
+  return buildInsightPayload(
+    { ...deep, nodeId: node.id, ply: node.ply, san: node.san },
+    {
+      userRating: input.analysis.maia?.rating ?? 2600,
+      commentaryDetail: input.detail,
+      analysis: input.analysis,
+      commentator: commentatorFacts(input)
+    }
+  );
 }
 
-/** The analysis panel's deepest principal line per position seen this session (White's score). */
-const panelReadings = new Map<string, PositionReading & { depth: number }>();
-const PANEL_READINGS_LIMIT = 300;
-
-function recordPanelLine(state: ReturnType<typeof useAnalysisStore.getState>): void {
-  const fen = state.resultFen;
-  const line = state.topLines.find((info) => (info.multipv ?? 1) === 1);
-  if (!fen || !line?.score || !line.pv?.length) return;
-  const depth = line.depth ?? 0;
-  const known = panelReadings.get(fen);
-  if (known && known.depth > depth) return;
-  panelReadings.delete(fen);
-  panelReadings.set(fen, {
-    score: scoreFromWhitePerspective(line.score, turnOf(fen)),
-    pv: line.pv,
-    depth
-  });
-  if (panelReadings.size > PANEL_READINGS_LIMIT)
-    panelReadings.delete(panelReadings.keys().next().value!);
+/** Drops undefined keys so optional fields are absent on the wire. */
+function defined<T extends Record<string, unknown>>(value: T): T {
+  const copy = { ...value };
+  for (const key of Object.keys(copy)) if (copy[key] === undefined) delete copy[key];
+  return copy;
 }
 
-/** Keeps the analysis panel's lines for the commentator while the tab is open; returns the stop. */
-export function watchPanelEngine(): () => void {
-  recordPanelLine(useAnalysisStore.getState());
-  return useAnalysisStore.subscribe(recordPanelLine);
-}
-
-/** The best reading known for `fen`: the panel's search (with its line), else a board evaluation. */
-export function readingAt(
-  fen: string,
-  boardEvals: Partial<Record<string, EngineScore | null>>
-): PositionReading | null {
-  const panel = panelReadings.get(fen);
-  if (panel) return panel;
-  const board = boardEvals[fen];
-  return board ? { score: board, pv: [] } : null;
+function emptyToUndefined<T extends object>(value: T): T | undefined {
+  return Object.keys(value).length ? value : undefined;
 }

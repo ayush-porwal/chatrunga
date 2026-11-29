@@ -22,9 +22,11 @@ import type {
   SaveGameInput
 } from "../types/chess";
 import type {
+  AnalyseMoveForCommentaryInput,
   AnalysePositionsInput,
   AnalysePositionsResult,
   BroadcastMoveCommentary,
+  CommentaryMoveAnalysis,
   CreateEngineInput,
   EngineBestMove,
   EngineConfig,
@@ -65,7 +67,6 @@ import type {
   BroadcastTourDetail
 } from "../types/broadcast";
 import type { PuzzleInsightPayload } from "../schemas/puzzle-insight";
-import type { BroadcastCommentaryPayload } from "../schemas/broadcast-commentary";
 import type { UpdateState } from "../types/updates";
 import type {
   LichessAiChallengeInput,
@@ -237,7 +238,8 @@ export type ExplainPuzzleResult = {
 export type ExplainBroadcastMoveInput = {
   /** Cancels it through `commentary.cancelBroadcastMove`. */
   requestId: string;
-  payload: BroadcastCommentaryPayload;
+  /** The move's facts in the commentator's voice (the same payload Game review's coach gets). */
+  payload: ReviewInsightPayload;
 };
 
 export type ExplainBroadcastMoveResult = {
@@ -340,6 +342,12 @@ export type ChaturangaApi = {
     cancelReview(reviewId: string): Promise<void>;
     /** Engine lines for a few single positions; `cancelReview(requestId)` stops it. */
     analysePositions(input: AnalysePositionsInput): Promise<AnalysePositionsResult>;
+    /**
+     * A move analysed in depth for its AI commentary, with the engines and search bound of
+     * Settings → AI (kept for the session, so asking again is instant); `cancelReview(requestId)`
+     * stops it.
+     */
+    analyseMoveForCommentary(input: AnalyseMoveForCommentaryInput): Promise<CommentaryMoveAnalysis>;
     /**
      * Maia 3's prediction for a move of a saved Maia 3 analysis at every rating 600–2600 (21
      * entries, ascending by rating), computed on first request and saved into the move's

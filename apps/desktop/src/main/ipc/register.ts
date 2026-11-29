@@ -44,7 +44,7 @@ import { getChesscomService } from "../chesscom";
 import { getAccountRatings } from "../accounts";
 import { errorMessage, logger } from "../logger";
 import { updateService } from "../updater";
-import { runGameReview, runPositionAnalysis } from "./review-handler";
+import { runCommentaryAnalysis, runGameReview, runPositionAnalysis } from "./review-handler";
 import { missedBetween, readClocks, type ClockReading } from "../time-asleep";
 import { parseCommentaryRequestContext } from "@chaturanga/shared/schemas/telemetry";
 import { getTelemetry } from "../telemetry";
@@ -78,6 +78,7 @@ import {
   parseStartGameInput
 } from "./validate";
 import { asAbsolutePath, asId, asObject, asString } from "./fields";
+import { parseAnalyseMoveForCommentaryInput } from "./validate-move-analysis";
 import { broadcast } from "./broadcast";
 import { registerRepertoireIpc } from "./repertoire-handler";
 import { registerPuzzleIpc } from "./puzzle-handler";
@@ -241,6 +242,9 @@ function registerEngineIpc(engineManager: EngineManager): void {
     refuseMaiaEvaluation(input.engineId, "position analysis");
     return runPositionAnalysis(engineManager, input);
   });
+  ipcMain.handle("engines:analyseMoveForCommentary", (_event, value: unknown) =>
+    runCommentaryAnalysis(engineManager, parseAnalyseMoveForCommentaryInput(value))
+  );
   ipcMain.handle("engines:maiaCurve", async (_event, input: unknown) => {
     const { maiaCurve, parseMaiaCurveInput } = await import("./maia-curve");
     return maiaCurve(parseMaiaCurveInput(input));
@@ -625,7 +629,7 @@ function registerCommentaryIpc(): void {
     const fields = asObject(input, "broadcast move commentary");
     return cancellable(asId(fields.requestId, "request id"), async (signal) => {
       const commentary = await coach();
-      const payload = commentary.parseBroadcastCommentaryPayload(fields.payload);
+      const payload = commentary.parseCommentaryPayload(fields.payload);
       const store = getOpenRouterConfigStore();
       const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
       if (config.hasApiKey && !apiKey)

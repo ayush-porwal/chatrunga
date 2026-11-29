@@ -19,6 +19,11 @@ export type ResolvedReviewSearch = {
   /** Stored on `GameReview` — reflects what actually bounded the search. */
   recordMoveTimeMs: number | null;
   recordDepth: number | null;
+  /**
+   * With `moveTimeMs`: the search also stops at `depth`, whichever comes first (`go depth D
+   * movetime T`; the commentary's analysis). Never set by a review.
+   */
+  stopAtDepth?: boolean;
 };
 
 /**

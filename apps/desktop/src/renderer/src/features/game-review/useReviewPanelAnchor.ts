@@ -3,8 +3,10 @@ import type { MoveNode } from "@chaturanga/shared/types/chess";
 import type { MoveReview } from "@chaturanga/shared/types/engine";
 import { useGameStore } from "../../stores/game-store";
 import { activeScratchLine } from "../game/scratch-line";
+import { useReviewStore } from "../../stores/review-store";
 import {
   reviewAnchorFor,
+  withCommentaryLines,
   type CommentaryMoveContext,
   type MoveNavigationTarget
 } from "./commentary-moves";
@@ -73,9 +75,16 @@ export function useReviewPanelAnchor({
       ? { label: moveLabel(anchor.move), onBack: () => selectNode(anchor.move.nodeId) }
       : null;
   }, [anchor, moveTree, scratchAnchor, scratchOrigin, selectNode]);
+  // The lines the move's explanation was written from: every move it names links to the board.
+  const commentaryLines = useReviewStore((state) =>
+    panelMove
+      ? state.review?.commentary?.find((item) => item.ply === panelMove.ply)?.lines
+      : undefined
+  );
   const moveContext = useMemo<CommentaryMoveContext | null>(
-    () => (panelMove ? { move: panelMove, moves, moveTree } : null),
-    [moveTree, moves, panelMove]
+    () =>
+      panelMove ? { move: withCommentaryLines(panelMove, commentaryLines), moves, moveTree } : null,
+    [commentaryLines, moveTree, moves, panelMove]
   );
   const panelNodeId = panelMove?.nodeId ?? null;
   const goToLine = useCallback(

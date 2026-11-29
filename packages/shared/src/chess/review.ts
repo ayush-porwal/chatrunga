@@ -1,4 +1,5 @@
 import type { EngineScore, TerminalState } from "../types/engine";
+import type { EvalAssessment } from "../schemas/review-insight";
 import { makeSquare, parseUci } from "chessops/util";
 import { positionFromFen, statusForFen } from "./position";
 
@@ -70,4 +71,20 @@ export function formatEngineScore(score: EngineScore | null | undefined): string
   if (score.type === "mate") return `M${score.value}`;
   const value = score.value / 100;
   return `${value > 0 ? "+" : ""}${value.toFixed(2)}`;
+}
+
+/** Verbal reading of a White-perspective score, so the AI can describe a position without numbers. */
+export function assessScore(score: EngineScore | null | undefined): EvalAssessment | undefined {
+  if (!score) return undefined;
+  if (score.type === "mate") {
+    if (score.value > 0) return "white_has_forced_mate";
+    if (score.value < 0) return "black_has_forced_mate";
+    return undefined;
+  }
+  const magnitude = Math.abs(score.value);
+  if (magnitude <= 30) return "equal";
+  const side = score.value > 0 ? "white" : "black";
+  if (magnitude <= 90) return `${side}_slightly_better`;
+  if (magnitude <= 200) return `${side}_clearly_better`;
+  return `${side}_winning`;
 }

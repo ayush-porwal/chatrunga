@@ -4,9 +4,10 @@ import {
   type PuzzleInsightPayload
 } from "@chaturanga/shared/schemas/puzzle-insight";
 import {
-  COACH_SYSTEM_PROMPT,
+  answerShapeFor,
   buildRetryMessage,
   buildUserMessage,
+  systemPromptFor,
   validateProse,
   type CommentaryValidationFailure,
   type CommentaryValidationResult
@@ -16,16 +17,6 @@ import {
   buildPuzzleUserMessage,
   validatePuzzleProse
 } from "@chaturanga/shared/llm/puzzle-explanation";
-import {
-  BROADCAST_COMMENTARY_SYSTEM_PROMPT,
-  buildBroadcastRetryMessage,
-  buildBroadcastUserMessage,
-  validateBroadcastProse
-} from "@chaturanga/shared/llm/broadcast-commentary";
-import {
-  broadcastCommentaryPayloadSchema,
-  type BroadcastCommentaryPayload
-} from "@chaturanga/shared/schemas/broadcast-commentary";
 import type {
   BroadcastMoveCommentary,
   PuzzleExplanation,
@@ -238,19 +229,23 @@ export async function generateOpenRouterCommentary(
 
 /**
  * For usage analytics: replaces the players' names (PGN headers; Lichess usernames for synced
- * games) and the engine's configured name with placeholders wherever they appear, in the prompt
- * and in the model's answer. What is sent to OpenRouter is unchanged.
+ * games) and the engines' configured names (the evaluation engine's and the deep analysis's second
+ * engine's) with placeholders wherever they appear, in the prompt and in the model's answer. What is sent to OpenRouter is unchanged.
  */
 export function analyticsRedactor(payload: ReviewInsightPayload): (text: string) => string {
   const replacements: Array<[string, string]> = [];
   const add = (value: string | undefined, placeholder: string) => {
     // One Unicode form for names and text alike (é as one code point or e + accent).
     const trimmed = value?.normalize("NFC").trim();
-    if (trimmed) replacements.push([trimmed, placeholder]);
+    if (trimmed && !replacements.some(([name]) => name === trimmed)) {
+      replacements.push([trimmed, placeholder]);
+    }
   };
   add(payload.context?.players?.white, "[White]");
   add(payload.context?.players?.black, "[Black]");
   add(payload.engines.stockfish.engineName, "[engine]");
+  add(payload.analysis?.engineName, "[engine]");
+  add(payload.analysis?.secondOpinion?.engineName, "[second engine]");
   if (!replacements.length) return (text) => text;
   // Longest first, so a name containing another is replaced whole; whole words only, so a short
   // name ("A") doesn't eat letters out of other words.
@@ -333,15 +328,16 @@ type CoachTask = {
   redact: (text: string) => string;
 };
 
+/** One move's commentary in the payload's voice (Game review's coach, a broadcast's commentator). */
 function reviewTask(payload: ReviewInsightPayload): CoachTask {
   return {
     ply: payload.game.ply,
     messages: [
-      { role: "system", content: COACH_SYSTEM_PROMPT },
+      { role: "system", content: systemPromptFor(payload) },
       { role: "user", content: buildUserMessage(payload) }
     ],
     validate: (raw) => validateProse(raw, payload),
-    retryMessage: (failure) => buildRetryMessage(failure, payload),
+    retryMessage: (failure) => buildRetryMessage(failure, payload, answerShapeFor(payload)),
     redact: analyticsRedactor(payload)
   };
 }
@@ -581,25 +577,16 @@ export type BroadcastMoveCommentaryResult = {
 };
 
 /**
- * Commentates one move of a followed broadcast game (see
- * packages/shared/src/llm/broadcast-commentary.ts): one request, validated against the move's
- * facts. `signal` cancels it (a newer move arrived, the follow ended).
+ * Commentates one move of a followed broadcast game: the same facts, prompt rules and checks as
+ * Game review's coach, in the commentator's voice (`payload.voice`). `signal` cancels it (a newer
+ * move arrived, the follow ended).
  */
 export async function explainBroadcastMoveWithOpenRouter(
-  payload: BroadcastCommentaryPayload,
+  payload: ReviewInsightPayload,
   options: SingleRequestOptions
 ): Promise<BroadcastMoveCommentaryResult> {
-  const outcome = await requestOnce(
-    {
-      messages: [
-        { role: "system", content: BROADCAST_COMMENTARY_SYSTEM_PROMPT },
-        { role: "user", content: buildBroadcastUserMessage(payload) }
-      ],
-      validate: (raw) => validateBroadcastProse(raw, payload),
-      retryMessage: buildBroadcastRetryMessage
-    },
-    options
-  );
+  const { messages, validate, retryMessage } = reviewTask(payload);
+  const outcome = await requestOnce({ messages, validate, retryMessage }, options);
   if (!outcome.ok) return { commentary: null, ...unanswered(outcome) };
   return {
     commentary: {
@@ -611,9 +598,9 @@ export async function explainBroadcastMoveWithOpenRouter(
   };
 }
 
-/** Validate a broadcast move commentary request at the main-process boundary before any provider call. */
-export function parseBroadcastCommentaryPayload(input: unknown): BroadcastCommentaryPayload {
-  return broadcastCommentaryPayloadSchema.parse(input);
+/** Validate one move's payload at the main-process boundary before any provider call. */
+export function parseCommentaryPayload(input: unknown): ReviewInsightPayload {
+  return reviewInsightPayloadSchema.parse(input);
 }
 
 /** Validate a puzzle explanation request at the main-process boundary before any provider call. */
