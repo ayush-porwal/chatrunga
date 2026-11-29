@@ -220,12 +220,15 @@ describe("EngineManager with several engines analysing together", () => {
     await analyse("a", "a1");
     await analyse("b", "b1");
     await expectEventually(() => received("b").includes("go infinite"));
+    // "b" joining restarts "a"'s search with its new share: wait for that restart, so "b" taking
+    // the engines next never races it.
+    await expectEventually(() => count("a", "go infinite") === 2);
     await analyse("b", "b2", false);
     await expectEventually(() => received("a").includes("quit"));
 
     // A new process of "a" (the last one quit), beside "b".
     await analyse("a", "a2");
-    await expectEventually(() => count("a", "go infinite") === 2);
+    await expectEventually(() => count("a", "go infinite") === 3);
     await manager.start({
       engineId: "a",
       searchId: "g1",
