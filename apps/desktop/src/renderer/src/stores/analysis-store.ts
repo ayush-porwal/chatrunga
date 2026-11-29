@@ -77,15 +77,19 @@ type AnalysisStore = {
   reset: () => void;
 };
 
-/** Deepest lines found per result key this session; the oldest go past the limit. */
+/**
+ * Deepest lines found per result key this session; the oldest go past the limit. Shared with the
+ * engines analysing together (engine-tabs), so a tab picked up by either search shows them at once.
+ */
 const RESULT_CACHE_LIMIT = 300;
-const results = new Map<string, EngineInfo[]>();
+export const analysisResults = new Map<string, EngineInfo[]>();
 
-function remember(key: string | null, lines: EngineInfo[]): void {
+export function rememberResult(key: string | null, lines: EngineInfo[]): void {
   if (!key || !lines.length) return;
-  results.delete(key);
-  results.set(key, lines);
-  if (results.size > RESULT_CACHE_LIMIT) results.delete(results.keys().next().value!);
+  analysisResults.delete(key);
+  analysisResults.set(key, lines);
+  if (analysisResults.size > RESULT_CACHE_LIMIT)
+    analysisResults.delete(analysisResults.keys().next().value!);
 }
 
 /** Only the remembered analysis search's own lines are kept (not an engine game's, under its key). */
@@ -98,10 +102,11 @@ function rememberable(
 
 /** Test-only: forget every remembered result. */
 export function clearAnalysisResults(): void {
-  results.clear();
+  analysisResults.clear();
 }
 
-function mergeInfos(
+/** Lines with a batch of engine infos merged in (see setInfos), and the search running. */
+export function mergeInfos(
   topLines: readonly EngineInfo[],
   infos: readonly EngineInfo[]
 ): Pick<AnalysisStore, "latestInfo" | "topLines" | "status"> {
@@ -136,11 +141,11 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
   setStatus: (status) => set({ status }),
   startSearch: (resultKey = null, searchId = null, fen = null) =>
     set((state) => {
-      if (state.freshSearch && resultKey) results.delete(resultKey);
+      if (state.freshSearch && resultKey) analysisResults.delete(resultKey);
       return {
         status: "thinking",
         latestInfo: null,
-        topLines: resultKey ? (results.get(resultKey) ?? []) : [],
+        topLines: resultKey ? (analysisResults.get(resultKey) ?? []) : [],
         bestMove: null,
         resultKey,
         resultFen: fen,
@@ -186,14 +191,14 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
   setInfo: (latestInfo) =>
     set((state) => {
       const next = mergeInfos(state.topLines, [latestInfo]);
-      if (rememberable(state, [latestInfo])) remember(state.resultKey, next.topLines);
+      if (rememberable(state, [latestInfo])) rememberResult(state.resultKey, next.topLines);
       return next;
     }),
   setInfos: (infos) => {
     if (!infos.length) return;
     set((state) => {
       const next = mergeInfos(state.topLines, infos);
-      if (rememberable(state, infos)) remember(state.resultKey, next.topLines);
+      if (rememberable(state, infos)) rememberResult(state.resultKey, next.topLines);
       return next;
     });
   },

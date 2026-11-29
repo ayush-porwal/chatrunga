@@ -85,6 +85,19 @@ export type StartLiveAnalysisInput = {
   moveTimeMs?: number | null;
   /** Restart from scratch: the engine forgets what it found (`ucinewgame`, its hash) before searching. */
   fresh?: boolean;
+  /**
+   * Analyses beside other engines (several engines at once): theirs go on. Otherwise this engine
+   * has the engines to itself, as one engine analysing always had.
+   */
+  together?: boolean;
+};
+
+/** Maia 3's likely moves in a position, for live analysis's Maia tab. */
+export type MaiaMovesInput = {
+  fen: string;
+  /** The side to move's rating, and its opponent's (Maia 3's grid). */
+  rating: number;
+  opponentRating: number;
 };
 
 /** Clock snapshot passed to UCI `go` for timed games. */

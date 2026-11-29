@@ -16,6 +16,7 @@ import {
   parseDisconnectInput,
   parseLichessSeekInput,
   parsePgnText,
+  parseMaiaMovesInput,
   parseProbeEvalInput,
   parseListLimit,
   parsePuzzleOfTheDayInput,
@@ -222,10 +223,22 @@ describe("engine session inputs", () => {
     const analysis = { engineId: "sf", searchId: "s3", fen: START, moves: [] };
     expect(parseStartAnalysisInput({ ...analysis, fresh: true }).fresh).toBe(true);
     expect(() => parseStartAnalysisInput({ ...analysis, fresh: "yes" })).toThrow(/fresh/);
+    expect(parseStartAnalysisInput({ ...analysis, together: true }).together).toBe(true);
+    expect(() => parseStartAnalysisInput({ ...analysis, together: 1 })).toThrow(/together/);
     expect(parseProbeEvalInput({ engineId: "sf", fen: START, moves: [] }).movetimeMs).toBe(400);
     expect(
       parseProbeEvalInput({ engineId: "sf", fen: START, moves: [], movetimeMs: 1e9 }).movetimeMs
     ).toBe(60_000);
+  });
+
+  it("parses a Maia moves request, its ratings snapped to Maia 3's grid", () => {
+    const request = { fen: START, rating: 1849, opponentRating: 3100 };
+    expect(parseMaiaMovesInput(request)).toStrictEqual({
+      ...request,
+      rating: 1800,
+      opponentRating: 2600
+    });
+    expect(() => parseMaiaMovesInput({ ...request, rating: "1500" })).toThrow(/rating/);
   });
 
   it("parses a review", () => {

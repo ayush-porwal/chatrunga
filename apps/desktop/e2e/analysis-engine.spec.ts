@@ -1,8 +1,9 @@
 // Live analysis on the Analyze board, and an engine game, with an engine whose output is shaped
 // like Stockfish 19's (and with one that quits during a search).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import type { ChaturangaApi } from "../../../packages/shared/src/ipc/chaturanga-api";
 import {
   clickSquare,
   expect,
@@ -24,7 +25,12 @@ const CASTLED_PGN = `[Event "E2E castled"]
 `;
 
 const titlebar = (page: Page) => page.getByRole("banner", { name: "Titlebar" });
-const engineCommands = (log: string) => readFileSync(log, "utf8").split("\n").filter(Boolean);
+/**
+ * The commands a fake engine received, from its log: none before its process has started (an
+ * engine added to a running analysis spawns a moment after its tab shows).
+ */
+const engineCommands = (log: string) =>
+  existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
 /**
  * What the app reports when the engine (the fake in "stockfish-crash" mode) dies during a search.
  * Killed, it ends by a signal on macOS and Linux (no exit code to name) and with exit code 1 on
@@ -58,12 +64,13 @@ test("the Analyze board shows an imported castled game's depth, score and lines 
   await expect(analyzeItem).toHaveAttribute("aria-pressed", "true");
   await expect(titlebar(page).getByRole("button", { name: "Stop analysis" })).toHaveCount(0);
   const panel = page.getByRole("region", { name: "Engine" });
-  await expect(panel.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
+  // The engine row is now a strip of engine tabs: one, the analysis engine's.
+  await expect(panel.getByRole("tab", { name: /Fake UCI/ })).toBeVisible();
   // White to move after 8... O-O-O: the fake's first line is its first legal move, Rb1.
   await expect(panel.getByRole("button", { name: "Go to Rb1 position" })).toBeVisible({
     timeout: 15_000
   });
-  // The status line says how deep it is; the first line carries the score.
+  // The tab's status says how deep it is; the first line carries the score.
   await expect(panel).toContainText(/depth \d+/);
   await expect(panel).toContainText("+0.35");
   await expect(panel).not.toContainText("stopped with an error");
@@ -153,7 +160,7 @@ test("another engine picked in Analysis settings while paused names the engine r
   const panel = page.getByRole("region", { name: "Engine" });
   const rb1 = panel.getByRole("button", { name: "Go to Rb1 position" });
   await analysis.click();
-  await expect(panel.getByRole("heading", { name: "Fake UCI" })).toBeVisible();
+  await expect(panel.getByRole("tab", { name: /Fake UCI/ })).toBeVisible();
   await expect(rb1).toBeVisible({ timeout: 15_000 });
   // Off: paused, the first engine's lines stay.
   await analysis.click();
@@ -172,6 +179,75 @@ test("another engine picked in Analysis settings while paused names the engine r
   await expect(panel.getByRole("heading", { name: "Fake UCI" })).toHaveCount(0);
   await expect(analysis).toHaveAttribute("aria-checked", "false");
   await expect(rb1).toHaveCount(0);
+});
+
+test("engines added beside the analysis engine analyse together, compare, and come back next time", async ({
+  launch,
+  profile
+}) => {
+  const log = join(profile, "fake-engine.log");
+  const secondLog = join(profile, "second-engine.log");
+  const { app, page } = await launch();
+  await skipWelcome(page);
+  await registerFakeEngine(page, log, "stockfish");
+  await registerFakeEngine(page, secondLog, "stockfish", { name: "Second UCI" });
+  await importPgnFile(app, page, writePgn(profile, "castled.pgn", CASTLED_PGN));
+  await expect(
+    page
+      .getByRole("tree", { name: "Game moves" })
+      .getByRole("button", { name: "O-O-O", exact: true })
+  ).toBeVisible();
+
+  const panel = page.getByRole("region", { name: "Engine" });
+  await page.getByRole("switch", { name: "Analysis" }).click();
+  await expect(panel.getByRole("button", { name: "Go to Rb1 position" })).toBeVisible({
+    timeout: 15_000
+  });
+
+  // + is the engine picker: the engines not analysing yet.
+  await panel.getByRole("combobox", { name: "Add an engine" }).click();
+  await panel.getByRole("option", { name: "Second UCI" }).click();
+  const second = panel.getByRole("tab", { name: /Second UCI/ });
+  await expect(second).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("tab", { name: /Fake UCI/ })).toHaveAttribute(
+    "aria-selected",
+    "false"
+  );
+  // Both search the position, each its own process.
+  await expect.poll(() => engineCommands(secondLog).includes("go infinite")).toBe(true);
+  await expect(panel.getByRole("button", { name: "Go to Rb1 position" })).toBeVisible({
+    timeout: 15_000
+  });
+
+  // Compare: both engines' best moves (the fake's are the same), a row each.
+  await panel.getByRole("tab", { name: "Compare" }).click();
+  await expect(panel.getByRole("status")).toContainText("Engines agree on");
+  await expect(panel.getByRole("listitem")).toHaveCount(2);
+  await panel.getByRole("button", { name: "Show Fake UCI's lines" }).click();
+  const first = panel.getByRole("tab", { name: /Fake UCI/ });
+  await expect(first).toHaveAttribute("aria-selected", "true");
+
+  // The switch acts on the selected engine: off pauses it alone.
+  await panel.getByRole("switch", { name: "Analysis with Fake UCI" }).click();
+  await expect(first).toContainText(/Paused at depth \d+/);
+  await expect.poll(() => engineCommands(log).at(-1)).toBe("stop");
+  await expect(second).toContainText("Analysing");
+
+  // The engines analysing are remembered for the next analysis.
+  const extraEngines = () =>
+    page.evaluate(async () => {
+      const api = (window as unknown as { chaturanga: ChaturangaApi }).chaturanga;
+      return (await api.settings.getAll()).analysisExtraEngineIds.length;
+    });
+  expect(await extraEngines()).toBe(1);
+
+  // × stops the second engine; with one left, its tab is the strip as with one engine.
+  await second.click();
+  await panel.getByRole("button", { name: "Stop Second UCI" }).click();
+  await expect(second).toHaveCount(0);
+  await expect(panel.getByRole("tab", { name: "Compare" })).toHaveCount(0);
+  await expect.poll(() => engineCommands(secondLog).includes("quit")).toBe(true);
+  await expect.poll(extraEngines).toBe(0);
 });
 
 test("an engine that dies during live analysis ends the search, and Restart searches again", async ({

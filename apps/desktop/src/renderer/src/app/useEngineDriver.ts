@@ -210,6 +210,11 @@ export type AnalysisOptions = {
   moveTimeMs: number | null;
   /** Threads and Hash: the engine process is restarted with them, so a change restarts analysis. */
   resources: string;
+  /**
+   * Several engines analyse the board together (engine-tabs' driver searches them all): this
+   * driver leaves the board's analysis to it and keeps targets and engine games.
+   */
+  multi: boolean;
 };
 
 /**
@@ -222,7 +227,7 @@ export function useEngineDriver(
   analysis: AnalysisOptions,
   gameContext: EngineGameContext = { ratings: undefined }
 ): void {
-  const { engineId: analysisEngineId, multipv, depth, moveTimeMs, resources } = analysis;
+  const { engineId: analysisEngineId, multipv, depth, moveTimeMs, resources, multi } = analysis;
   // Read when the engine's move is asked for; never a reason to restart a search.
   const gameContextRef = useRef(gameContext);
   useEffect(() => {
@@ -234,20 +239,28 @@ export function useEngineDriver(
   const analysisRef = useRef(analysis);
   useEffect(() => {
     const previous = analysisRef.current;
-    analysisRef.current = { engineId: analysisEngineId, multipv, depth, moveTimeMs, resources };
+    analysisRef.current = {
+      engineId: analysisEngineId,
+      multipv,
+      depth,
+      moveTimeMs,
+      resources,
+      multi
+    };
     const changed =
       previous.engineId !== analysisEngineId ||
       previous.multipv !== multipv ||
       previous.depth !== depth ||
       previous.moveTimeMs !== moveTimeMs ||
-      previous.resources !== resources;
+      previous.resources !== resources ||
+      previous.multi !== multi;
     const analysing =
       useGameStore.getState().mode === "analysis" || useAnalysisStore.getState().target !== null;
     if (changed && analysing) useAnalysisStore.getState().restartSearch();
     // Paused lines are the old engine's: they go, so the new engine's name never heads them.
     if (previous.engineId !== analysisEngineId && useAnalysisStore.getState().paused)
       useAnalysisStore.getState().endPause();
-  }, [analysisEngineId, multipv, depth, moveTimeMs, resources]);
+  }, [analysisEngineId, multipv, depth, moveTimeMs, resources, multi]);
   // Engine search output from main.
   useEffect(() => {
     const events = window.chaturanga?.events;
@@ -328,11 +341,12 @@ export function useEngineDriver(
         game.resolveTimeout(live.sideToMove);
     };
 
+    // Only this search: engines analysing together (engine-tabs) go on.
     const stopAnalysis = () => {
       if (analysisKey === null) return;
       analysisKey = null;
+      void engines?.stop(engineSearches.analysis ?? undefined);
       engineSearches.analysis = null;
-      void engines?.stop();
     };
     /**
      * The engine was thinking about a position that is no longer the game's (a takeback, another
@@ -463,14 +477,14 @@ export function useEngineDriver(
     // Live analysis of the current position (restarted only when the position changes — not
     // when an arrow is drawn or a header edited).
     const syncAnalysis = (subject: AnalysisSubject | null, target: AnalysisTarget | null) => {
-      if (!engines || !subject) {
+      const options = analysisRef.current;
+      if (!engines || !subject || (!target && options.multi)) {
         missingEngineKey = null;
         stopAnalysis();
         // Nothing searches now: a Restart pending since doesn't carry over to a later search.
         useAnalysisStore.getState().cancelFreshSearch();
         return;
       }
-      const options = analysisRef.current;
       const key = `${subject.key}|${optionsKey(options)}`;
       if (key === analysisKey || key === missingEngineKey) return;
       if (target) searchedTarget = true;

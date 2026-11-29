@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMatch, useNavigate } from "react-router-dom";
 import { useShallow } from "zustand/react/shallow";
 import type { GameMode } from "@chaturanga/shared/types/chess";
@@ -70,6 +70,9 @@ import { useRepertoireRoute } from "./useRepertoireRoute";
 import { AppDialogs } from "./AppDialogs";
 import { AppNotices } from "./AppNotices";
 import { ViewTitlebar } from "./ViewTitlebar";
+
+// Several engines analysing together: loaded once a second engine is added.
+const MultiEngineDriver = lazy(() => import("../features/analysis/engine-tabs/MultiEngineDriver"));
 
 /** Board ↔ board cross-fades in place (the board must not slide); anything with a page rises in. */
 const viewTransitionKind = (previous: AppView, next: AppView): ViewTransitionKind =>
@@ -188,7 +191,8 @@ export function App() {
       multipv: settings.analysisLines,
       depth: settings.analysisLimit === "depth" ? settings.analysisDepth : null,
       moveTimeMs: settings.analysisLimit === "time" ? settings.analysisTimeSec * 1000 : null,
-      resources: `${settings.engineThreads ?? "auto"}|${settings.engineHashMb}`
+      resources: `${settings.engineThreads ?? "auto"}|${settings.engineHashMb}`,
+      multi: settings.analysisExtraEngineIds.length > 0
     }),
     [
       engines.data,
@@ -198,7 +202,8 @@ export function App() {
       settings.analysisDepth,
       settings.analysisTimeSec,
       settings.engineThreads,
-      settings.engineHashMb
+      settings.engineHashMb,
+      settings.analysisExtraEngineIds
     ]
   );
   const reviewRouteId = gameReviewMatch?.params.id ?? null;
@@ -532,6 +537,11 @@ export function App() {
         reviewPickerOpen={gameReviewPickerOpen}
         on={on}
       />
+      {analysisOptions.multi ? (
+        <Suspense>
+          <MultiEngineDriver />
+        </Suspense>
+      ) : null}
     </BoardFocusContext.Provider>
   );
 }

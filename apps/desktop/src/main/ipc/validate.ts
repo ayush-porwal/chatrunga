@@ -26,6 +26,7 @@ import type {
   CreateEngineInput,
   EngineGoClock,
   GameReview,
+  MaiaMovesInput,
   ProbeEvalInput,
   ReviewGameInput,
   ReviewMoveInputItem,
@@ -221,7 +222,18 @@ export function parseStartAnalysisInput(value: unknown): StartLiveAnalysisInput 
     multipv: asOptionalPositive(input.multipv, "multipv", SEARCH_LIMITS.multipv, true),
     depth: asOptionalPositive(input.depth, "depth", SEARCH_LIMITS.depth, true),
     moveTimeMs: asOptionalPositive(input.moveTimeMs, "moveTimeMs", SEARCH_LIMITS.moveTimeMs),
-    fresh: optional(input.fresh, (fresh) => asBoolean(fresh, "fresh")) ?? false
+    fresh: optional(input.fresh, (fresh) => asBoolean(fresh, "fresh")) ?? false,
+    together: optional(input.together, (together) => asBoolean(together, "together")) ?? false
+  };
+}
+
+/** `engines.maiaMoves`' input: a position and the two ratings, snapped to Maia 3's grid. */
+export function parseMaiaMovesInput(value: unknown): MaiaMovesInput {
+  const input = asObject(value, "Maia moves");
+  return {
+    fen: asFen(input.fen),
+    rating: nearestMaia3Rating(asFiniteNumber(input.rating, "rating")),
+    opponentRating: nearestMaia3Rating(asFiniteNumber(input.opponentRating, "opponent rating"))
   };
 }
 

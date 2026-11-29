@@ -34,6 +34,8 @@ import type {
   EngineTestResult,
   GameReview,
   MaiaCurveInput,
+  MaiaMoveProb,
+  MaiaMovesInput,
   ProbeEvalInput,
   PuzzleExplanation,
   RatingPrediction,
@@ -300,6 +302,13 @@ export type ChaturangaApi = {
     timeAsleepMs(): number;
     /** The computer woke up (the time asleep changed). */
     onResumed(callback: () => void): Unsubscribe;
+    /** This machine's memory in MB (Settings → Engines notes when engines' hash would crowd it). */
+    totalMemoryMb(): Promise<number>;
+    /**
+     * The logical cores main works engines' Threads out from (Node's availableParallelism, which
+     * a CPU affinity mask can make fewer than the renderer's count).
+     */
+    logicalCores(): Promise<number>;
   };
   appearance: {
     /** Current glass state (synchronous: read before the first render so the first frame is right). */
@@ -338,7 +347,15 @@ export type ChaturangaApi = {
      * wasn't made with Maia 3, or it has no such move.
      */
     maiaCurve(input: MaiaCurveInput): Promise<RatingPrediction[]>;
-    stop(): Promise<void>;
+    /**
+     * Maia 3's likeliest moves in a position (live analysis's Maia tab), at most eight, likeliest
+     * first. Rejects when Maia 3 isn't installed or can't run.
+     */
+    maiaMoves(input: MaiaMovesInput): Promise<MaiaMoveProb[]>;
+    /** Ends `searchId`'s search if it is still its engine's latest; without one, every search. */
+    stop(searchId?: string): Promise<void>;
+    /** Shuts an engine's process down (its tab closed in live analysis). */
+    close(engineId: string): Promise<void>;
   };
   games: {
     /** One page of the library, newest first (filtered and searched in the database). */

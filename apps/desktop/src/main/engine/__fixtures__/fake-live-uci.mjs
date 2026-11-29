@@ -1,5 +1,6 @@
 // Scripted UCI engine for EngineManager tests. argv[2] = a log file: one line per process start
-// ("spawn"), per command received and per exit ("exit"), so tests can count spawns and check what was sent.
+// ("spawn"), per command received, per SIGTERM ("sigterm") and per exit ("exit"), so tests can count
+// spawns and check what was sent.
 // `go infinite` streams info lines until `stop`; any other `go` answers after 30 ms.
 // argv[3] = "slow-start": `uciok` only after 10 s (a large network loading); "slow-exit": quit and
 // SIGTERM take 300 ms to end the process (a network being freed); "stubborn": both are ignored;
@@ -30,6 +31,8 @@
 // "stockfish-crash": "stockfish", but the process dies without a word during every search (killed,
 // as by the system when memory runs out): at the fifth depth of `go infinite`, at once for a
 // bounded `go` (an engine game's).
+// "deaf-stop": `stop` goes unanswered (no bestmove; the search runs on), as an engine stuck in its
+// search; `quit` still ends it.
 import { appendFileSync, readFileSync, writeSync } from "node:fs";
 import { createInterface } from "node:readline";
 
@@ -277,7 +280,10 @@ const quit = () => {
   if (mode === "slow-exit") setTimeout(() => process.exit(0), 300);
   else if (mode !== "stubborn") process.exit(0);
 };
-process.on("SIGTERM", quit);
+process.on("SIGTERM", () => {
+  log("sigterm");
+  quit();
+});
 
 /** Keeps what later commands need: the position (its moves and FEN) and the MultiPV count. */
 function trackState(line) {
@@ -381,6 +387,6 @@ createInterface({ input: process.stdin }).on("line", (raw) => {
   if (line === "uci") answerUci();
   else if (line === "isready") out("readyok");
   else if (line.startsWith("go")) answerGo(line);
-  else if (line === "stop") answerStop();
+  else if (line === "stop" && mode !== "deaf-stop") answerStop();
   else if (line === "quit") quit();
 });
