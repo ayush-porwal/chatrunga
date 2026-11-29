@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { START_FEN } from "@chaturanga/shared/chess/position";
-import type { BroadcastLiveGame, BroadcastMove } from "@chaturanga/shared/types/broadcast";
+import type {
+  BroadcastGame,
+  BroadcastLiveGame,
+  BroadcastMove,
+  BroadcastRoundDetail,
+  BroadcastTour
+} from "@chaturanga/shared/types/broadcast";
 import { watchBoardSounds } from "../../app/useMoveSounds";
 import { useBroadcastStore } from "../../stores/broadcast-store";
 import { useGameStore } from "../../stores/game-store";
@@ -13,6 +19,7 @@ import {
   followLiveMoves,
   isFollowedBoard,
   undoBackToLive,
+  unstartedGame,
   type BroadcastGameRef
 } from "./broadcast-follow";
 import { mergeLiveLine } from "./live-line";
@@ -61,6 +68,12 @@ function open(game: BroadcastLiveGame) {
   followBoard(REF, merged?.liveIds ?? []);
 }
 
+/** `value`, failing the test when there is none. */
+function defined<T>(value: T | null): T {
+  if (value === null) throw new Error("missing value");
+  return value;
+}
+
 /** The id of the board's move `san`, failing the test without one. */
 function nodeId(san: string): string {
   const node = useGameStore.getState().moveTree.find((item) => item.san === san);
@@ -77,6 +90,49 @@ describe("following a broadcast game on the board", () => {
   afterEach(() => {
     useBroadcastStore.setState({ games: {}, connections: {}, follow: null, cleared: null });
     useGameStore.getState().reset();
+  });
+
+  it("opens a game that hasn't started from the round's summary, then takes its moves", () => {
+    const live = liveGame([]);
+    const summary: BroadcastGame = {
+      id: live.id,
+      name: "Carlsen - Gukesh",
+      white: live.white,
+      black: live.black,
+      whiteClockMs: null,
+      blackClockMs: null,
+      fen: START_FEN,
+      lastMove: null,
+      thinkTimeSec: null,
+      result: "*"
+    };
+    const detail: BroadcastRoundDetail = {
+      tour: { id: REF.tourId, name: REF.tourName } as BroadcastTour,
+      round: {
+        id: REF.roundId,
+        name: REF.roundName,
+        slug: "round-1",
+        url: "https://lichess.org/broadcast/-/-/Round001",
+        startsAt: null,
+        ongoing: false,
+        finished: false
+      },
+      games: [summary, { ...summary, id: "Started1", lastMove: "e2e4" }],
+      photos: {}
+    };
+    // One already under way waits for the stream instead.
+    expect(unstartedGame(detail, "Started1")).toBeNull();
+    open(defined(unstartedGame(detail, REF.gameId)));
+    expect(useGameStore.getState().headers).toMatchObject({
+      white: "GM Carlsen",
+      round: "Round 1"
+    });
+    expect(useGameStore.getState().moveTree).toHaveLength(1);
+
+    const stop = followLiveMoves();
+    useBroadcastStore.getState().receiveGame(liveGame(MOVES));
+    expect(sans()).toBe("e5");
+    stop();
   });
 
   it("opens on the live position with the players and clocks", () => {

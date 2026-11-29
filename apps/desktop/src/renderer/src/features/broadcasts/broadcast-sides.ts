@@ -38,7 +38,8 @@ export function broadcastSides(
 
 /**
  * The followed broadcast game's sides on this board (`board`: the game store's), or null when
- * the board isn't following one. The photos come from the round's summary (read once, cached).
+ * the board isn't following one. The players come from the stream (or the round's summary before
+ * a game's first move), the photos from the summary (read once, cached).
  */
 export function useBroadcastSides(board: number): Record<Color, BroadcastSide> | null {
   const follow = useBroadcastStore((state) =>
@@ -46,6 +47,8 @@ export function useBroadcastSides(board: number): Record<Color, BroadcastSide> |
   );
   const game = useBroadcastStore((state) => (follow ? state.games[follow.gameId] : undefined));
   const round = useBroadcastRoundQuery(follow?.roundId ?? null);
-  if (!follow || !game) return null;
-  return broadcastSides({ white: game.white, black: game.black }, round.data?.photos);
+  // Before the stream sends the game (one that hasn't started), the round's summary names them.
+  const players = game ?? round.data?.games.find((item) => item.id === follow?.gameId);
+  if (!follow || !players) return null;
+  return broadcastSides({ white: players.white, black: players.black }, round.data?.photos);
 }

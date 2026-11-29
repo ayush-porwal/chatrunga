@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { createGameFromFen, exportGameToPgn } from "@chaturanga/shared/chess/pgn";
-import type { BroadcastLiveGame, BroadcastPlayer } from "@chaturanga/shared/types/broadcast";
+import type {
+  BroadcastLiveGame,
+  BroadcastPlayer,
+  BroadcastRoundDetail
+} from "@chaturanga/shared/types/broadcast";
 import type { GameHeaders, GameSession, SaveGameInput } from "@chaturanga/shared/types/chess";
 import { withoutMoveSounds } from "../../app/useMoveSounds";
 import { useRoundStream } from "../../queries/broadcasts";
@@ -56,6 +60,38 @@ export function broadcastSession(
     currentNodeId: tip?.id ?? start.currentNodeId,
     currentFen: tip?.fenAfter ?? start.currentFen,
     pgn: exportGameToPgn({ headers, moveTree: merged.moveTree })
+  };
+}
+
+/**
+ * A game of the round that hasn't started (no move, no result), as the round's summary has it:
+ * the stream sends nothing for it until its first move, so it opens from this and its moves
+ * arrive through the follow. Null for a game the summary doesn't list, or one already under way
+ * (its moves come from the stream).
+ */
+export function unstartedGame(
+  detail: BroadcastRoundDetail,
+  gameId: string
+): BroadcastLiveGame | null {
+  const game = detail.games.find((item) => item.id === gameId);
+  if (!game || game.lastMove !== null || game.result !== "*") return null;
+  return {
+    id: game.id,
+    roundId: detail.round.id,
+    white: game.white,
+    black: game.black,
+    initialFen: game.fen,
+    moves: [],
+    fen: game.fen,
+    lastMove: null,
+    result: "*",
+    headers: {
+      event: detail.tour.name,
+      round: detail.round.name,
+      date: null,
+      timeControl: null,
+      site: detail.round.url
+    }
   };
 }
 
