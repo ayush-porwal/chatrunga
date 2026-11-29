@@ -8,7 +8,8 @@
  *   months not imported yet); an update adds the new months to the installed copy, each month
  *   committed with the meta that lists it.
  * One install per database at a time (asking again joins it); Cancel stops it, keeping what is
- * already downloaded or imported for the next try.
+ * already downloaded or imported for the next try. Remove stops it too, and an install asked for
+ * while a removal runs waits for it to finish.
  */
 import { mkdir, rename, rm, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ export function createGameDatabaseService(options: GameDatabaseServiceOptions) {
     { promise: Promise<InstalledGameDatabase | null>; controller: AbortController }
   >();
   const latest = new Map<string, GameDatabaseProgress>();
+  const removing = new Map<string, Promise<void>>();
   let sources: { snapshot: SourceSnapshot; readAt: number } | null = null;
   let shuttingDown = false;
 
@@ -91,7 +93,12 @@ export function createGameDatabaseService(options: GameDatabaseServiceOptions) {
       else latest.delete(id);
       onProgress(progress);
     };
-    const promise = runInstall(id, report, controller.signal)
+    const promise = (removing.get(id) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => {
+        controller.signal.throwIfAborted();
+        return runInstall(id, report, controller.signal);
+      })
       .catch((error: unknown) => {
         const stopped = controller.signal.aborted || error instanceof DownloadStoppedError;
         report({
@@ -214,7 +221,9 @@ export function createGameDatabaseService(options: GameDatabaseServiceOptions) {
     if (!metaAt(building)) throw new Error("The new copy of the database couldn't be read.");
     closeReader(id);
     const finalPath = databaseFile(dir, id);
-    await removeFiles(finalPath);
+    // The old copy's WAL files mustn't be read as the new copy's; the old file itself stays until
+    // the rename replaces it in one step, so a crash or failed rename leaves it installed.
+    await removeSidecars(finalPath);
     await rename(building, finalPath);
   }
 
@@ -242,9 +251,26 @@ export function createGameDatabaseService(options: GameDatabaseServiceOptions) {
 
   async function remove(id: string): Promise<void> {
     const finalPath = databaseFile(dir, id);
+    // The install running now stops; one asked for from here on waits for the removal (both
+    // settled before anything awaits, so the removal never waits for an install waiting for it).
     const running = inFlight.get(id);
     running?.controller.abort(new InstallStoppedError());
-    await running?.promise.catch(() => undefined);
+    const before = [removing.get(id), running?.promise].flatMap((wait) => (wait ? [wait] : []));
+    const removal = removeNow(id, finalPath, before);
+    removing.set(id, removal);
+    try {
+      await removal;
+    } finally {
+      if (removing.get(id) === removal) removing.delete(id);
+    }
+  }
+
+  async function removeNow(
+    id: string,
+    finalPath: string,
+    before: readonly Promise<unknown>[]
+  ): Promise<void> {
+    await Promise.allSettled(before);
     closeReader(id);
     await removeFiles(buildingFile(dir, id));
     await rm(join(downloads, id), { recursive: true, force: true });
@@ -322,5 +348,11 @@ async function diskSize(path: string): Promise<number> {
 
 /** A database file and SQLite's files beside it. */
 async function removeFiles(path: string): Promise<void> {
-  for (const file of [`${path}-wal`, `${path}-shm`, path]) await rm(file, { force: true });
+  await removeSidecars(path);
+  await rm(path, { force: true });
+}
+
+/** SQLite's files beside a database file. */
+async function removeSidecars(path: string): Promise<void> {
+  for (const file of [`${path}-wal`, `${path}-shm`]) await rm(file, { force: true });
 }

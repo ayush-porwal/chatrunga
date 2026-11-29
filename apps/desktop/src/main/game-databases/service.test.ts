@@ -3,9 +3,25 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DATABASE_CATALOG_URL } from "@chaturanga/shared/schemas/database-catalog";
 import type { GameDatabaseProgress } from "@chaturanga/shared/types/game-databases";
+
+/** The next rename onto a `.sqlite` file fails (promoting a new copy) when set. */
+const renames = vi.hoisted(() => ({ failNextDatabase: false }));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    rename: async (from: string, to: string) => {
+      if (renames.failNextDatabase && to.endsWith(".sqlite")) {
+        renames.failNextDatabase = false;
+        throw new Error("rename failed");
+      }
+      return actual.rename(from, to);
+    }
+  };
+});
 import { runImportJob } from "./import-job";
 import { closeAllReaders } from "./readers";
 import { createGameDatabaseService } from "./service";
@@ -102,6 +118,7 @@ function remote(
 let dir = "";
 /** Removes the test's scratch folder (and anything else a test left running). */
 function cleanup(): void {
+  renames.failNextDatabase = false;
   closeAllReaders();
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = "";
@@ -173,6 +190,24 @@ describe("the game database service", () => {
 
     await second.remove("elite");
     expect(await second.installed()).toStrictEqual([]);
+  });
+
+  it("keeps the installed copy when the new one can't take its place", async () => {
+    await service(remote().fetchImpl).install("elite", () => undefined);
+    const update = service(remote({ asset: ASSET_V2, version: "2026.12" }).fetchImpl);
+    renames.failNextDatabase = true;
+    await expect(update.install("elite", () => undefined)).rejects.toThrow(/rename failed/);
+    expect(await update.installed()).toMatchObject([{ id: "elite", version: "2026.11" }]);
+  });
+
+  it("an install asked for during a removal waits for it, then installs afresh", async () => {
+    const databases = service(remote().fetchImpl);
+    await databases.install("elite", () => undefined);
+    const removal = databases.remove("elite");
+    const reinstall = databases.install("elite", () => undefined);
+    await removal;
+    await expect(reinstall).resolves.toMatchObject({ id: "elite", games: 2 });
+    expect(await databases.installed()).toMatchObject([{ id: "elite" }]);
   });
 
   it("installs every month of a monthly source, and an update adds only the new ones", async () => {

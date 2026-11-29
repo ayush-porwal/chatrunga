@@ -96,8 +96,8 @@ describe("runImportJob", () => {
       const start = openingPositionOf(reader, keyOf(START));
       expect(start).toMatchObject({ white: 1, draws: 1, black: 1 });
       expect(start?.moves).toStrictEqual([
-        { uci: "e2e4", white: 1, draws: 1, black: 0, averageRating: 2800 },
-        { uci: "d2d4", white: 0, draws: 0, black: 1, averageRating: null }
+        { uci: "e2e4", white: 1, draws: 1, black: 0, averageRating: 2800, ratedGames: 2 },
+        { uci: "d2d4", white: 0, draws: 0, black: 1, averageRating: null, ratedGames: 0 }
       ]);
       // Black's choices are rated by Black's rating.
       const afterE4 = openingPositionOf(reader, keyOf(AFTER_E4));

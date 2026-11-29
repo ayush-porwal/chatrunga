@@ -33,22 +33,24 @@ export type ReferenceDeps = {
  * The payloads with their reference facts, in the same order, and each one's credit lines (the
  * sources its facts came from, to show with its commentary). In a batch (a game's moves), once the
  * masters database no longer knows a position, later moves aren't asked about: the game has left
- * the known games.
+ * the known games. Once `signal` aborts (the request moved on), no more lookups are made.
  */
 export async function withReferenceFacts(
   payloads: readonly ReviewInsightPayload[],
-  deps: ReferenceDeps
+  deps: ReferenceDeps,
+  signal?: AbortSignal
 ): Promise<{ payloads: ReviewInsightPayload[]; credits: string[][] }> {
   const order = [...payloads.keys()].sort((a, b) => payloads[a].game.ply - payloads[b].game.ply);
   const result = [...payloads];
   const credits: string[][] = payloads.map(() => []);
   const batch = { mastersLeftBook: false };
   for (const index of order) {
+    if (signal?.aborted) break;
     const payload = payloads[index];
     const { fenBefore, san } = payload.game;
-    const sources = await openingSources(payload, deps, batch);
+    const sources = await openingSources(payload, deps, batch, signal);
     const opening = buildOpeningFacts({ fenBefore, playedSan: san, sources });
-    const tablebase = await tablebaseFacts(payload, deps);
+    const tablebase = await tablebaseFacts(payload, deps, signal);
     if (!opening && !tablebase) continue;
     const enriched = reviewInsightPayloadSchema.safeParse({
       ...payload,
@@ -69,13 +71,14 @@ export async function withReferenceFacts(
 async function openingSources(
   payload: ReviewInsightPayload,
   deps: ReferenceDeps,
-  batch: { mastersLeftBook: boolean }
+  batch: { mastersLeftBook: boolean },
+  signal: AbortSignal | undefined
 ): Promise<OpeningStatsSource[]> {
   const { fenBefore, ply } = payload.game;
   const sources: OpeningStatsSource[] = [];
   const masters =
     deps.online && !batch.mastersLeftBook && ply <= MASTERS_MAX_PLY
-      ? await deps.online.masters(fenBefore)
+      ? await deps.online.masters(fenBefore, signal)
       : null;
   if (masters) {
     sources.push({
@@ -91,10 +94,14 @@ async function openingSources(
 }
 
 /** The tablebase's verdict on the move, for seven pieces or fewer (online only). */
-async function tablebaseFacts(payload: ReviewInsightPayload, deps: ReferenceDeps) {
+async function tablebaseFacts(
+  payload: ReviewInsightPayload,
+  deps: ReferenceDeps,
+  signal: AbortSignal | undefined
+) {
   const { fenBefore, san } = payload.game;
   if (!deps.online || pieceCount(fenBefore) > TABLEBASE_MAX_PIECES) return undefined;
-  const position = await deps.online.tablebase(fenBefore);
+  const position = await deps.online.tablebase(fenBefore, signal);
   return position ? buildTablebaseFacts({ fenBefore, playedSan: san, position }) : undefined;
 }
 

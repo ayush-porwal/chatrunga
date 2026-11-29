@@ -138,6 +138,29 @@ describe("Lichess references", () => {
     expect(await references.masters(AFTER_E4)).toBeNull();
     expect(calls).toHaveLength(2);
   });
+
+  it("stops a cancelled request's lookups, the one in flight and the ones still queued", async () => {
+    const requests: string[] = [];
+    const references = createLichessReferences({
+      // Never answers: only an abort settles it.
+      fetchImpl: (url: string, init?: RequestInit) => {
+        requests.push(url);
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        });
+      },
+      token: async () => null,
+      cachePath: null
+    });
+    const controller = new AbortController();
+    const tablebase = references.tablebase(KRK, controller.signal);
+    const masters = references.masters(AFTER_E4, controller.signal);
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    controller.abort();
+    await expect(tablebase).resolves.toBeNull();
+    await expect(masters).resolves.toBeNull();
+    expect(requests).toHaveLength(1);
+  });
 });
 
 function payload(fenBefore: string, san: string, ply: number): ReviewInsightPayload {

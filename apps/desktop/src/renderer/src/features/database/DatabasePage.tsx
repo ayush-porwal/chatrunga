@@ -92,33 +92,38 @@ export const DatabasePage = memo(function DatabasePage({
       {deleteError ? <Notice tone="danger">{deleteError}</Notice> : null}
       {games.notice}
 
-      {/* Without the list, a card can't tell whether its database is downloaded: none are shown. */}
-      {databases.isError ? null : (
-        // As many columns of at least 28rem as fit (one on a narrow window, up to three on a wide
-        // one); every row as tall as the tallest card, so the cards line up.
-        <div className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,28rem),1fr))] gap-4">
-          {/* Puzzles from the user's own games, first. */}
-          {desktopApiAvailable ? <MyGamesCard onTrain={onTrain} /> : null}
-          {databases.isPending && desktopApiAvailable
-            ? externalDatabaseSources.map((source) => <DatabaseCardSkeleton key={source.id} />)
-            : externalDatabaseSources.map((source) => (
-                <DatabaseCard
-                  key={source.id}
-                  source={source}
-                  installed={installedBySource.get(source.id)}
-                  progress={downloadProgress[source.id]}
-                  starting={downloadDatabase.isPending && downloadDatabase.variables === source.id}
-                  downloadDisabled={!desktopApiAvailable || downloadDatabase.isPending}
-                  deleteDisabled={!desktopApiAvailable || deleteDatabase.isPending}
-                  onDownload={() => downloadDatabase.mutate(source.id)}
-                  onCancel={() => void window.chaturanga?.databases.cancelDownload(source.id)}
-                  onDelete={setConfirmingDelete}
-                  onTrain={onTrain}
-                />
-              ))}
-          {games.cards}
-        </div>
-      )}
+      {/* As many columns of at least 28rem as fit (one on a narrow window, up to three on a wide
+          one); every row as tall as the tallest card, so the cards line up. */}
+      <div className="grid auto-rows-fr grid-cols-[repeat(auto-fill,minmax(min(100%,28rem),1fr))] gap-4">
+        {/* Without the puzzle list, a puzzle card can't tell whether its database is downloaded:
+            none are shown. The game databases have lists of their own. */}
+        {databases.isError ? null : (
+          <>
+            {/* Puzzles from the user's own games, first. */}
+            {desktopApiAvailable ? <MyGamesCard onTrain={onTrain} /> : null}
+            {databases.isPending && desktopApiAvailable
+              ? externalDatabaseSources.map((source) => <DatabaseCardSkeleton key={source.id} />)
+              : externalDatabaseSources.map((source) => (
+                  <DatabaseCard
+                    key={source.id}
+                    source={source}
+                    installed={installedBySource.get(source.id)}
+                    progress={downloadProgress[source.id]}
+                    starting={
+                      downloadDatabase.isPending && downloadDatabase.variables === source.id
+                    }
+                    downloadDisabled={!desktopApiAvailable || downloadDatabase.isPending}
+                    deleteDisabled={!desktopApiAvailable || deleteDatabase.isPending}
+                    onDownload={() => downloadDatabase.mutate(source.id)}
+                    onCancel={() => void window.chaturanga?.databases.cancelDownload(source.id)}
+                    onDelete={setConfirmingDelete}
+                    onTrain={onTrain}
+                  />
+                ))}
+          </>
+        )}
+        {games.cards}
+      </div>
       {games.browsing ? (
         <GameDatabaseBrowser
           item={games.browsing}

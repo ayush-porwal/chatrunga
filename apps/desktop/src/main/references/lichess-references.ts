@@ -110,11 +110,16 @@ export function createLichessReferences(options: LichessReferencesOptions) {
     return run;
   }
 
-  /** One GET; null for any refusal or failure (a 429 also pauses every request). */
+  /**
+   * One GET; null for any refusal or failure (a 429 also pauses every request). `signal` (the
+   * request moved on) stops it in flight, and a lookup still queued when it aborts never asks.
+   */
   async function get(
     url: string,
-    token: string | null
+    token: string | null,
+    signal: AbortSignal | undefined
   ): Promise<{ status: number; json: unknown }> {
+    if (signal?.aborted) return { status: 0, json: null };
     const headers: Record<string, string> = {
       "User-Agent": USER_AGENT,
       Accept: "application/json"
@@ -122,7 +127,10 @@ export function createLichessReferences(options: LichessReferencesOptions) {
     if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetchImpl(url, {
       headers,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+      signal: AbortSignal.any([
+        AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        ...(signal ? [signal] : [])
+      ])
     });
     if (response.status === 429) {
       const retryAfter = Number(response.headers.get("retry-after"));
@@ -167,18 +175,18 @@ export function createLichessReferences(options: LichessReferencesOptions) {
 
   return {
     /** The tablebase's answer for `fen` (seven pieces or fewer); null when there is none now. */
-    tablebase(fen: string): Promise<TablebasePosition | null> {
+    tablebase(fen: string, signal?: AbortSignal): Promise<TablebasePosition | null> {
       const url = `${TABLEBASE_URL}?fen=${encodeURIComponent(fen)}`;
       return lookup(
         "tablebase",
         cacheKey(fen),
-        async () => (await get(url, null)).json,
+        async () => (await get(url, null, signal)).json,
         parseTablebaseResponse
       );
     },
 
     /** The masters database's record of `fen`'s position; null when there is none now. */
-    masters(fen: string): Promise<OpeningPosition | null> {
+    masters(fen: string, signal?: AbortSignal): Promise<OpeningPosition | null> {
       const url = `${MASTERS_URL}?fen=${encodeURIComponent(fen)}&moves=30&topGames=4`;
       return lookup(
         "masters",
@@ -186,9 +194,9 @@ export function createLichessReferences(options: LichessReferencesOptions) {
         async () => {
           if (now() < mastersRefusedUntil) return null;
           const token = await options.token().catch(() => null);
-          let answer = await get(url, token);
+          let answer = await get(url, token, signal);
           // A token Lichess doesn't take: ask as an anonymous client instead.
-          if (answer.status === 401 && token) answer = await get(url, null);
+          if (answer.status === 401 && token) answer = await get(url, null, signal);
           if (answer.status === 401) mastersRefusedUntil = now() + MASTERS_REFUSED_PAUSE_MS;
           return answer.json;
         },

@@ -63,6 +63,19 @@ describe("buildTablebaseFacts", () => {
     expect(facts).not.toHaveProperty("mateInBefore");
   });
 
+  it("builds nothing when the answer says the move improved on the position's result", () => {
+    // A lost position whose move leaves the opponent only a cursed win: the answer contradicts
+    // itself, so it can't say whether the move kept or changed the result.
+    const contradictory: TablebasePosition = {
+      category: "loss",
+      dtm: -20,
+      moves: [{ uci: "h1h3", category: "cursed-win", dtm: 30 }]
+    };
+    expect(
+      buildTablebaseFacts({ fenBefore: KRK, playedSan: "Rh3+", position: contradictory })
+    ).toBeUndefined();
+  });
+
   it("builds nothing for results that aren't exact, big positions or a move it doesn't list", () => {
     const unsure: TablebasePosition = { ...winning, category: "maybe-win" };
     expect(
@@ -232,6 +245,19 @@ describe("mergePositions", () => {
     expect(merged?.moves).toStrictEqual([
       { uci: "e2e4", white: 1, draws: 2, black: 1, averageRating: 2550 }
     ]);
+  });
+
+  it("weights each database's average by the rated games it covers", () => {
+    const merged = mergePositions([
+      // Ten games, one of them rated: its average speaks for that one game only.
+      position({
+        moves: [{ uci: "e2e4", white: 10, draws: 0, black: 0, averageRating: 1000, ratedGames: 1 }]
+      }),
+      position({
+        moves: [{ uci: "e2e4", white: 3, draws: 0, black: 0, averageRating: 2000, ratedGames: 3 }]
+      })
+    ]);
+    expect(merged?.moves[0]?.averageRating).toBe(1750);
   });
 });
 

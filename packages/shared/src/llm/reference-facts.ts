@@ -93,7 +93,7 @@ function sameMove(a: string, b: string): boolean {
 /**
  * The tablebase's verdict on `playedSan` from `fenBefore` (seven pieces or fewer), from the
  * tablebase's answer for that position. Undefined when the position isn't covered, a result isn't
- * exact, or the played move isn't among its moves.
+ * exact, the played move isn't among its moves, or the answer says the move improved the result.
  */
 export function buildTablebaseFacts(input: {
   fenBefore: string;
@@ -110,14 +110,16 @@ export function buildTablebaseFacts(input: {
     return result && san ? [{ san, result: OPPOSITE[result], dtm: move.dtm }] : [];
   });
   const played = moves.find((move) => sameMove(move.san, input.playedSan));
-  if (!played) return undefined;
+  // With perfect play no move does better than the position's result: an answer saying otherwise
+  // (its categories computed apart) can't say whether the move kept or changed it.
+  if (!played || RANK[played.result] > RANK[before]) return undefined;
   const keepers = moves.filter((move) => RANK[move.result] === RANK[before]);
   const winning = before === "win";
   return defined<TablebaseFactsPayload>({
     pieces,
     before,
     after: played.result,
-    verdict: RANK[played.result] >= RANK[before] ? "keeps_result" : "throws_away_result",
+    verdict: RANK[played.result] === RANK[before] ? "keeps_result" : "throws_away_result",
     // "The only move" means something when there was a result to keep and other moves to try.
     onlyMove: before !== "loss" && moves.length > 1 ? keepers.length === 1 : undefined,
     mateInBefore: winning ? mateMoves(input.position.dtm, 0) : undefined,
@@ -256,8 +258,8 @@ function moveStat(san: string, counts: OpeningMoveCounts, total: number): MoveSt
 }
 
 /**
- * The installed databases as one: counts added up per move, average ratings weighted by games.
- * Null without any.
+ * The installed databases as one: counts added up per move, average ratings weighted by the rated
+ * games each average covers. Null without any.
  */
 export function mergePositions(positions: readonly OpeningPosition[]): OpeningPosition | null {
   if (!positions.length) return null;
@@ -276,8 +278,9 @@ export function mergePositions(positions: readonly OpeningPosition[]): OpeningPo
       entry.draws += move.draws;
       entry.black += move.black;
       if (move.averageRating !== null) {
-        entry.ratedGames += games;
-        entry.ratingSum += move.averageRating * games;
+        const rated = move.ratedGames ?? games;
+        entry.ratedGames += rated;
+        entry.ratingSum += move.averageRating * rated;
       }
       moves.set(move.uci, entry);
     }

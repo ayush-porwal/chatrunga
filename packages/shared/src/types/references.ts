@@ -41,6 +41,8 @@ export type OpeningMoveCounts = {
   black: number;
   /** The average rating of the players who chose it (null when unknown). */
   averageRating: number | null;
+  /** The games that average covers, when only some had rated players (absent: all of them). */
+  ratedGames?: number;
 };
 
 export type OpeningTopGame = {

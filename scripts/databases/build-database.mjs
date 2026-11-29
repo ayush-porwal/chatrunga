@@ -13,8 +13,11 @@
 // header block with no movetext, or movetext with no headers, is dropped. `--stats` writes
 // `{ games, players, uncompressedBytes }`: kept games, distinct White/Black names, output bytes.
 //
-// Bytes are read and written as latin1, which maps each byte to one character and back, so the
-// output keeps the source's bytes exactly whatever its text encoding (UTF-8 or a legacy one).
+// Bytes are read as latin1, which maps each byte to one character and back, so splitting never
+// depends on the source's text encoding. The app reads the output as UTF-8, so a kept game whose
+// bytes aren't valid UTF-8 (a legacy single-byte source) is converted from Windows-1252, the
+// superset of Latin-1 such files use; a UTF-8 game is written byte for byte.
+import { isUtf8 } from "node:buffer";
 import { once } from "node:events";
 import { createReadStream, createWriteStream, writeFileSync } from "node:fs";
 import { finished } from "node:stream/promises";
@@ -166,6 +169,14 @@ function passesMinElo(game, minElo) {
 const formatGame = (game) =>
   `${game.headers.map((header) => header.line).join("\n")}\n\n${game.moves.join("\n")}\n\n`;
 
+const legacyDecoder = new TextDecoder("windows-1252");
+
+/** A game's text (latin1: one character per byte) as UTF-8 bytes, still one character per byte. */
+function asUtf8(text) {
+  const bytes = Buffer.from(text, "latin1");
+  return isUtf8(bytes) ? text : Buffer.from(legacyDecoder.decode(bytes), "utf8").toString("latin1");
+}
+
 /**
  * Streams `source` (an async iterable of byte or string chunks, e.g. a readable stream) through
  * the game splitter and the rating filter into `output` (a writable stream, which is not ended),
@@ -185,7 +196,7 @@ export async function filterPgnStream(source, output, { minElo = 0 } = {}) {
       const name = tagValue(game, side)?.trim();
       if (name && name !== "?") players.add(name);
     }
-    const text = formatGame(game);
+    const text = asUtf8(formatGame(game));
     uncompressedBytes += text.length;
     pending += text;
   };

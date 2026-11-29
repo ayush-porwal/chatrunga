@@ -62,8 +62,10 @@ const DDL = [
 /** Creates the tables (a new file) and tunes the connection for one big writer. */
 export function prepareForWriting(db: DatabaseSync): void {
   db.exec("PRAGMA journal_mode = WAL");
-  // A crash loses at most the import in progress, which runs again: no fsync per commit.
-  db.exec("PRAGMA synchronous = OFF");
+  // An update writes into the installed copy: a crash or power loss may roll back the import in
+  // progress (it runs again) but never corrupts the file. With WAL this syncs only at checkpoints,
+  // and an import is one transaction.
+  db.exec("PRAGMA synchronous = NORMAL");
   db.exec("PRAGMA cache_size = -131072");
   db.exec("PRAGMA temp_store = MEMORY");
   for (const statement of DDL) db.exec(statement);
@@ -215,7 +217,14 @@ export function openingPositionOf(reader: StoreReader, key: number): OpeningPosi
     )
       return [];
     return [
-      { uci: move, white, draws, black, averageRating: rated > 0 ? ratingSum / rated : null }
+      {
+        uci: move,
+        white,
+        draws,
+        black,
+        averageRating: rated > 0 ? ratingSum / rated : null,
+        ratedGames: rated
+      }
     ];
   });
   if (!moves.length) return null;

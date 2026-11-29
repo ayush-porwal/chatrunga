@@ -4,7 +4,10 @@ import type { OpeningPosition, TablebaseCategory, TablebasePosition } from "../t
 /**
  * Lichess's endgame tablebase (tablebase.lichess.org/standard) and masters database
  * (explorer.lichess.org/masters) answers, read strictly into types/references.ts: anything
- * malformed throws, unknown result names read as "unknown", and lists are capped.
+ * malformed throws, unknown result names read as "unknown", and lists are capped. Lichess's
+ * `syzygy-win` / `syzygy-loss` (a win or cursed win, a loss or blessed loss: DTZ rounding leaves the
+ * 50-move rule's verdict open) also read as "unknown" on purpose: like `maybe-*`, they aren't an
+ * exact result, so they never become a tablebase fact.
  */
 
 const CATEGORIES: readonly TablebaseCategory[] = [

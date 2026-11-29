@@ -151,8 +151,8 @@ test("a result inside a comment doesn't end the game", () => {
   assert.equal(splitter.end(), null);
 });
 
-test("keeps the source's bytes, whatever its text encoding", async () => {
-  // "Ljubojević" in UTF-8 and "Müller" in Latin-1: both come out byte for byte.
+test("writes every game as UTF-8, whatever its source's text encoding", async () => {
+  // "Ljubojević" in UTF-8 comes out byte for byte; "Müller" in Latin-1 comes out in UTF-8.
   const pgn = Buffer.concat([
     Buffer.from(game({ white: "Ljubojević" })),
     Buffer.from(game({ white: "Müller" }), "latin1")
@@ -167,7 +167,8 @@ test("keeps the source's bytes, whatever its text encoding", async () => {
   const stats = await filterPgnStream([pgn], output);
   const out = Buffer.concat(parts);
   assert.ok(out.includes(Buffer.from('[White "Ljubojević"]')));
-  assert.ok(out.includes(Buffer.from('[White "Müller"]', "latin1")));
+  assert.ok(out.includes(Buffer.from('[White "Müller"]')));
+  assert.ok(!out.includes(Buffer.from('[White "Müller"]', "latin1")));
   assert.equal(stats.uncompressedBytes, out.length);
 });
 

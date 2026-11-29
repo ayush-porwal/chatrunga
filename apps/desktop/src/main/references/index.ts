@@ -19,15 +19,17 @@ function lichessReferences(): LichessReferences {
 /**
  * The commentary payloads with the tablebase's and the opening statistics' facts added (and each
  * one's credit lines): Lichess (online) only when Settings → AI allows it, the installed game
- * databases always.
+ * databases always. `signal` stops the lookups when the request is cancelled.
  */
 export async function addReferenceFacts(
-  payloads: readonly ReviewInsightPayload[]
+  payloads: readonly ReviewInsightPayload[],
+  signal?: AbortSignal
 ): Promise<{ payloads: ReviewInsightPayload[]; credits: string[][] }> {
   const online = settingsRepository.getAll().onlineReferenceSources;
   const { localOpeningSources } = await import("../game-databases");
-  return withReferenceFacts(payloads, {
-    online: online ? lichessReferences() : null,
-    local: localOpeningSources
-  });
+  return withReferenceFacts(
+    payloads,
+    { online: online ? lichessReferences() : null, local: localOpeningSources },
+    signal
+  );
 }

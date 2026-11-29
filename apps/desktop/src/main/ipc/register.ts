@@ -692,7 +692,9 @@ function registerCommentaryIpc(): void {
       const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
       if (config.hasApiKey && !apiKey)
         return { commentary: null, error: commentary.UNREADABLE_API_KEY_ERROR };
-      const enriched = apiKey ? await (await references()).addReferenceFacts([parsed]) : null;
+      const enriched = apiKey
+        ? await (await references()).addReferenceFacts([parsed], signal)
+        : null;
       if (signal.aborted) return { commentary: null, error: null, cancelled: true };
       const result = await commentary.explainBroadcastMoveWithOpenRouter(
         enriched?.payloads[0] ?? parsed,
