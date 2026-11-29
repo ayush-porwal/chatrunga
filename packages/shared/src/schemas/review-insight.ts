@@ -533,7 +533,21 @@ export const reviewInsightPayloadSchema = z.object({
   tablebase: tablebaseFactsSchema.optional(),
   /** Opening statistics for the position before the move (the main process adds them). */
   opening: openingFactsSchema.optional(),
-  commentaryDetail: commentaryDetailSchema.optional()
+  commentaryDetail: commentaryDetailSchema.optional(),
+  /**
+   * The last few comments already written on this game (oldest first), so a new one carries the
+   * story on instead of repeating it. Context only: nothing in them grounds a move.
+   */
+  previousComments: z
+    .array(
+      z.object({
+        moveNumberSan: moveNumberSanSchema,
+        san: sanTokenSchema,
+        text: z.string().min(1).max(1600)
+      })
+    )
+    .max(3)
+    .optional()
 });
 
 export type ReviewInsightPayload = z.infer<typeof reviewInsightPayloadSchema>;

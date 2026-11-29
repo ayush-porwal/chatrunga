@@ -178,6 +178,71 @@ describe("commentary analytics", () => {
     expect(of("commentary_failed")).toStrictEqual([]);
   });
 
+  it("names the tool rounds and the claim revision, counting a tool turn's usage", () => {
+    const db = telemetryDatabase();
+    const service = makeService({ db });
+    service.start();
+    const report = commentaryReporter(service, null, {
+      model: DEFAULT_COMMENTARY_MODEL,
+      detail: null
+    });
+    const attempt = (
+      n: number,
+      reason: "initial" | "tool_round" | "claim_revision",
+      result: "tool_calls" | "accepted"
+    ) =>
+      report({
+        type: "attempt",
+        ply: 3,
+        attempt: n,
+        reason,
+        result,
+        httpStatus: 200,
+        latencyMs: 100,
+        usage: { promptTokens: 10, completionTokens: 5, costUsd: 0.001 },
+        request: { messages: [{ role: "user", content: "facts" }] },
+        output: null
+      });
+    report({ type: "request", ply: 3 });
+    attempt(1, "initial", "tool_calls");
+    attempt(2, "tool_round", "accepted");
+    attempt(3, "claim_revision", "accepted");
+    report({
+      type: "outcome",
+      ply: 3,
+      ok: true,
+      code: null,
+      attempts: 3,
+      firstAttemptValid: false,
+      latencyMs: 300,
+      prose: "x"
+    });
+    const rows = (
+      db.prepare("SELECT event, payload_json FROM telemetry_outbox ORDER BY rowid").all() as {
+        event: string;
+        payload_json: string;
+      }[]
+    ).map(
+      (row): Recorded => ({
+        event: row.event,
+        ...(JSON.parse(row.payload_json) as Record<string, unknown>)
+      })
+    );
+    expect(
+      rows
+        .filter((row) => row.event === "$ai_generation")
+        .map((row) => [row.$ai_span_name, row.$ai_is_error])
+    ).toStrictEqual([
+      ["commentary", false],
+      ["commentary tool round", false],
+      ["commentary claim revision", false]
+    ]);
+    expect(rows.find((row) => row.event === "commentary_completed")).toMatchObject({
+      prompt_tokens_total: 30,
+      completion_tokens_total: 15
+    });
+  });
+
   it("an attempt that ran out of room before answering fails the move, its billed usage counted", async () => {
     const ranOut = new Response(
       JSON.stringify({

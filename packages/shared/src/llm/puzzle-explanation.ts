@@ -1,7 +1,6 @@
 import type { PuzzleInsightPayload } from "../schemas/puzzle-insight";
+import { COMMENTARY_LIMITS, HEADLINE_MAX_WORDS, LENGTHS } from "./commentary-limits";
 import {
-  COMMENTARY_LIMITS,
-  HEADLINE_MAX_WORDS,
   groundingFrom,
   ideaFactTexts,
   parseCoachResponse,
@@ -50,7 +49,7 @@ OUTPUT FORMAT
 Return ONLY a JSON object, with no markdown fences and no text before or after it:
 {"headline": "...", "body": "..."}
 - headline: at most ${HEADLINE_MAX_WORDS} words naming the idea, no move number, no final period.
-- body: plain prose, no markdown, no lists. Length per commentaryDetail: concise = ${COMMENTARY_LIMITS.concise.targetSentences} sentences (under ${COMMENTARY_LIMITS.concise.targetChars} characters), balanced = ${COMMENTARY_LIMITS.balanced.targetSentences} sentences (under ${COMMENTARY_LIMITS.balanced.targetChars} characters), detailed = ${COMMENTARY_LIMITS.detailed.targetSentences} sentences (under ${COMMENTARY_LIMITS.detailed.targetChars} characters); default balanced.
+- body: plain prose, no markdown, no lists. ${LENGTHS}
 
 EXAMPLES (facts abbreviated; your answer must use the real facts you are given)
 

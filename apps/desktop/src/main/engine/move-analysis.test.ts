@@ -287,17 +287,55 @@ describe("commentaryEnginesFor", () => {
     expect(
       commentaryEnginesFor(
         [maiaRow, lc0, sf],
-        { defaultEngineId: null, commentarySecondEngineId: "lc0" },
+        { defaultEngineId: null, analysisEngineId: null, commentarySecondEngineId: "lc0" },
         maia
       )
     ).toStrictEqual({ primary: sf, maia, secondary: lc0 });
+    const reckless = engine("reckless", "x");
     expect(
       commentaryEnginesFor(
-        [sf, lc0],
-        { defaultEngineId: "lc0", commentarySecondEngineId: null },
+        [sf, reckless],
+        { defaultEngineId: "reckless", analysisEngineId: null, commentarySecondEngineId: null },
         null
       )
-    ).toStrictEqual({ primary: lc0, maia: null, secondary: null });
+    ).toStrictEqual({ primary: reckless, maia: null, secondary: null });
+  });
+
+  it("evaluates with Stockfish, not a network engine set as the default", () => {
+    const stockfish = engine("sf-managed", "x", [], { name: "Stockfish (managed)" });
+    const reckless = engine("reckless", "x");
+    expect(
+      commentaryEnginesFor(
+        [lc0, reckless, stockfish],
+        { defaultEngineId: "lc0", analysisEngineId: null, commentarySecondEngineId: null },
+        null
+      )?.primary
+    ).toBe(stockfish);
+    expect(
+      commentaryEnginesFor(
+        [lc0, reckless],
+        { defaultEngineId: "lc0", analysisEngineId: null, commentarySecondEngineId: null },
+        null
+      )?.primary
+    ).toBe(reckless);
+    expect(
+      commentaryEnginesFor(
+        [lc0],
+        { defaultEngineId: "lc0", analysisEngineId: null, commentarySecondEngineId: null },
+        null
+      )?.primary
+    ).toBe(lc0);
+  });
+
+  it("takes Analysis's engine for a broadcast, Game review's otherwise", () => {
+    const reckless = engine("reckless", "x");
+    const settings = {
+      defaultEngineId: "reckless",
+      analysisEngineId: "sf",
+      commentarySecondEngineId: null
+    };
+    expect(commentaryEnginesFor([sf, reckless], settings, null, "analysis")?.primary).toBe(sf);
+    expect(commentaryEnginesFor([sf, reckless], settings, null)?.primary).toBe(reckless);
   });
 
   it("never uses Maia's row, an engine that can't run, or the evaluation engine twice", () => {
@@ -305,18 +343,21 @@ describe("commentaryEnginesFor", () => {
     expect(
       commentaryEnginesFor(
         [sf, missing, maiaRow],
-        { defaultEngineId: "maia", commentarySecondEngineId: "maia" },
+        { defaultEngineId: "maia", analysisEngineId: null, commentarySecondEngineId: "maia" },
         { ...maia, isInstalled: () => false }
       )
     ).toStrictEqual({ primary: sf, maia: null, secondary: null });
     expect(
-      commentaryEnginesFor([sf], { defaultEngineId: "sf", commentarySecondEngineId: "sf" }, null)
-        ?.secondary
+      commentaryEnginesFor(
+        [sf],
+        { defaultEngineId: "sf", analysisEngineId: null, commentarySecondEngineId: "sf" },
+        null
+      )?.secondary
     ).toBeNull();
     expect(
       commentaryEnginesFor(
         [maiaRow],
-        { defaultEngineId: null, commentarySecondEngineId: null },
+        { defaultEngineId: null, analysisEngineId: null, commentarySecondEngineId: null },
         null
       )
     ).toBeNull();

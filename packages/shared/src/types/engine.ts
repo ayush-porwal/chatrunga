@@ -458,8 +458,9 @@ export type ReviewCommentary = {
    */
   payloadVersion?: number;
   /**
-   * The lines of the move's own analysis it was written from, so every move it names links to the
-   * board. Absent on explanations written before the analysis.
+   * The lines of the move's own analysis it was written from (and of the commentator's tools that
+   * start from the move), so every move it names links to the board. Absent on explanations written
+   * before the analysis.
    */
   lines?: CommentaryLines;
   /**
@@ -487,10 +488,13 @@ export type PuzzleExplanation = Pick<
   "prose" | "headline" | "generatedAt" | "providerModel"
 >;
 
-/** The AI commentator's note on one move of a followed broadcast game (kept for the session only). */
+/**
+ * The AI commentator's note on one move of a followed broadcast game (kept for the session only).
+ * `lines`: the lines its tools looked at that start from the move, so their moves link too.
+ */
 export type BroadcastMoveCommentary = Pick<
   ReviewCommentary,
-  "prose" | "generatedAt" | "providerModel" | "credits"
+  "prose" | "generatedAt" | "providerModel" | "credits" | "lines"
 >;
 
 /** One position for {@link AnalysePositionsInput}: searched with `multipv` lines (1–5). */
@@ -524,7 +528,14 @@ export type AnalyseMoveForCommentaryInput = {
   fenBefore: string;
   /** The move played from `fenBefore` (UCI). */
   playedUci: string;
+  /**
+   * Whose engine setting picks the evaluation engine: Game review's (the default) or Analysis's
+   * (a broadcast is watched on the analysis board).
+   */
+  engine?: CommentaryEngineSetting;
 };
+
+export type CommentaryEngineSetting = "review" | "analysis";
 
 /**
  * A move's commentary analysis (main/engine/move-analysis.ts), the facts the commentary payload

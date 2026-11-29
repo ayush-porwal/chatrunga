@@ -1,4 +1,7 @@
-import type { CommentaryMoveAnalysis } from "@chaturanga/shared/types/engine";
+import type {
+  CommentaryEngineSetting,
+  CommentaryMoveAnalysis
+} from "@chaturanga/shared/types/engine";
 import { ipcErrorMessage } from "@/lib/ipc-error";
 
 /**
@@ -16,7 +19,16 @@ export class AnalysisCancelled extends Error {
 
 export async function analyseMoveForCommentary(
   move: { fenBefore: string; playedUci: string },
-  { requestId, signal }: { requestId: string; signal?: AbortSignal }
+  {
+    requestId,
+    signal,
+    engine
+  }: {
+    requestId: string;
+    signal?: AbortSignal;
+    /** Whose engine setting evaluates: Game review's (default) or Analysis's (broadcasts). */
+    engine?: CommentaryEngineSetting;
+  }
 ): Promise<CommentaryMoveAnalysis> {
   const api = window.chaturanga;
   if (!api) throw new Error("Commentary needs the desktop app.");
@@ -24,7 +36,11 @@ export async function analyseMoveForCommentary(
   const cancel = () => void api.engines.cancelReview(requestId).catch(() => undefined);
   signal?.addEventListener("abort", cancel, { once: true });
   try {
-    const analysis = await api.engines.analyseMoveForCommentary({ requestId, ...move });
+    const analysis = await api.engines.analyseMoveForCommentary({
+      requestId,
+      ...move,
+      ...(engine ? { engine } : {})
+    });
     if (signal?.aborted) throw new AnalysisCancelled();
     return analysis;
   } catch (error) {

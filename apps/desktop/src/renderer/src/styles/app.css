@@ -75,6 +75,10 @@
   --color-mark-miss: #df5353;
   --color-mark-fg: #fff;
 
+  /* Squares the AI commentary names ("the pawn on e6"): warm sand, beside the accent green of its
+     moves; resting on one paints the square on the board in the same tone (board.css). */
+  --color-square-ref: #dcc28e;
+
   /* Chess piece swatches (side-to-move dots, player badges). */
   --color-piece-white: #efe7d2;
   --color-piece-black: #2b3036;

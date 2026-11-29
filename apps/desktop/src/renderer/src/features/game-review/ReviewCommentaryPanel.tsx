@@ -28,7 +28,7 @@ import type { CommentaryMoveContext } from "./commentary-moves";
 import type { CommentaryStatus } from "./useGameReviewCommentary";
 import { CommentaryCredits } from "./CommentaryCredits";
 import { CommentaryProse } from "./CommentaryProse";
-import { VariationAnchorNote, type GoToLine, type VariationAnchor } from "./MoveLinks";
+import { PinnedMoveNote, VariationAnchorNote, type VariationAnchor } from "./MoveLinks";
 import { ReviewMoveHeader, usePiecePanel } from "./ReviewMoveParts";
 import { isRapidNavigation } from "../board/board-motion";
 import "./review.css";
@@ -53,7 +53,6 @@ export function ReviewCommentaryPanel({
   onOpenCommentarySettings,
   onTurnOnCommentary,
   moveContext,
-  onGoToLine,
   variationAnchor,
   rewrite
 }: {
@@ -81,8 +80,6 @@ export function ReviewCommentaryPanel({
   onTurnOnCommentary?: () => void;
   /** Grounded lines for `move`: SAN tokens in the prose resolve against them and become links. */
   moveContext: CommentaryMoveContext | null;
-  /** Jump to a position (board, move tree and graph follow the game store). */
-  onGoToLine?: GoToLine;
   /** Set while the board shows an unreviewed variation; `move` is then its nearest reviewed ancestor. */
   variationAnchor: VariationAnchor | null;
   /** Set when the explanation was written before the current move marks (see useGameReviewCommentary). */
@@ -148,7 +145,6 @@ export function ReviewCommentaryPanel({
             commentary={commentary}
             rewrite={rewrite}
             moveContext={moveContext}
-            onGoToLine={onGoToLine}
           />
         ) : (
           <CommentaryState
@@ -277,13 +273,11 @@ type Rewrite = { run: (() => void) | null; pending: boolean; error: string | nul
 function CommentaryText({
   commentary,
   rewrite,
-  moveContext,
-  onGoToLine
+  moveContext
 }: {
   commentary: ReviewCommentary;
   rewrite: Rewrite | null;
   moveContext: CommentaryMoveContext | null;
-  onGoToLine?: GoToLine;
 }) {
   return (
     <div className="grid animate-fade-in content-start gap-3 [grid-area:stack]">
@@ -305,16 +299,13 @@ function CommentaryText({
       ) : null}
       {commentary.headline ? (
         <h3 className="font-serif text-lg font-semibold leading-7 text-fg">
-          <CommentaryProse
-            prose={commentary.headline}
-            context={moveContext}
-            onGoToLine={onGoToLine}
-          />
+          <CommentaryProse prose={commentary.headline} context={moveContext} />
         </h3>
       ) : null}
       <p className="font-serif text-base leading-7 text-fg-secondary">
-        <CommentaryProse prose={commentary.prose} context={moveContext} onGoToLine={onGoToLine} />
+        <CommentaryProse prose={commentary.prose} context={moveContext} />
       </p>
+      <PinnedMoveNote />
       <CommentaryCredits credits={commentary.credits} />
       {commentary.providerModel ? (
         <span

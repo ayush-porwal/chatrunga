@@ -13,7 +13,9 @@ import {
   analysedInsightPayload,
   analysisLines,
   buildInsightPayload,
-  withMoveAnalysis
+  withMoveAnalysis,
+  withPreviousComments,
+  withToolLines
 } from "./review-facts";
 
 const cp = (value: number): EngineScore => ({ type: "cp", value });
@@ -246,5 +248,48 @@ describe("the payload from a move's own deep analysis", () => {
       ],
       threat: ["g5f7", "d8e7", "f7h8"]
     });
+  });
+
+  it("adds the lines the commentator's tools looked at after the analysis's, numbered on", () => {
+    const lines = analysisLines(analysis);
+    expect(withToolLines(lines, undefined)).toBe(lines);
+    const merged = withToolLines(lines, {
+      top: [{ multipv: 1, pv: ["c4f7", "e8f7"] }],
+      reply: [{ multipv: 1, pv: ["h7h6", "g5f7", "d8e7"] }]
+    });
+    expect(merged.top.at(-1)).toStrictEqual({
+      multipv: lines.top.length + 1,
+      pv: ["c4f7", "e8f7"]
+    });
+    expect(merged.reply.at(-1)).toStrictEqual({
+      multipv: lines.reply.length + 1,
+      pv: ["h7h6", "g5f7", "d8e7"]
+    });
+    expect(merged.threat).toStrictEqual(lines.threat);
+  });
+});
+
+describe("the story so far", () => {
+  const base = reviewInsightPayloadSchema.parse(
+    buildInsightPayload(move({ ply: 9, san: "Nf3" }), { userRating: 1500 })
+  );
+
+  it("sends the game's last three comments before the move, oldest first", () => {
+    const sent = withPreviousComments(base, [
+      { ply: 5, san: "Bc4", text: "Five." },
+      { ply: 10, san: "d4", text: "After the move: not sent." },
+      { ply: 4, san: "Nc6", text: "Four." },
+      { ply: 6, san: "Nf6", text: "Six." },
+      { ply: 2, san: "e5", text: "Two." },
+      { ply: 3, san: "--", text: "Not a move." }
+    ]);
+    expect(sent.previousComments).toStrictEqual([
+      { moveNumberSan: "2...", san: "Nc6", text: "Four." },
+      { moveNumberSan: "3.", san: "Bc4", text: "Five." },
+      { moveNumberSan: "3...", san: "Nf6", text: "Six." }
+    ]);
+    // The main process accepts it as sent.
+    expect(reviewInsightPayloadSchema.parse(sent).previousComments).toHaveLength(3);
+    expect(withPreviousComments(base, [])).toBe(base);
   });
 });

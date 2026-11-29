@@ -222,11 +222,15 @@ export type GenerateCommentaryInput = {
   payloads: ReviewInsightPayload[];
   /** Usage analytics correlation (which review, and whether Retry asked); optional. */
   context?: CommentaryRequestContext;
+  /** Cancels it through `commentary.cancelGenerate` (the user moved on); optional. */
+  requestId?: string;
 };
 
 export type GenerateCommentaryResult = {
   commentary: ReviewCommentary[];
   error: string | null;
+  /** It was cancelled before an answer was accepted. */
+  cancelled?: boolean;
 };
 
 export type ExplainPuzzleInput = {
@@ -247,6 +251,8 @@ export type ExplainBroadcastMoveInput = {
   requestId: string;
   /** The move's facts in the commentator's voice (the same payload Game review's coach gets). */
   payload: ReviewInsightPayload;
+  /** The move on the board: its engine searches go before other comments'. */
+  focus?: boolean;
 };
 
 export type ExplainBroadcastMoveResult = {
@@ -534,6 +540,7 @@ export type ChaturangaApi = {
     getOpenRouterConfig(): Promise<OpenRouterConfigSummary>;
     setOpenRouterConfig(input: SetOpenRouterConfigInput): Promise<OpenRouterConfigSummary>;
     generate(input: GenerateCommentaryInput): Promise<GenerateCommentaryResult>;
+    cancelGenerate(requestId: string): Promise<void>;
     /** Explains a finished puzzle (one grounded answer; never saved). */
     explainPuzzle(input: ExplainPuzzleInput): Promise<ExplainPuzzleResult>;
     cancelPuzzleExplanation(requestId: string): Promise<void>;

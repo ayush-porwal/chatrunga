@@ -768,6 +768,49 @@ export function analysisLines(analysis: CommentaryMoveAnalysis): CommentaryLines
 }
 
 /**
+ * `lines` with the lines the commentator's tools looked at from the move (`extra`, from main) after
+ * them, numbered on, so the moves the prose names from them link too.
+ */
+export function withToolLines(
+  lines: CommentaryLines,
+  extra: Pick<CommentaryLines, "top" | "reply"> | undefined
+): CommentaryLines {
+  if (!extra) return lines;
+  const after = (first: CommentaryLines["top"], more: CommentaryLines["top"]) => [
+    ...first,
+    ...more.map((line, index) => ({ multipv: first.length + index + 1, pv: [...line.pv] }))
+  ];
+  return { ...lines, top: after(lines.top, extra.top), reply: after(lines.reply, extra.reply) };
+}
+
+/** Comments sent with a move so a new one carries the story on (the payload keeps three). */
+const PREVIOUS_COMMENTS = 3;
+
+/** An earlier comment of the same game: the move it was about (by its ply) and its text. */
+export type PreviousComment = { ply: number; san: string; text: string };
+
+/**
+ * `payload` with the last comments written before its move (oldest first), so the commentary
+ * builds a narrative and doesn't repeat itself. Moves that aren't SAN are skipped.
+ */
+export function withPreviousComments(
+  payload: ReviewInsightPayload,
+  comments: readonly PreviousComment[]
+): ReviewInsightPayload {
+  const previous = comments
+    .filter((comment) => comment.ply < payload.game.ply && isSanToken(comment.san))
+    .sort((a, b) => a.ply - b.ply)
+    .slice(-PREVIOUS_COMMENTS)
+    .map((comment) => ({
+      moveNumberSan: moveNumberSanForPly(comment.ply),
+      san: comment.san,
+      text: comment.text.slice(0, 1600)
+    }))
+    .filter((comment) => comment.text.trim().length > 0);
+  return previous.length ? { ...payload, previousComments: previous } : payload;
+}
+
+/**
  * A broadcast's commentator: the game's context as the broadcast gives it (players, event, recent
  * moves, what came next) and the clocks, in place of a review's.
  */

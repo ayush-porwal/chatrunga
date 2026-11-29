@@ -6,12 +6,14 @@ import type { AnalysisLine, MoveReview } from "@chaturanga/shared/types/engine";
 import { nullMoveFen } from "@chaturanga/shared/chess/null-move";
 import {
   bareSquareOf,
+  referencePositions,
   resolveCommentaryMoves,
   reviewAnchorFor,
   tokenizeCommentary,
   withCommentaryLines,
   type CommentaryMoveContext,
   type CommentaryMoveToken,
+  type CommentarySegment,
   type CommentarySquareToken
 } from "./commentary-moves";
 
@@ -152,6 +154,24 @@ describe("tokenizeCommentary", () => {
     expect(segments.map((segment) => segment.text).join("")).toBe(prose);
   });
 
+  it("marks the squares a sentence names (shown in the square tone) apart from its moves", () => {
+    const prose =
+      "47. e7 leaves the pawn on e6 behind, out of reach of the rook on e2, and Re7 hits the e8 square.";
+    const segments = tokenizeCommentary(prose);
+    expect(
+      segments
+        .filter((segment) => segment.kind !== "text")
+        .map((segment) => [segment.kind, segment.text])
+    ).toStrictEqual([
+      ["move", "47. e7"],
+      ["square", "e6"],
+      ["square", "e2"],
+      ["move", "Re7"],
+      ["square", "e8"]
+    ]);
+    expect(segments.map((segment) => segment.text).join("")).toBe(prose);
+  });
+
   it("keeps a bare square after other words a move token (a pawn move when it resolves)", () => {
     const segments = tokenizeCommentary("Instead of h3, play d4 to free the e-file.");
     const moves = segments.filter(
@@ -161,6 +181,78 @@ describe("tokenizeCommentary", () => {
     expect(moves.map((token) => bareSquareOf(token))).toStrictEqual(["h3", "d4"]);
     expect(bareSquareOf({ san: "Nf3", plyHint: null })).toBeNull();
     expect(bareSquareOf({ san: "e4", plyHint: 1 })).toBeNull();
+  });
+});
+
+/** The file references among `segments`: their text and files. */
+function fileRefs(segments: readonly CommentarySegment[]) {
+  return segments.flatMap((segment) =>
+    segment.kind === "file" ? [{ text: segment.text, files: segment.files }] : []
+  );
+}
+
+describe("file references", () => {
+  it("reads files named as files, alone or listed, never a letter inside a word", () => {
+    const segments = tokenizeCommentary(
+      "Rooks on the open d-file and the a- and b-files; the a-, b- and c-files; h-files, not a data-file or a-pawn. Then Rd1 doubles."
+    );
+    expect(fileRefs(segments)).toStrictEqual([
+      { text: "d-file", files: ["d"] },
+      { text: "a- and b-files", files: ["a", "b"] },
+      { text: "a-, b- and c-files", files: ["a", "b", "c"] },
+      { text: "h-files", files: ["h"] }
+    ]);
+    // The text around them, and the moves after them, still read as before.
+    expect(segments.map((segment) => segment.text).join("")).toBe(
+      "Rooks on the open d-file and the a- and b-files; the a-, b- and c-files; h-files, not a data-file or a-pawn. Then Rd1 doubles."
+    );
+    expect(segments.filter((segment) => segment.kind === "move")).toMatchObject([
+      { san: "Rd1", index: 0 }
+    ]);
+  });
+});
+
+/** The position each square or file reference of `prose` shows, by its text. */
+function referenceFens(prose: string, ctx: CommentaryMoveContext) {
+  const segments = tokenizeCommentary(prose);
+  const positions = referencePositions(
+    segments,
+    resolveCommentaryMoves(segments, ctx),
+    ctx.move.fenAfter
+  );
+  return [...positions].map(([position, fen]) => [at(segments, position).text, fen]);
+}
+
+describe("referencePositions", () => {
+  it("shows a square after the move named before it in its sentence, along that move's line", () => {
+    const { ctx, move } = setup();
+    expect(referenceFens("After Nxd4 exd4 the pawn on d4 is strong.", ctx)).toStrictEqual([
+      ["d4", fenAfter(move.fenBefore, ["Nxd4", "exd4"])]
+    ]);
+  });
+
+  it("shows a square in a sentence without a move after the commented move", () => {
+    const { ctx, move } = setup();
+    expect(
+      referenceFens("Nxd4 exd4 was better. The knight on e5 is loose on the d-file.", ctx)
+    ).toStrictEqual([
+      ["e5", move.fenAfter],
+      ["d-file", move.fenAfter]
+    ]);
+  });
+
+  it("follows the line the move before it resolved to: an alternative, the game", () => {
+    const { ctx, move, nodes } = setup();
+    expect(
+      referenceFens("c3 would have kept the knight off d4, with the pawn on c3.", ctx)
+    ).toStrictEqual([
+      ["d4", fenAfter(move.fenBefore, ["c3"])],
+      ["c3", fenAfter(move.fenBefore, ["c3"])]
+    ]);
+    // A move number's period doesn't end the sentence.
+    expect(referenceFens("After 4. Nxe5 the knight on e5 hangs.", ctx)).toStrictEqual([
+      ["e5", nodes[6]?.fenAfter]
+    ]);
   });
 });
 

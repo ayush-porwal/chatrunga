@@ -37,14 +37,20 @@ import { disposeMaia3Evaluator, getMaia3Evaluator } from "../maia";
 import { withMaia3Fixture } from "../maia/model-path";
 import { gameFingerprint, lichessGameId } from "../db/game-fingerprint";
 import { detectLc0 } from "../engine/lc0-detect";
-import { getOpenRouterConfigStore } from "../commentary/openrouter-config";
+import { getOpenRouterConfigStore, openRouterAccess } from "../commentary/openrouter-config";
 import { getLichessService } from "../lichess";
 import { registerBroadcastIpc } from "../broadcasts";
 import { getChesscomService } from "../chesscom";
 import { getAccountRatings } from "../accounts";
 import { errorMessage, logger } from "../logger";
 import { updateService } from "../updater";
-import { runCommentaryAnalysis, runGameReview, runPositionAnalysis } from "./review-handler";
+import {
+  broadcastOracle,
+  reviewOracle,
+  runCommentaryAnalysis,
+  runGameReview,
+  runPositionAnalysis
+} from "./review-handler";
 import { missedBetween, readClocks, type ClockReading } from "../time-asleep";
 import { parseCommentaryRequestContext } from "@chaturanga/shared/schemas/telemetry";
 import { getTelemetry } from "../telemetry";
@@ -587,14 +593,13 @@ function registerGameDatabaseIpc(): void {
 }
 
 /**
- * OpenRouter BYOK bridge. The key is accepted once from the settings form,
- * encrypted by the main process, and never returned to the renderer. The coach (its prompts,
- * checks and payload schemas) loads with the first request, so the main bundle doesn't carry it.
+ * OpenRouter BYOK bridge. The key is accepted once from the settings form, encrypted by the main
+ * process, and never returned to the renderer. The coach (its prompts, checks, tools and payload
+ * schemas) loads with the first request, so the main bundle doesn't carry it.
  */
 function registerCommentaryIpc(): void {
   const coach = () => import("../commentary/openrouter-commentary");
-  // The tablebase's and opening statistics' facts, added before a payload is sent (loaded lazily,
-  // with the coach).
+  // The tablebase's and opening statistics' facts, added before a payload is sent (lazily).
   const references = () => import("../references");
   ipcMain.handle("commentary:getOpenRouterConfig", () => getOpenRouterConfigStore().get());
   ipcMain.handle("commentary:setOpenRouterConfig", (_event, value: unknown) => {
@@ -613,44 +618,7 @@ function registerCommentaryIpc(): void {
       apiKey: input.apiKey
     });
   });
-  ipcMain.handle("commentary:generate", async (_event, input: unknown) => {
-    const fields = isRecord(input) ? input : undefined;
-    const commentary = await coach();
-    const parsed = commentary.parseCommentaryPayloads(fields?.payloads);
-    const store = getOpenRouterConfigStore();
-    const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
-    const telemetry = getTelemetry();
-    const report = telemetry?.enabled
-      ? commentaryReporter(telemetry, parseCommentaryRequestContext(fields?.context), {
-          model: config.model,
-          detail: parsed[0]?.commentaryDetail ?? null
-        })
-      : undefined;
-    if (config.hasApiKey && !apiKey) {
-      if (report)
-        for (const payload of parsed)
-          commentary.reportUnsent(report, payload.game.ply, "unreadable_key");
-      return { commentary: [], error: commentary.UNREADABLE_API_KEY_ERROR };
-    }
-    const { payloads, credits } = apiKey
-      ? await (await references()).addReferenceFacts(parsed)
-      : { payloads: parsed, credits: [] };
-    const result = await commentary.generateOpenRouterCommentary(payloads, {
-      apiKey,
-      model: config.model,
-      report
-    });
-    // Each explanation carries the credit lines of the sources its facts came from.
-    const creditsByPly = new Map(
-      payloads.map((payload, index) => [payload.game.ply, credits[index]])
-    );
-    return {
-      ...result,
-      commentary: result.commentary.map((item) => withCredits(item, creditsByPly.get(item.ply)))
-    };
-  });
-  // On-demand requests (a finished puzzle's explanation, a broadcast move's commentary), each
-  // cancelled by its id when the user moves on.
+  // On-demand requests (a move's, a puzzle's, a broadcast move's), cancelled by id.
   const requests = new Map<string, AbortController>();
   const cancellable = async <T>(requestId: string, work: (signal: AbortSignal) => Promise<T>) => {
     // Registered before the coach loads, so a cancel sent meanwhile still reaches this request.
@@ -664,13 +632,56 @@ function registerCommentaryIpc(): void {
     }
   };
   const cancel = (requestId: unknown) => requests.get(asId(requestId, "request id"))?.abort();
+  ipcMain.handle("commentary:generate", async (_event, input: unknown) => {
+    const fields = isRecord(input) ? input : undefined;
+    const requestId = fields?.requestId === undefined ? null : asId(fields.requestId, "request id");
+    const generate = async (signal: AbortSignal | undefined) => {
+      const commentary = await coach();
+      const parsed = commentary.parseCommentaryPayloads(fields?.payloads);
+      const [config, apiKey] = await openRouterAccess();
+      const telemetry = getTelemetry();
+      const report = telemetry?.enabled
+        ? commentaryReporter(telemetry, parseCommentaryRequestContext(fields?.context), {
+            model: config.model,
+            detail: parsed[0]?.commentaryDetail ?? null
+          })
+        : undefined;
+      if (config.hasApiKey && !apiKey) {
+        if (report)
+          for (const payload of parsed)
+            commentary.reportUnsent(report, payload.game.ply, "unreadable_key");
+        return { commentary: [], error: commentary.UNREADABLE_API_KEY_ERROR };
+      }
+      const { payloads, credits } = apiKey
+        ? await (await references()).addReferenceFacts(parsed, signal)
+        : { payloads: parsed, credits: [] };
+      const result = await commentary.generateOpenRouterCommentary(payloads, {
+        apiKey,
+        model: config.model,
+        report,
+        engines: reviewOracle,
+        signal
+      });
+      // Each explanation carries the credit lines of the sources its facts came from.
+      const creditsByPly = new Map(
+        payloads.map((payload, index) => [payload.game.ply, credits[index]])
+      );
+      return {
+        ...result,
+        commentary: result.commentary.map((item) => withCredits(item, creditsByPly.get(item.ply)))
+      };
+    };
+    return requestId ? cancellable(requestId, generate) : generate(undefined);
+  });
+  ipcMain.handle("commentary:cancelGenerate", (_event, requestId: unknown) => {
+    cancel(requestId);
+  });
   ipcMain.handle("commentary:explainPuzzle", async (_event, input: unknown) => {
     const fields = asObject(input, "puzzle explanation");
     return cancellable(asId(fields.requestId, "request id"), async (signal) => {
       const commentary = await coach();
       const payload = commentary.parsePuzzleExplanationPayload(fields.payload);
-      const store = getOpenRouterConfigStore();
-      const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
+      const [config, apiKey] = await openRouterAccess();
       if (config.hasApiKey && !apiKey)
         return { explanation: null, error: commentary.UNREADABLE_API_KEY_ERROR };
       return commentary.explainPuzzleWithOpenRouter(payload, {
@@ -688,8 +699,7 @@ function registerCommentaryIpc(): void {
     return cancellable(asId(fields.requestId, "request id"), async (signal) => {
       const commentary = await coach();
       const parsed = commentary.parseCommentaryPayload(fields.payload);
-      const store = getOpenRouterConfigStore();
-      const [config, apiKey] = await Promise.all([store.get(), store.getApiKey()]);
+      const [config, apiKey] = await openRouterAccess();
       if (config.hasApiKey && !apiKey)
         return { commentary: null, error: commentary.UNREADABLE_API_KEY_ERROR };
       const enriched = apiKey
@@ -698,7 +708,7 @@ function registerCommentaryIpc(): void {
       if (signal.aborted) return { commentary: null, error: null, cancelled: true };
       const result = await commentary.explainBroadcastMoveWithOpenRouter(
         enriched?.payloads[0] ?? parsed,
-        { apiKey, model: config.model, signal }
+        { apiKey, model: config.model, signal, engines: broadcastOracle(fields.focus === true) }
       );
       return result.commentary
         ? { ...result, commentary: withCredits(result.commentary, enriched?.credits[0]) }

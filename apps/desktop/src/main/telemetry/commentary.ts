@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { CommentaryRequestContext } from "@chaturanga/shared/types/telemetry";
-import type { ChatMessage, CommentaryReport } from "../commentary/openrouter-commentary";
+import type { CommentaryReport, ReportedMessage } from "../commentary/openrouter-commentary";
 import { modelProperties } from "./properties";
 import type { TelemetryService } from "./service";
 
@@ -8,10 +8,18 @@ import type { TelemetryService } from "./service";
 const AI_PROVIDER = "openrouter";
 const AI_BASE_URL = "https://openrouter.ai/api/v1";
 
+/** Each request's span name by why it was made. */
+const SPAN_NAMES: Record<AttemptReport["reason"], string> = {
+  initial: "commentary",
+  tool_round: "commentary tool round",
+  validation_retry: "commentary validation retry",
+  claim_revision: "commentary claim revision"
+};
+
 type Totals = {
   requestId: string;
   /** The first attempt's prompt: the trace's input. */
-  input?: readonly ChatMessage[];
+  input?: readonly ReportedMessage[];
   promptTokens?: number;
   completionTokens?: number;
   costUsd?: number;
@@ -49,7 +57,10 @@ export function commentaryReporter(
   if (context?.trigger === "user_retry") telemetry.markActive("study");
 
   const recordAttempt = (totals: Totals, event: AttemptReport) => {
-    const answered = event.result === "accepted" || event.result === "validation_failed";
+    const answered =
+      event.result === "accepted" ||
+      event.result === "validation_failed" ||
+      event.result === "tool_calls";
     totals.input ??= event.request.messages;
     // An attempt that ran out of room before answering has no answer but was billed.
     if (answered || event.usage) addUsage(totals, event.usage);
@@ -62,7 +73,7 @@ export function commentaryReporter(
       result: event.result,
       $ai_trace_id: totals.requestId,
       $ai_span_id: randomUUID(),
-      $ai_span_name: event.reason === "initial" ? "commentary" : "commentary validation retry",
+      $ai_span_name: SPAN_NAMES[event.reason],
       $ai_provider: AI_PROVIDER,
       $ai_base_url: AI_BASE_URL,
       $ai_model: model.model,

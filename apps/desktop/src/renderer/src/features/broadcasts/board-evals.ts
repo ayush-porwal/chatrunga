@@ -101,10 +101,11 @@ export function useBoardEvals(fens: readonly string[], engineId: string | null):
 
 /**
  * The Boards tab's "Evaluations" switch: off by default (it runs an engine), and off for good
- * without one. The engine is the one Game review uses (settings), else the default.
+ * without one. The engine is Analysis's (the broadcast is watched on the analysis board), else the
+ * default.
  */
 export function useEvalEngine(): string | null {
   const engines = useEnginesQuery();
   const settings = useSettingsQuery();
-  return analysisEngineFor(engines.data, settings.data?.defaultEngineId ?? null);
+  return analysisEngineFor(engines.data, settings.data?.analysisEngineId ?? null);
 }

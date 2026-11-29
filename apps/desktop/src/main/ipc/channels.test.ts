@@ -52,6 +52,7 @@ describe("IPC channels", () => {
       [...requested].filter((channel) => channel.startsWith("commentary:")).sort()
     ).toStrictEqual([
       "commentary:cancelBroadcastMove",
+      "commentary:cancelGenerate",
       "commentary:cancelPuzzleExplanation",
       "commentary:explainBroadcastMove",
       "commentary:explainPuzzle",

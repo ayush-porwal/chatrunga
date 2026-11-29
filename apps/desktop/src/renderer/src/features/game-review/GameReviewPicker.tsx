@@ -33,6 +33,7 @@ import {
 import { LoadMoreGamesButton, RecentGamesFilter } from "../play/recent-games-controls";
 import { GAME_SEARCH_DEBOUNCE_MS, savedGameFacts, userSide } from "../play/recent-games";
 import {
+  offersCurrentGame,
   refreshGamesLabel,
   rememberedSource,
   savedGamesHidden,
@@ -109,7 +110,7 @@ export function GameReviewPicker({ onClose, onSelect, onImport }: GameReviewPick
   );
 }
 
-/** The game on the board as the pinned row, once its main line has a move (else null). */
+/** The game on the board as the pinned row, when it is offered ({@link offersCurrentGame}). */
 function useCurrentGame(): { game: LibraryRowGame; orientation: Color; moves: number } | null {
   const source = useGameStore((state) => state.source);
   const white = useGameStore((state) => state.headers.white ?? null);
@@ -118,7 +119,8 @@ function useCurrentGame(): { game: LibraryRowGame; orientation: Color; moves: nu
   const currentFen = useGameStore((state) => state.currentFen);
   const orientation = useGameStore((state) => state.orientation);
   const moves = useGameStore((state) => savedGameFacts(state).moves);
-  if (moves === 0) return null;
+  const offered = useGameStore(offersCurrentGame);
+  if (!offered) return null;
   return { game: { source, white, black, result, currentFen }, orientation, moves };
 }
 

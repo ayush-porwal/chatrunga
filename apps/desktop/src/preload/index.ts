@@ -211,6 +211,7 @@ const api: ChaturangaApi = {
     getOpenRouterConfig: () => ipcRenderer.invoke("commentary:getOpenRouterConfig"),
     setOpenRouterConfig: (input) => ipcRenderer.invoke("commentary:setOpenRouterConfig", input),
     generate: (input) => ipcRenderer.invoke("commentary:generate", input),
+    cancelGenerate: (requestId) => ipcRenderer.invoke("commentary:cancelGenerate", requestId),
     explainPuzzle: (input) => ipcRenderer.invoke("commentary:explainPuzzle", input),
     cancelPuzzleExplanation: (requestId) =>
       ipcRenderer.invoke("commentary:cancelPuzzleExplanation", requestId),

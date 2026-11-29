@@ -123,7 +123,7 @@ describe("generateOpenRouterCommentary", () => {
     expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
     expect(init?.headers).toMatchObject({ Authorization: "Bearer unit-test-key" });
     expect(init?.body).toContain("FACTS:");
-    expect(init?.body).toContain("The facts are the only source of truth");
+    expect(init?.body).toContain("The facts and the tool results are the only source of truth");
     expect(result.commentary).toStrictEqual([
       {
         ply: 1,
@@ -464,7 +464,7 @@ describe("explainBroadcastMoveWithOpenRouter", () => {
     });
     const init = fetchImpl.mock.calls[0][1];
     const body = JSON.parse(bodyText(init)) as { messages: { content: string }[] };
-    expect(body.messages[0].content).toContain("live broadcast");
+    expect(body.messages[0].content).toContain("live commentator on a chess broadcast");
     expect(body.messages[0].content).toContain("Third person");
     expect(body.messages[1].content).toContain("Commentate 3... a6 by Gukesh D");
     expect(sentSettings(init)).toStrictEqual(uncapped("openai/test-model"));
@@ -489,7 +489,9 @@ describe("explainBroadcastMoveWithOpenRouter", () => {
       fetchImpl
     });
     expect(fetchImpl.mock.calls[1][1]?.body).toContain("You wrote the move Bxc6");
-    expect(fetchImpl.mock.calls[1][1]?.body).toContain('{\\"body\\": \\"...\\"}');
+    expect(fetchImpl.mock.calls[1][1]?.body).toContain(
+      '{\\"prose\\": \\"...\\", \\"claims\\": [...]}'
+    );
     expect(retried.commentary?.prose).toContain("Ba4");
 
     const always = vi.fn().mockImplementation(async () => completion(bad));

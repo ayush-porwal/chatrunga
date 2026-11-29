@@ -31,7 +31,7 @@ describe("buildIdeaFacts", () => {
     expect(ideas!.reply?.facts[0]).toBe("takes the rook on f1, which Qd4 stopped defending");
     expect(
       ideas!.reply?.facts.some((fact) =>
-        fact.startsWith("reply line: over 2 plies Black wins a rook")
+        fact.startsWith("reply line: within one move Black wins a rook")
       )
     ).toBe(true);
     expect(ideas!.best?.san).toBe("Re1");
@@ -49,7 +49,7 @@ describe("buildIdeaFacts", () => {
       expect.arrayContaining([
         "gives check",
         "forks the rook on a8 and the king on e8",
-        "main line: over 3 plies White wins a rook for nothing",
+        "main line: within two moves White wins a rook for nothing",
         "sets up Nxa8 after Kd7, capturing the rook on a8"
       ])
     );
@@ -121,7 +121,7 @@ describe("position features", () => {
 
   it("summarizes material over a line", () => {
     expect(lineOutcome("4k3/8/8/3n4/4P3/8/8/4K3 w - - 0 1", ["e4d5"])).toBe(
-      "over 1 ply White wins a knight for nothing"
+      "within one move White wins a knight for nothing"
     );
     expect(describeBoard("not a fen")).toBeNull();
   });

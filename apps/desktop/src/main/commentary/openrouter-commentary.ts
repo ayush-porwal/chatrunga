@@ -4,11 +4,7 @@ import {
   type PuzzleInsightPayload
 } from "@chaturanga/shared/schemas/puzzle-insight";
 import {
-  answerShapeFor,
   buildRetryMessage,
-  buildUserMessage,
-  systemPromptFor,
-  validateProse,
   type CommentaryValidationFailure,
   type CommentaryValidationResult
 } from "@chaturanga/shared/llm/commentary";
@@ -23,16 +19,33 @@ import type {
   ReviewCommentary
 } from "@chaturanga/shared/types/engine";
 import { DEFAULT_COMMENTARY_MODEL } from "@chaturanga/shared/llm/models";
-import { isRecord } from "@chaturanga/shared/types/guards";
 import {
-  OPENROUTER_ENDPOINT,
-  completionHitTokenLimit,
-  completionText,
-  openRouterHeaders,
-  openRouterHttpFailure,
-  parseUsage,
-  type OpenRouterUsage
-} from "./openrouter-http";
+  AGENTIC_LIMITS,
+  runAgenticCommentary,
+  type AgenticLimits,
+  type AgenticResult,
+  type Ask,
+  type AttemptReason,
+  type CommentaryEngines
+} from "./agentic-commentary";
+import { CommentaryCancelledError } from "./engine-oracle";
+import {
+  CommentaryCancelled,
+  CommentaryFailure,
+  INVALID_ANSWER_ERROR,
+  TIMEOUT_ERROR,
+  TOOLS_REFUSED_ERROR,
+  ToolsUnsupported,
+  UNREACHABLE_ERROR,
+  markToolsUnsupported,
+  modelSupportsTools,
+  requestTurn,
+  type ChatMessage,
+  type CommentaryFailureCode,
+  type CommentaryUsage,
+  type Connection,
+  type FetchLike
+} from "./openrouter-chat";
 
 /**
  * The only limit on a request: it guards against a hung connection, not the model's thinking
@@ -40,8 +53,6 @@ import {
  * short note; a timed-out move can be retried.
  */
 const DEFAULT_TIMEOUT_MS = 120_000;
-
-type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 export type OpenRouterCommentaryOptions = {
   apiKey: string | null;
@@ -53,25 +64,18 @@ export type OpenRouterCommentaryOptions = {
   monotonic?: () => number;
   /** Told about each move's request, every HTTP attempt and the outcome (usage analytics). */
   report?: (event: CommentaryReport) => void;
+  /**
+   * The app's engines, for the commentator's tools and the claim checks (review and broadcast
+   * commentary). Absent: the commentary is written from the facts alone, as before.
+   */
+  engines?: CommentaryEngines | null;
+  /** Cancels the request (the user moved on). */
+  signal?: AbortSignal;
+  /** Overrides of the tool budget and time caps (tests). */
+  limits?: Partial<AgenticLimits>;
 };
 
-/** Why a move's commentary failed, as a code (messages are for the UI; codes for analytics). */
-export type CommentaryFailureCode =
-  | "no_api_key"
-  | "unreadable_key"
-  | "invalid_key"
-  | "insufficient_credits"
-  | "invalid_model"
-  | "rate_limited"
-  | "provider_error"
-  | "network"
-  | "timeout"
-  | "empty_response"
-  | "length_exhausted"
-  | "validation_failed";
-
-/** Token counts and cost as OpenRouter reported them; a field it didn't report stays unknown. */
-export type CommentaryUsage = OpenRouterUsage;
+export type { CommentaryFailureCode, CommentaryUsage } from "./openrouter-chat";
 
 /**
  * One logical request per move (`request`), each HTTP attempt it took (`attempt`: the first, and
@@ -83,9 +87,12 @@ export type CommentaryReport =
       type: "attempt";
       ply: number;
       attempt: number;
-      reason: "initial" | "validation_retry";
-      /** `accepted` / `validation_failed` for an answer that arrived; otherwise why it didn't. */
-      result: "accepted" | "validation_failed" | CommentaryFailureCode;
+      reason: AttemptReason;
+      /**
+       * `accepted` / `validation_failed` for an answer that arrived, `tool_calls` for a turn that
+       * asked the tools; otherwise why nothing arrived.
+       */
+      result: "accepted" | "validation_failed" | "tool_calls" | CommentaryFailureCode;
       httpStatus: number | null;
       latencyMs: number;
       /** Reported for an answer, and for an attempt that ran out of room before one (billed). */
@@ -94,7 +101,7 @@ export type CommentaryReport =
        * The request for usage analytics: the messages with player and engine names replaced
        * ({@link analyticsRedactor}), never the key.
        */
-      request: { messages: readonly ChatMessage[] };
+      request: { messages: readonly ReportedMessage[] };
       /** The model's answer, when one arrived (names replaced the same way). */
       output: string | null;
     }
@@ -114,6 +121,8 @@ export type OpenRouterCommentaryResult = {
   commentary: ReviewCommentary[];
   /** A safe, user-facing status; provider response bodies and secrets are never returned. */
   error: string | null;
+  /** `signal` cancelled it (nothing to show or count). */
+  cancelled?: boolean;
 };
 
 export const NO_API_KEY_ERROR =
@@ -121,38 +130,6 @@ export const NO_API_KEY_ERROR =
 /** A key is saved but can't be decrypted on this computer (keychain access denied, copied profile). */
 export const UNREADABLE_API_KEY_ERROR =
   "Your saved OpenRouter key couldn't be read on this computer. Add it again in Settings → Commentary.";
-const UNREACHABLE_ERROR = "OpenRouter couldn't be reached. Check your connection and try again.";
-const TIMEOUT_ERROR = "OpenRouter took too long to answer. Try again in a moment.";
-const EMPTY_ANSWER_ERROR = "The model returned an empty answer. Try again, or pick another model.";
-const LENGTH_EXHAUSTED_ERROR =
-  "The model ran out of room before answering. Try again, or pick another model.";
-const INVALID_ANSWER_ERROR =
-  "The model's answer didn't match the engine facts, even after a retry.";
-
-/**
- * A failure with a message that is safe to show. Provider response bodies and credential-bearing
- * errors are never passed through; anything else reads as {@link UNREACHABLE_ERROR}.
- */
-class CommentaryFailure extends Error {
-  constructor(
-    message: string,
-    readonly code: CommentaryFailureCode,
-    readonly httpStatus: number | null = null,
-    /** What a request that got no usable answer was still charged (thinking is billed). */
-    readonly usage: CommentaryUsage | null = null
-  ) {
-    super(message);
-  }
-}
-
-/** The caller cancelled the request (the user moved on); not a failure to show or count. */
-class CommentaryCancelled extends Error {}
-
-function httpFailure(status: number): CommentaryFailure {
-  const { message, code } = openRouterHttpFailure(status);
-  return new CommentaryFailure(message, code, status);
-}
-
 /**
  * Generate a grounded batch from OpenRouter in the main process.
  *
@@ -184,21 +161,25 @@ export async function generateOpenRouterCommentary(
     apiKey,
     model,
     fetchImpl: options.fetchImpl ?? fetch,
-    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    signal: options.signal
   };
   let error: string | null = null;
+  // Set by the workers (a closure the compiler doesn't follow).
+  const state = { cancelled: false };
   const results = await mapWithConcurrency(payloads, 3, async (payload) => {
     const ply = payload.game.ply;
     const startedAt = monotonic();
     const trace: AttemptTrace = { attempts: 0, firstAttemptValid: false };
+    const redact = analyticsRedactor(payload);
     report({ type: "request", ply });
     try {
-      const check = await generateOne(reviewTask(payload), connection, {
-        trace,
-        monotonic,
-        report
+      const result = await generateReview(payload, connection, {
+        instrumentation: { trace, monotonic, report },
+        engines: options.engines ?? null,
+        limits: options.limits,
+        now
       });
-      const result = accepted(payload, model, check);
       report({
         type: "outcome",
         ply,
@@ -206,10 +187,14 @@ export async function generateOpenRouterCommentary(
         code: null,
         ...trace,
         latencyMs: monotonic() - startedAt,
-        prose: analyticsRedactor(payload)(result.prose)
+        prose: redact(result.prose)
       });
-      return { ...result, generatedAt: now() };
+      return { ...accepted(payload, model, result), generatedAt: now() };
     } catch (failure) {
+      if (failure instanceof CommentaryCancelled) {
+        state.cancelled = true;
+        return null;
+      }
       const known = failure instanceof CommentaryFailure ? failure : null;
       error ??= known ? known.message : UNREACHABLE_ERROR;
       report({
@@ -224,7 +209,8 @@ export async function generateOpenRouterCommentary(
     }
   });
 
-  return { commentary: results.filter((item): item is ReviewCommentary => item !== null), error };
+  const commentary = results.filter((item): item is ReviewCommentary => item !== null);
+  return state.cancelled ? { commentary, error: null, cancelled: true } : { commentary, error };
 }
 
 /**
@@ -283,19 +269,13 @@ export function reportUnsent(
   });
 }
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+/**
+ * A request's message as usage analytics records it: plain text, names replaced; a tool turn as
+ * the calls it made, a tool's answer as its text.
+ */
+export type ReportedMessage = { role: ChatMessage["role"]; content: string };
 
 type AttemptTrace = { attempts: number; firstAttemptValid: boolean };
-
-/** Where and how one coach request goes: the account, the model, and its time limit. */
-type Connection = {
-  apiKey: string;
-  model: string;
-  fetchImpl: FetchLike;
-  timeoutMs: number;
-  /** Cancels the request (the caller moved on). */
-  signal?: AbortSignal;
-};
 
 type Instrumentation = {
   trace: AttemptTrace;
@@ -306,153 +286,169 @@ type Instrumentation = {
 function accepted(
   payload: ReviewInsightPayload,
   model: string,
-  check: Extract<CommentaryValidationResult, { ok: true }>
+  result: AgenticResult
 ): Omit<ReviewCommentary, "generatedAt"> {
   return {
     ply: payload.game.ply,
-    prose: check.prose,
-    ...(check.headline ? { headline: check.headline } : {}),
-    providerModel: model
+    prose: result.prose,
+    ...(result.headline ? { headline: result.headline } : {}),
+    providerModel: model,
+    ...(result.lines ? { lines: result.lines } : {})
+  };
+}
+
+/** A message for usage analytics (see {@link ReportedMessage}). */
+function reportedMessage(message: ChatMessage, redact: (text: string) => string): ReportedMessage {
+  if (message.role !== "assistant") return { role: message.role, content: redact(message.content) };
+  const calls = (message.tool_calls ?? []).map(
+    (call) => `${call.function.name}(${call.function.arguments})`
+  );
+  const text = [message.content ?? "", ...calls].filter(Boolean).join("\n");
+  return { role: "assistant", content: redact(text) };
+}
+
+/** What an answered attempt was: a turn of tool calls, or an answer and its check. */
+function attemptResult(turn: { toolCalls: unknown[] }, check: CommentaryValidationResult | null) {
+  if (check) return check.ok ? ("accepted" as const) : ("validation_failed" as const);
+  return turn.toolCalls.length ? ("tool_calls" as const) : ("accepted" as const);
+}
+
+/**
+ * Requests reported as attempts (latency, outcome, usage, the redacted messages and answer): the
+ * {@link Ask} the commentary runs with.
+ */
+function reportedAsk(
+  connection: Connection,
+  instrumentation: Instrumentation,
+  context: { ply: number; redact: (text: string) => string }
+): Ask {
+  const { trace, monotonic, report } = instrumentation;
+  const { ply, redact } = context;
+  return async (reason, messages, offer, validate) => {
+    trace.attempts += 1;
+    const startedAt = monotonic();
+    const base = {
+      type: "attempt" as const,
+      ply,
+      attempt: trace.attempts,
+      reason,
+      request: { messages: messages.map((message) => reportedMessage(message, redact)) }
+    };
+    try {
+      const turn = await requestTurn(connection, messages, offer);
+      const check = turn.toolCalls.length || !validate ? null : validate(turn.content ?? "");
+      if (check?.ok && trace.attempts === 1) trace.firstAttemptValid = true;
+      report({
+        ...base,
+        result: attemptResult(turn, check),
+        httpStatus: 200,
+        latencyMs: monotonic() - startedAt,
+        usage: turn.usage,
+        output: turn.content === null ? null : redact(turn.content)
+      });
+      return { turn, check };
+    } catch (error) {
+      if (error instanceof ToolsUnsupported) {
+        // Refused before any answer (the model can't take tools): asked again without them.
+        trace.attempts -= 1;
+      } else if (!(error instanceof CommentaryCancelled)) {
+        report({ ...base, ...failedAttempt(error), latencyMs: monotonic() - startedAt });
+      }
+      throw error;
+    }
+  };
+}
+
+/** A failed attempt's outcome fields (a failure's code, status and billed usage). */
+function failedAttempt(error: unknown) {
+  const known = error instanceof CommentaryFailure ? error : null;
+  return {
+    result: known?.code ?? ("network" as const),
+    httpStatus: known?.httpStatus ?? null,
+    usage: known?.usage ?? null,
+    output: null
   };
 }
 
 /**
- * One coach request: the system and user turns, how to check an answer against the facts, the
- * correction for the single retry, and how the analytics copy is redacted.
+ * One move's commentary in the payload's voice (Game review's coach, a broadcast's commentator):
+ * agentic-commentary.ts, under the comment's time cap. A cancel ends it as cancelled, the cap as a
+ * timeout.
+ */
+async function generateReview(
+  payload: ReviewInsightPayload,
+  connection: Connection,
+  run: {
+    instrumentation: Instrumentation;
+    engines: CommentaryEngines | null;
+    limits?: Partial<AgenticLimits>;
+    now: () => number;
+  }
+): Promise<AgenticResult> {
+  const totalMs = run.limits?.totalMs ?? AGENTIC_LIMITS.totalMs;
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), totalMs);
+  const signal = connection.signal
+    ? AbortSignal.any([connection.signal, deadline.signal])
+    : deadline.signal;
+  const timed: Connection = { ...connection, deadline: deadline.signal };
+  try {
+    return await runAgenticCommentary({
+      payload,
+      ask: reportedAsk(timed, run.instrumentation, {
+        ply: payload.game.ply,
+        redact: analyticsRedactor(payload)
+      }),
+      signal,
+      engines: run.engines,
+      supportsTools: () => modelSupportsTools(connection.model, connection.fetchImpl, signal),
+      onToolsRefused: () => markToolsUnsupported(connection.model),
+      now: run.now,
+      deadlineAt: run.now() + totalMs,
+      limits: run.limits
+    });
+  } catch (error) {
+    if (connection.signal?.aborted) throw new CommentaryCancelled();
+    if (error instanceof CommentaryCancelledError || deadline.signal.aborted)
+      throw new CommentaryFailure(TIMEOUT_ERROR, "timeout");
+    // Refused after the first request took them (that one falls back to answering without).
+    if (error instanceof ToolsUnsupported)
+      throw new CommentaryFailure(TOOLS_REFUSED_ERROR, "provider_error", error.httpStatus);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * One plain coach request (a puzzle's explanation): the system and user turns, how to check an
+ * answer against the facts and the correction for the single retry.
  */
 type CoachTask = {
-  ply: number;
   messages: ChatMessage[];
   validate: (raw: string) => CommentaryValidationResult;
   retryMessage: (failure: CommentaryValidationFailure) => string;
-  redact: (text: string) => string;
 };
-
-/** One move's commentary in the payload's voice (Game review's coach, a broadcast's commentator). */
-function reviewTask(payload: ReviewInsightPayload): CoachTask {
-  return {
-    ply: payload.game.ply,
-    messages: [
-      { role: "system", content: systemPromptFor(payload) },
-      { role: "user", content: buildUserMessage(payload) }
-    ],
-    validate: (raw) => validateProse(raw, payload),
-    retryMessage: (failure) => buildRetryMessage(failure, payload, answerShapeFor(payload)),
-    redact: analyticsRedactor(payload)
-  };
-}
 
 async function generateOne(
   task: CoachTask,
   connection: Connection,
   instrumentation: Instrumentation
 ): Promise<Extract<CommentaryValidationResult, { ok: true }>> {
-  const { trace, monotonic, report } = instrumentation;
-  const { ply, redact } = task;
-  /** One HTTP attempt, reported with its latency, outcome and (when known) usage. */
-  const attempt = async (reason: "initial" | "validation_retry", messages: ChatMessage[]) => {
-    trace.attempts += 1;
-    const startedAt = monotonic();
-    const reported = {
-      messages: messages.map((message) => ({
-        role: message.role,
-        content: redact(message.content)
-      }))
-    };
-    const base = {
-      type: "attempt" as const,
-      ply,
-      attempt: trace.attempts,
-      reason,
-      request: reported
-    };
-    try {
-      const answer = await requestCompletion(connection, messages);
-      const check = task.validate(answer.content);
-      report({
-        ...base,
-        result: check.ok ? "accepted" : "validation_failed",
-        httpStatus: 200,
-        latencyMs: monotonic() - startedAt,
-        usage: answer.usage,
-        output: redact(answer.content)
-      });
-      return { content: answer.content, check };
-    } catch (error) {
-      if (error instanceof CommentaryCancelled) throw error;
-      const known = error instanceof CommentaryFailure ? error : null;
-      report({
-        ...base,
-        result: known?.code ?? "network",
-        httpStatus: known?.httpStatus ?? null,
-        latencyMs: monotonic() - startedAt,
-        usage: known?.usage ?? null,
-        output: null
-      });
-      throw error;
-    }
-  };
-
-  const first = await attempt("initial", task.messages);
-  if (first.check.ok) {
-    trace.firstAttemptValid = true;
-    return first.check;
-  }
-
+  const ask = reportedAsk(connection, instrumentation, { ply: 0, redact: (text) => text });
+  const first = await ask("initial", task.messages, undefined, task.validate);
+  const firstCheck = first.check ?? task.validate(first.turn.content ?? "");
+  if (firstCheck.ok) return firstCheck;
   // One retry that tells the model exactly what was wrong with its answer.
   const retry: ChatMessage[] = [
     ...task.messages,
-    { role: "assistant", content: first.content },
-    { role: "user", content: task.retryMessage(first.check) }
+    { role: "assistant", content: first.turn.content ?? "" },
+    { role: "user", content: task.retryMessage(firstCheck) }
   ];
-  const second = await attempt("validation_retry", retry);
-  if (second.check.ok) return second.check;
+  const second = await ask("validation_retry", retry, undefined, task.validate);
+  const secondCheck = second.check ?? task.validate(second.turn.content ?? "");
+  if (secondCheck.ok) return secondCheck;
   throw new CommentaryFailure(INVALID_ANSWER_ERROR, "validation_failed");
-}
-
-async function requestCompletion(
-  { apiKey, model, fetchImpl, timeoutMs, signal }: Connection,
-  messages: readonly ChatMessage[]
-): Promise<{ content: string; usage: CommentaryUsage | null }> {
-  if (signal?.aborted) throw new CommentaryCancelled();
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  const cancel = () => controller.abort();
-  signal?.addEventListener("abort", cancel, { once: true });
-  try {
-    const response = await fetchImpl(OPENROUTER_ENDPOINT, {
-      method: "POST",
-      headers: openRouterHeaders(apiKey),
-      // No token limit, temperature or sampling settings: a thinking model (Claude Haiku 5.5
-      // thinks by default) thinks as long as it needs to, the prompt and the validator keep the
-      // answer short, and Haiku 5.5 rejects any temperature but 1. `exclude` only leaves the
-      // thinking text out of the response (it is still billed); models that don't reason ignore it.
-      body: JSON.stringify({ model, messages, reasoning: { exclude: true } }),
-      signal: controller.signal
-    });
-    if (!response.ok) throw httpFailure(response.status);
-    const body: unknown = await response.json();
-    const content = completionText(body);
-    const usage = parseUsage(isRecord(body) ? body.usage : undefined);
-    if (!content && completionHitTokenLimit(body)) {
-      // The model used its whole output limit (thinking) before any answer.
-      const status = response.status;
-      throw new CommentaryFailure(LENGTH_EXHAUSTED_ERROR, "length_exhausted", status, usage);
-    }
-    if (!content) {
-      throw new CommentaryFailure(EMPTY_ANSWER_ERROR, "empty_response", response.status);
-    }
-    return { content, usage };
-  } catch (error) {
-    if (signal?.aborted) throw new CommentaryCancelled();
-    // Not the caller's cancel, so the controller's other abort: the timeout.
-    if (controller.signal.aborted) throw new CommentaryFailure(TIMEOUT_ERROR, "timeout");
-    if (error instanceof CommentaryFailure) throw error;
-    throw new CommentaryFailure(UNREACHABLE_ERROR, "network");
-  } finally {
-    clearTimeout(timeout);
-    signal?.removeEventListener("abort", cancel);
-  }
 }
 
 async function mapWithConcurrency<T, R>(
@@ -485,22 +481,22 @@ export type PuzzleExplanationResult = {
   cancelled?: boolean;
 };
 
-type SingleRequestOptions = Omit<OpenRouterCommentaryOptions, "report"> & { signal?: AbortSignal };
+type SingleRequestOptions = Omit<OpenRouterCommentaryOptions, "report">;
 
 /** How one on-demand request ended: the accepted answer, a safe error to show, or cancelled. */
-type SingleOutcome =
-  | { ok: true; check: Extract<CommentaryValidationResult, { ok: true }>; model: string }
+type SingleOutcome<T> =
+  | { ok: true; answer: T; model: string }
   | { ok: false; error: string | null; cancelled?: boolean };
 
 /**
- * One on-demand coach request (a puzzle's explanation, a broadcast move's commentary): validated
- * against its facts, with the same single corrective retry as review commentary. `signal` cancels
- * it (the user moved on). Not reported to usage analytics.
+ * One on-demand coach request (a puzzle's explanation, a broadcast move's commentary): `work` with
+ * the connection, its answer validated against its facts. `signal` cancels it (the user moved on).
+ * Not reported to usage analytics.
  */
-async function requestOnce(
-  task: Omit<CoachTask, "ply" | "redact">,
-  options: SingleRequestOptions
-): Promise<SingleOutcome> {
+async function requestOnce<T>(
+  options: SingleRequestOptions,
+  work: (connection: Connection, instrumentation: Instrumentation) => Promise<T>
+): Promise<SingleOutcome<T>> {
   const apiKey = options.apiKey?.trim();
   if (!apiKey) return { ok: false, error: NO_API_KEY_ERROR };
   const model = options.model?.trim() || DEFAULT_COMMENTARY_MODEL;
@@ -517,12 +513,7 @@ async function requestOnce(
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       signal: options.signal
     };
-    const check = await generateOne(
-      { ...task, ply: 0, redact: (text) => text },
-      connection,
-      instrumentation
-    );
-    return { ok: true, check, model };
+    return { ok: true, answer: await work(connection, instrumentation), model };
   } catch (failure) {
     if (failure instanceof CommentaryCancelled) return { ok: false, error: null, cancelled: true };
     return {
@@ -533,7 +524,7 @@ async function requestOnce(
 }
 
 /** A failed or cancelled outcome as a result's error fields. */
-function unanswered(outcome: Extract<SingleOutcome, { ok: false }>) {
+function unanswered(outcome: { error: string | null; cancelled?: boolean }) {
   return { error: outcome.error, ...(outcome.cancelled ? { cancelled: true } : {}) };
 }
 
@@ -545,23 +536,23 @@ export async function explainPuzzleWithOpenRouter(
   payload: PuzzleInsightPayload,
   options: SingleRequestOptions
 ): Promise<PuzzleExplanationResult> {
-  const outcome = await requestOnce(
-    {
-      messages: [
-        { role: "system", content: PUZZLE_COACH_SYSTEM_PROMPT },
-        { role: "user", content: buildPuzzleUserMessage(payload) }
-      ],
-      validate: (raw) => validatePuzzleProse(raw, payload),
-      retryMessage: (failure) => buildRetryMessage(failure, payload)
-    },
-    options
+  const task: CoachTask = {
+    messages: [
+      { role: "system", content: PUZZLE_COACH_SYSTEM_PROMPT },
+      { role: "user", content: buildPuzzleUserMessage(payload) }
+    ],
+    validate: (raw) => validatePuzzleProse(raw, payload),
+    retryMessage: (failure) => buildRetryMessage(failure, payload)
+  };
+  const outcome = await requestOnce(options, (connection, instrumentation) =>
+    generateOne(task, connection, instrumentation)
   );
   if (!outcome.ok) return { explanation: null, ...unanswered(outcome) };
-  const { check, model } = outcome;
+  const { answer, model } = outcome;
   return {
     explanation: {
-      prose: check.prose,
-      ...(check.headline ? { headline: check.headline } : {}),
+      prose: answer.prose,
+      ...(answer.headline ? { headline: answer.headline } : {}),
       providerModel: model,
       generatedAt: (options.now ?? Date.now)()
     },
@@ -577,22 +568,30 @@ export type BroadcastMoveCommentaryResult = {
 };
 
 /**
- * Commentates one move of a followed broadcast game: the same facts, prompt rules and checks as
- * Game review's coach, in the commentator's voice (`payload.voice`). `signal` cancels it (a newer
- * move arrived, the follow ended).
+ * Commentates one move of a followed broadcast game: the same facts, prompt rules, tools and checks
+ * as Game review's coach, in the commentator's voice (`payload.voice`). `signal` cancels it (a
+ * newer move arrived, the follow ended).
  */
 export async function explainBroadcastMoveWithOpenRouter(
   payload: ReviewInsightPayload,
   options: SingleRequestOptions
 ): Promise<BroadcastMoveCommentaryResult> {
-  const { messages, validate, retryMessage } = reviewTask(payload);
-  const outcome = await requestOnce({ messages, validate, retryMessage }, options);
+  const outcome = await requestOnce(options, (connection, instrumentation) =>
+    generateReview(payload, connection, {
+      instrumentation,
+      engines: options.engines ?? null,
+      limits: options.limits,
+      now: options.now ?? Date.now
+    })
+  );
   if (!outcome.ok) return { commentary: null, ...unanswered(outcome) };
+  const { answer, model } = outcome;
   return {
     commentary: {
-      prose: outcome.check.prose,
-      providerModel: outcome.model,
-      generatedAt: (options.now ?? Date.now)()
+      prose: answer.prose,
+      providerModel: model,
+      generatedAt: (options.now ?? Date.now)(),
+      ...(answer.lines ? { lines: answer.lines } : {})
     },
     error: null
   };

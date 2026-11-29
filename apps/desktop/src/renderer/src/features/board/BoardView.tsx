@@ -50,6 +50,7 @@ import {
   PIECE_MOVE_MS,
   RAPID_STEP_MS,
   fadeInSquares,
+  setPreviewPosition,
   isRapidNavigation,
   isSingleStep,
   usePrefersReducedMotion
@@ -58,6 +59,13 @@ import { uciSquares } from "@chaturanga/shared/chess/square";
 import { isMaiaEngine } from "../play/engine-game";
 import { userSide } from "../analysis/post-game";
 import { useYourSide } from "../profile/YourAvatar";
+import {
+  previewAttributes,
+  previewLastMove,
+  previewShapes,
+  unpinBoardPreview,
+  useShownBoardPreview
+} from "../game-review/board-preview";
 
 /** How long a puzzle right/wrong flash stays on its squares (matches the CSS keyframes). */
 const FLASH_MS = 900;
@@ -117,6 +125,10 @@ export function BoardView() {
   );
   const status = useMemo(() => statusForFen(currentFen), [currentFen]);
   const animationEnabled = appearance.boardAnimation && !reducedMotion;
+  // A move or square the commentary names, while hovered or focused, or a move clicked there
+  // (played, until clicked again): the board only shows it (no moves, no drawings, no sound). On the
+  // analysis board only, never while playing a match or solving a puzzle.
+  const preview = useShownBoardPreview(currentFen, mode !== "puzzle" && !isMatchMode(mode));
 
   /** Chessground premove requires movable.color to stay on the human's pieces while waiting (e.g. vs engine). */
   const movablePieceColor = useMemo<"white" | "black" | undefined>(() => {
@@ -159,6 +171,7 @@ export function BoardView() {
   );
 
   const autoShapes = useMemo<DrawShape[]>(() => {
+    if (preview) return previewShapes(preview);
     if (liveShapes.length) return liveShapes;
     // Only completed moves draw arrows (never the live lines of the move being searched, which
     // change several times a second and made the board flicker).
@@ -168,7 +181,7 @@ export function BoardView() {
     if (!reviewMove) return NO_SHAPES;
     // The review's arrows, pale, under the same engine arrows settings as Game review's board.
     return reviewMoveShapes(reviewMove, { bestMoveArrow: showBestArrow, planArrows, pale: true });
-  }, [liveShapes, reviewMoves, currentNode, showBestArrow, planArrows]);
+  }, [preview, liveShapes, reviewMoves, currentNode, showBestArrow, planArrows]);
 
   // Chessground owns its DOM and keeps it sized itself (its own ResizeObserver repositions pieces
   // on resize) — rebuilding the board on every resize frame is what used to flicker.
@@ -213,7 +226,6 @@ export function BoardView() {
   useCgBoardBackground(elementRef, squareBackground, squareColors);
   useBoardPolish(elementRef);
 
-  // Custom square classes: puzzle right/wrong flashes.
   const [flash, setFlash] = useState<{
     squares: Key[];
     kind: "correct" | "wrong";
@@ -227,6 +239,7 @@ export function BoardView() {
     const timer = window.setTimeout(() => setFlash(null), FLASH_MS);
     return () => window.clearTimeout(timer);
   }, [flash]);
+  // Custom square classes: puzzle right/wrong flashes.
   const customHighlights = useMemo(() => {
     const custom = new Map<Key, string>();
     if (flash) for (const square of flash.squares) custom.set(square, `cg-flash-${flash.kind}`);
@@ -320,20 +333,53 @@ export function BoardView() {
     fen: "",
     at: 0
   });
+  // A preview on the board: going into, between and out of previews slides slowly, retargeting a
+  // slide still running.
+  const previewShownRef = useRef(false);
   useEffect(() => {
     const ground = groundRef.current;
     if (!ground) return;
+    const afterPreview = previewShownRef.current;
+    previewShownRef.current = Boolean(preview);
+    const lastMove = lastMoveOf(bestLine ? bestLineStep(bestLine) : currentNode);
+    if (preview) {
+      const shown = statusForFen(preview.fen);
+      ground.cancelMove();
+      ground.selectSquare(null);
+      setPreviewPosition(
+        ground,
+        {
+          fen: preview.fen,
+          orientation,
+          turnColor: shown.turn,
+          check: shown.isCheck,
+          lastMove: previewLastMove(preview) ?? undefined
+        },
+        animationEnabled
+      );
+      return;
+    }
     const previous = lastPositionRef.current;
     const positionChanged = previous.fen !== currentFen || previous.nodeId !== currentNodeId;
     const now = performance.now();
+    if (positionChanged)
+      lastPositionRef.current = { nodeId: currentNodeId, fen: currentFen, at: now };
+    if (afterPreview) {
+      const config = {
+        fen: currentFen,
+        orientation,
+        turnColor: status.turn,
+        check: status.isCheck
+      };
+      setPreviewPosition(ground, { ...config, lastMove }, animationEnabled);
+      return;
+    }
     const animate =
       animationEnabled &&
       positionChanged &&
       isSingleStep(useGameStore.getState().moveTree, previous.nodeId, currentNodeId) &&
       now - previous.at > RAPID_STEP_MS &&
       !isRapidNavigation(now);
-    if (positionChanged)
-      lastPositionRef.current = { nodeId: currentNodeId, fen: currentFen, at: now };
     // Snapping mid-slide: drop the running slide so pieces land on the new position at once.
     if (!animate) ground.state.animation.current = undefined;
     ground.set({
@@ -342,7 +388,7 @@ export function BoardView() {
       animation: { enabled: animate, duration: PIECE_MOVE_MS },
       turnColor: status.turn,
       check: status.isCheck,
-      lastMove: lastMoveOf(bestLine ? bestLineStep(bestLine) : currentNode)
+      lastMove
     });
     if (positionChanged && !isRapidNavigation(now)) {
       // Chessground paints on its next frame; fade the fresh highlights in right after.
@@ -357,6 +403,7 @@ export function BoardView() {
     currentNode,
     currentNodeId,
     orientation,
+    preview,
     status.isCheck,
     status.turn
   ]);
@@ -364,17 +411,19 @@ export function BoardView() {
   // Interaction: who may move, legal destinations, premoves and the move handler.
   // Legal moves depend on the position only: computed once per FEN, not again whenever the move
   // handler or an appearance option changes.
+  // Nothing moves while a preview shows.
   const legalDests = useMemo(() => legalDestsForFen(currentFen), [currentFen]);
+  const pieceColor = preview ? undefined : movablePieceColor;
   useEffect(() => {
     groundRef.current?.set({
       premovable: {
-        enabled: Boolean(movablePieceColor),
+        enabled: Boolean(pieceColor),
         showDests: appearance.showLegalMoves,
         castle: true
       },
       movable: {
-        color: movablePieceColor,
-        dests: legalDests,
+        color: pieceColor,
+        dests: pieceColor ? legalDests : NO_DESTS,
         showDests: appearance.showLegalMoves,
         free: false,
         rookCastle: true,
@@ -394,15 +443,10 @@ export function BoardView() {
         }
       }
     });
-  }, [
-    appearance.showLegalMoves,
-    handleBoardMove,
-    legalDests,
-    movablePieceColor,
-    setPendingPromotion
-  ]);
+  }, [appearance.showLegalMoves, handleBoardMove, legalDests, pieceColor, setPendingPromotion]);
 
-  // Drawn annotations (per node) and review arrows.
+  // Drawn annotations (per node) and review arrows; a preview shows only its own arrow.
+  const drawnNode = preview ? undefined : currentNode;
   useEffect(() => {
     groundRef.current?.set({
       drawable: {
@@ -410,17 +454,18 @@ export function BoardView() {
         visible: true,
         defaultSnapToValidMove: true,
         shapes: shapesFromAnnotations(
-          currentNode?.arrows ?? NO_ARROWS,
-          currentNode?.highlights ?? NO_HIGHLIGHTS
+          drawnNode?.arrows ?? NO_ARROWS,
+          drawnNode?.highlights ?? NO_HIGHLIGHTS
         ),
         autoShapes,
-        // Drawings belong to a game move (a BEST line's position isn't one: they aren't kept).
+        // Drawings belong to a game move (a BEST line's or a preview's position isn't one: they
+        // aren't kept).
         onChange: (newShapes) => {
-          if (currentNode) setNodeAnnotations(currentNode.id, annotationsFromShapes(newShapes));
+          if (drawnNode) setNodeAnnotations(drawnNode.id, annotationsFromShapes(newShapes));
         }
       }
     });
-  }, [autoShapes, currentNode, setNodeAnnotations]);
+  }, [autoShapes, drawnNode, setNodeAnnotations]);
 
   useEffect(() => {
     const ground = groundRef.current;
@@ -539,8 +584,13 @@ export function BoardView() {
       top={playerRow(players.top, "top", players.hint)}
       bottom={playerRow(players.bottom, "bottom")}
     >
-      {/* Its own stacking context: Chessground's layers and the move mark stack within the board. */}
-      <div className="relative isolate h-full w-full">
+      {/* Its own stacking context: Chessground's layers and the move mark stack within the board. A
+          press on it while a clicked commentary move shows puts the board back. */}
+      <div
+        className="relative isolate h-full w-full"
+        onPointerDownCapture={preview?.kind === "played" ? unpinBoardPreview : undefined}
+        {...previewAttributes(preview)}
+      >
         {/*
           Chessground mutates the mount node’s classList (cg-wrap, orientation-*, manipulable).
           Keeping those classes in React-controlled className prevents reconciliation from stripping them,
@@ -555,7 +605,7 @@ export function BoardView() {
             orientation === "white" ? "orientation-white" : "orientation-black"
           )}
         />
-        <BoardMoveMarkBadge mark={moveMark} orientation={orientation} />
+        <BoardMoveMarkBadge mark={preview ? null : moveMark} orientation={orientation} />
       </div>
     </BoardStage>
   );
@@ -639,5 +689,6 @@ function lastMoveOf(node: Pick<MoveNode, "uci"> | undefined): Key[] | undefined 
 }
 
 const NO_SHAPES: DrawShape[] = [];
+const NO_DESTS: Map<Key, Key[]> = new Map();
 const NO_ARROWS: BoardArrow[] = [];
 const NO_HIGHLIGHTS: BoardHighlight[] = [];

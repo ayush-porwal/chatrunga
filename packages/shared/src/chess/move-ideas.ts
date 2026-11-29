@@ -360,7 +360,7 @@ function materialList(roles: readonly Role[]): string {
   );
 }
 
-/** Material swing over the first plies of a line, e.g. "over 4 plies Black wins a rook for a knight". */
+/** Material swing over the first moves of a line, e.g. "within two moves Black wins a rook for a knight". */
 export function lineOutcome(fen: string, pv: readonly string[], maxPlies = 8): string | null {
   try {
     const { pos, plies, won } = playLine(fen, pv, maxPlies);
@@ -404,18 +404,20 @@ function playLine(
 function tradeOutcome(won: Record<Color, Role[]>, plies: number, mate: string): string {
   const points = (roles: Role[]) => roles.reduce((sum, r) => sum + PIECE_POINTS[r], 0);
   const net = points(won.white) - points(won.black);
-  const span = `${plies} ${plies === 1 ? "ply" : "plies"}`;
+  // In moves, as players count them (a move each), never in plies.
+  const moves = Math.ceil(plies / 2);
+  const span = `${COUNT_WORD[moves] === "a" ? "one" : (COUNT_WORD[moves] ?? moves)} move${moves === 1 ? "" : "s"}`;
   const simple = won.white.length + won.black.length <= 3;
   if (net === 0) {
     return simple
-      ? `over ${span} the material trades evenly (${materialList(won.white)} for ${materialList(won.black)})${mate}`
-      : `over ${span} the trades leave material level${mate}`;
+      ? `within ${span} the material trades evenly (${materialList(won.white)} for ${materialList(won.black)})${mate}`
+      : `within ${span} the trades leave material level${mate}`;
   }
   const winner: Color = net > 0 ? "white" : "black";
   const margin = Math.abs(net);
   return simple
-    ? `over ${span} ${sideName(winner)} wins ${materialList(won[winner])} for ${materialList(won[opposite(winner)])}${mate}`
-    : `over ${span} of trades ${sideName(winner)} comes out ${margin} point${margin === 1 ? "" : "s"} of material ahead${mate}`;
+    ? `within ${span} ${sideName(winner)} wins ${materialList(won[winner])} for ${materialList(won[opposite(winner)])}${mate}`
+    : `within ${span} of trades ${sideName(winner)} comes out ${margin} point${margin === 1 ? "" : "s"} of material ahead${mate}`;
 }
 
 /** What the opponent's best reply exploits in the played move. */

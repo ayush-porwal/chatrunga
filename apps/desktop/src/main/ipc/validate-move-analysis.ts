@@ -12,5 +12,12 @@ export function parseAnalyseMoveForCommentaryInput(value: unknown): AnalyseMoveF
   const playedUci = asString(input.playedUci, "commentary analysis move", 5);
   if (!UCI_MOVE.test(playedUci) || !fenAfterUci(fenBefore, playedUci))
     fail("commentary analysis", `"${playedUci}" is not a legal move there`);
-  return { requestId: asId(input.requestId, "request id"), fenBefore, playedUci };
+  if (input.engine !== undefined && input.engine !== "review" && input.engine !== "analysis")
+    fail("commentary analysis", "unknown engine setting");
+  return {
+    requestId: asId(input.requestId, "request id"),
+    fenBefore,
+    playedUci,
+    ...(input.engine ? { engine: input.engine } : {})
+  };
 }
