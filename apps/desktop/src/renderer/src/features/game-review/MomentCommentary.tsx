@@ -1,16 +1,11 @@
-import { createContext, useCallback, useContext, useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { RefreshCw } from "lucide-react";
 import type { MoveReview } from "@chaturanga/shared/types/engine";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGameStore } from "../../stores/game-store";
-import {
-  withCommentaryLines,
-  type CommentaryMoveContext,
-  type MoveNavigationTarget
-} from "./commentary-moves";
+import { withCommentaryLines, type CommentaryMoveContext } from "./commentary-moves";
 import { CommentaryProse } from "./CommentaryProse";
-import { playCoachLine } from "./useReviewPanelAnchor";
 import type { CommentaryDetail } from "./review-utils";
 import { useGameReviewCommentary } from "./useGameReviewCommentary";
 
@@ -35,8 +30,8 @@ export function useCardCommentary(): CardCommentaryOptions | null {
 
 /**
  * A card's expanded body: the same commentary the Commentary tab shows for `move`, from the same
- * source and per-ply cache (asked for once when it isn't cached yet). Its links play their line
- * as the Commentary tab's do: a scratch line, the game staying on the moment's move.
+ * source and per-ply cache (asked for once when it isn't cached yet). Its links show their move on
+ * the board as the Commentary tab's do, the game staying on the moment's move.
  */
 export function MomentCommentary({
   move,
@@ -55,10 +50,6 @@ export function MomentCommentary({
     () => ({ move: withCommentaryLines(move, lines), moves, moveTree }),
     [lines, move, moveTree, moves]
   );
-  const onGoToLine = useCallback(
-    (target: MoveNavigationTarget) => playCoachLine(move.nodeId, target),
-    [move.nodeId]
-  );
 
   if (result.status === "ready" && result.commentary) {
     const { headline, prose } = result.commentary;
@@ -66,11 +57,11 @@ export function MomentCommentary({
       <div className="grid animate-fade-in gap-1.5" aria-label="Commentary" role="region">
         {headline ? (
           <p className="font-serif text-sm font-semibold leading-6 text-fg">
-            <CommentaryProse prose={headline} context={context} onGoToLine={onGoToLine} />
+            <CommentaryProse prose={headline} context={context} />
           </p>
         ) : null}
         <p className="font-serif text-sm leading-6 text-fg-secondary">
-          <CommentaryProse prose={prose} context={context} onGoToLine={onGoToLine} />
+          <CommentaryProse prose={prose} context={context} />
         </p>
       </div>
     );

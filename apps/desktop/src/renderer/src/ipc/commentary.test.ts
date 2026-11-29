@@ -17,6 +17,30 @@ describe("renderer commentary bridge", () => {
     expect(generate).toHaveBeenCalledWith({ payloads: [] });
   });
 
+  it("cancels the request in main by its id when the signal aborts", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    const generate = vi.fn(
+      (_input: { requestId?: string }) => new Promise((resolve) => (finish = resolve))
+    );
+    const cancelGenerate = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("window", { chaturanga: { commentary: { generate, cancelGenerate } } });
+    const controller = new AbortController();
+
+    const pending = requestRendererCommentary({ payloads: [] }, controller.signal);
+    const requestId = generate.mock.calls[0]?.[0].requestId;
+    expect(requestId).toStrictEqual(expect.any(String));
+    controller.abort();
+    expect(cancelGenerate).toHaveBeenCalledWith(requestId);
+    finish({ commentary: [], error: null, cancelled: true });
+    await expect(pending).resolves.toStrictEqual({ commentary: [], error: null, cancelled: true });
+
+    // Already cancelled: nothing is asked.
+    await expect(
+      requestRendererCommentary({ payloads: [] }, controller.signal)
+    ).resolves.toStrictEqual({ commentary: [], error: null, cancelled: true });
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
+
   it("turns a renderer/IPC failure into a safe message", () => {
     const message = rendererCommentaryError(new Error("request failed with unit-test-secret"));
     expect(message).toBe("Commentary couldn't be requested. Try again in a moment.");

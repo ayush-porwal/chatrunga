@@ -2,6 +2,7 @@ import type {
   AnalyseMoveForCommentaryInput,
   AnalysePositionsInput,
   AnalysePositionsResult,
+  CommentaryEngineSetting,
   CommentaryMoveAnalysis,
   EngineConfig,
   GameReview,
@@ -265,7 +266,12 @@ export async function runCommentaryAnalysis(
     moveAnalysisRuns ??= Promise.resolve(new module.MoveAnalysisRuns());
     const runs = await moveAnalysisRuns;
     const settings = settingsRepository.getAll();
-    const engines = module.commentaryEnginesFor(listAllEngines(), settings, getMaia3Evaluator());
+    const engines = module.commentaryEnginesFor(
+      listAllEngines(),
+      settings,
+      getMaia3Evaluator(),
+      input.engine
+    );
     if (!engines) throw new Error("No engine is installed to analyse the move.");
     return await runs.run({
       ...input,
@@ -282,3 +288,44 @@ export async function runCommentaryAnalysis(
     engineManager.clearReviewCancellation(requestId);
   }
 }
+
+/**
+ * The app's engines for one AI comment's tools and claim checks (commentary/engine-oracle.ts):
+ * the commentary analysis's engines (Settings → AI, and `setting`'s engine: Game review's or
+ * Analysis's), every search at least
+ * depth 30 with a 30 s cutoff, Threads / Hash of Settings → Engines, and the reference lookups
+ * (online ones only when Settings → AI allows them). Null without an evaluation engine. `signal`
+ * stops it (a cancel or the comment's time cap). Its code loads with the first comment.
+ */
+async function commentaryEngineOracle(
+  signal: AbortSignal,
+  setting: CommentaryEngineSetting
+): Promise<import("../commentary/engine-oracle").EngineOracle | null> {
+  const [{ createEngineOracle }, { commentaryEnginesFor }, { referenceLookups }] =
+    await Promise.all([
+      import("../commentary/engine-oracle"),
+      import("../engine/move-analysis"),
+      import("../references")
+    ]);
+  const settings = settingsRepository.getAll();
+  const engines = commentaryEnginesFor(listAllEngines(), settings, getMaia3Evaluator(), setting);
+  if (!engines) return null;
+  const { threads, hashMb } = engineResourceOptions(settings);
+  return createEngineOracle({
+    engine: engines.primary,
+    maia: engines.maia,
+    references: await referenceLookups(),
+    search: { depth: settings.commentaryDepth, moveTimeMs: settings.commentaryTimeSec * 1000 },
+    resources: { threads, hashMb },
+    signal
+  });
+}
+
+/**
+ * The commentary engines by whose setting picks the evaluation engine: Game review's coach, or a
+ * broadcast's commentator (watched on the analysis board: Analysis's engine).
+ */
+export const commentaryOracles = {
+  review: (signal: AbortSignal) => commentaryEngineOracle(signal, "review"),
+  analysis: (signal: AbortSignal) => commentaryEngineOracle(signal, "analysis")
+};

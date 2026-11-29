@@ -14,15 +14,6 @@ import type { VariationAnchor } from "./MoveLinks";
 import { moveLabel, numberedLine } from "./review-utils";
 import { playScratchLine } from "./scratch-moves";
 
-/**
- * A coach's line clicked from the text about `originNodeId` (the Commentary or Engine tab, a key
- * moment's card): the game moves it follows are gone to, the rest is a scratch line, never saved,
- * with the panels staying on that move.
- */
-export function playCoachLine(originNodeId: string, target: MoveNavigationTarget): void {
-  playScratchLine(originNodeId, target.startNodeId, target.moves);
-}
-
 /** "6… Nf6" for the game move a scratch line hangs off ("the start" before the first move). */
 function scratchAnchorLabel(moveTree: readonly MoveNode[], anchorNodeId: string): string {
   const node = moveTree.find((item) => item.id === anchorNodeId);
@@ -32,7 +23,9 @@ function scratchAnchorLabel(moveTree: readonly MoveNode[], anchorNodeId: string)
 /**
  * The reviewed move the text panels (commentary, engine evidence) explain, and the links from
  * them. On an unreviewed variation they stay on the nearest reviewed ancestor; on a scratch line,
- * on the move it was started from. A link clicked plays its line as a scratch line.
+ * on the move it was started from. An engine line's move clicked (`goToLine`) plays its line as a
+ * scratch line, never saved, the panels staying on that move (the commentary's moves only show on
+ * the board).
  */
 export function useReviewPanelAnchor({
   moveTree,
@@ -88,7 +81,8 @@ export function useReviewPanelAnchor({
   );
   const panelNodeId = panelMove?.nodeId ?? null;
   const goToLine = useCallback(
-    (target: MoveNavigationTarget) => playCoachLine(panelNodeId ?? target.startNodeId, target),
+    (target: MoveNavigationTarget) =>
+      playScratchLine(panelNodeId ?? target.startNodeId, target.startNodeId, target.moves),
     [panelNodeId]
   );
   return { panelMove, panelParentId, variationAnchor, moveContext, goToLine };

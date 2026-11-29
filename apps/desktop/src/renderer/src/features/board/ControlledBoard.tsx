@@ -24,6 +24,7 @@ import {
   fadeInSquares,
   isOneMoveApart,
   isRapidNavigation,
+  setPreviewPosition,
   usePrefersReducedMotion
 } from "./board-motion";
 import {
@@ -67,6 +68,11 @@ export type ControlledBoardProps = {
   allowMove?: (uci: string) => boolean;
   /** Highlights the king in check; defaults to whether the side to move in `fen` is in check. */
   check?: boolean;
+  /**
+   * `fen` is a commentary preview's position: going into, between and out of previews slides
+   * slowly (setPreviewPosition).
+   */
+  previewing?: boolean;
   className?: string;
 };
 
@@ -102,11 +108,12 @@ export function ControlledBoard({
   onMove,
   allowMove,
   check,
+  previewing = false,
   className
 }: ControlledBoardProps) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const groundRef = useRef<Api | null>(null);
-  const lastPositionRef = useRef({ fen: "", at: 0 });
+  const lastPositionRef = useRef({ fen: "", at: 0, previewing: false });
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const { appearance, squareBackground, squareColors, pieceClassName } = useBoardAppearance();
   const reducedMotion = usePrefersReducedMotion();
@@ -234,13 +241,23 @@ export function ControlledBoard({
     const now = performance.now();
     const previous = lastPositionRef.current;
     const changed = previous.fen !== fen;
+    const lastMove: Key[] | undefined = lastFrom && lastTo ? [lastFrom, lastTo] : undefined;
+    if (previewing || previous.previewing) {
+      lastPositionRef.current = { fen, at: now, previewing };
+      setPreviewPosition(
+        ground,
+        { fen, orientation, turnColor: status.turn, check: showsCheck, lastMove },
+        animationEnabled
+      );
+      return;
+    }
     const animate =
       animationEnabled &&
       changed &&
       now - previous.at > RAPID_STEP_MS &&
       !isRapidNavigation(now) &&
       isOneMoveApart(previous.fen, fen);
-    if (changed) lastPositionRef.current = { fen, at: now };
+    if (changed) lastPositionRef.current = { fen, at: now, previewing };
     // Snapping mid-slide: drop the running slide so pieces land on the new position at once.
     if (!animate) ground.state.animation.current = undefined;
     ground.set({
@@ -249,14 +266,14 @@ export function ControlledBoard({
       animation: { enabled: animate, duration: PIECE_MOVE_MS },
       turnColor: status.turn,
       check: showsCheck,
-      lastMove: lastFrom && lastTo ? [lastFrom, lastTo] : undefined
+      lastMove
     });
     if (changed && !isRapidNavigation(now)) {
       window.requestAnimationFrame(() =>
         fadeInSquares(elementRef.current, "square.last-move, square.check")
       );
     }
-  }, [animationEnabled, fen, lastFrom, lastTo, orientation, showsCheck, status.turn]);
+  }, [animationEnabled, fen, lastFrom, lastTo, orientation, previewing, showsCheck, status.turn]);
 
   // Interaction: who may move and where.
   useEffect(() => {

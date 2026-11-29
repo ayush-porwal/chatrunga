@@ -145,3 +145,9 @@ export function getOpenRouterConfigStore(): OpenRouterConfigStore {
   }
   return store;
 }
+
+/** The OpenRouter settings and the saved key (null: none saved, or it can't be read). */
+export function openRouterAccess() {
+  const store = getOpenRouterConfigStore();
+  return Promise.all([store.get(), store.getApiKey()]);
+}

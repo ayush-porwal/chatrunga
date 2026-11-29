@@ -649,7 +649,7 @@ test("the review board takes drawings for its position and tries moves in a scra
   expect(await savedMoveCount(page, id)).toBe(savedMoves);
 });
 
-test("the coach's moves and squares show on the review board while hovered or focused, and its line plays as a scratch line", async ({
+test("the coach's moves and squares show on the review board while hovered or focused, and a clicked move stays played there", async ({
   launch,
   profile
 }) => {
@@ -665,12 +665,14 @@ test("the coach's moves and squares show on the review board while hovered or fo
   const prose = page.getByText(/^Nxe5 walks into the trap/);
   await expect(prose).toBeVisible();
 
-  // A square the text names rings it on the board, in the position before the move; leaving
-  // puts the board back.
+  // A square the text names is circled on the board, in the position the sentence is about;
+  // leaving puts the board back.
   await prose.locator('[data-square-ref="e5"]').hover();
   await expect(boardSurface(page)).toHaveAttribute("data-preview-square", "e5");
+  await expect(boardSurface(page).locator("svg.cg-shapes circle")).toHaveCount(1);
   await page.mouse.move(0, 0);
   await expect(boardSurface(page)).not.toHaveAttribute("data-preview-square");
+  await expect(boardSurface(page).locator("svg.cg-shapes circle")).toHaveCount(0);
   // Keyboard focus does the same.
   await prose.locator('[data-square-ref="g2"]').focus();
   await expect(boardSurface(page)).toHaveAttribute("data-preview-square", "g2");
@@ -678,21 +680,33 @@ test("the coach's moves and squares show on the review board while hovered or fo
   await expect(boardSurface(page)).not.toHaveAttribute("data-preview-square");
 
   // A move the text names shows as its arrow on the position before it.
-  const exd4 = prose.getByRole("button", { name: "Go to exd4 position" });
+  const exd4 = prose.getByRole("button", { name: "Show exd4 on the board" });
   await exd4.hover();
   await expect(boardSurface(page)).toHaveAttribute("data-preview-move", "e5d4");
-  // Clicked, its line (the engine's 4. Nxd4 exd4) plays as a scratch line; the text stays.
+  // Clicked, it is played on the board only (the position after it, until clicked again): the move
+  // tree and the game stay where they were, nothing becomes a scratch line.
   await exd4.click();
-  await expect(boardSurface(page)).toHaveAttribute("data-scratch-line", "");
-  await expect(boardSurface(page)).not.toHaveAttribute("data-preview-move");
-  await expect(prose).toBeVisible();
-  await expect(page.getByText(/^Trying moves from 3… Nd4/)).toBeVisible();
-  await expect
-    .poll(() => engineCommands(log))
-    .toContain(`position fen ${START_FEN} moves e2e4 e7e5 g1f3 b8c6 f1c4 c6d4 f3d4 e5d4`);
-  expect(await savedMoveCount(page, id)).toBe(savedMoves);
-
-  await page.getByRole("button", { name: "Back to game", exact: true }).click();
+  await expect(boardSurface(page)).toHaveAttribute("data-preview-played", "e5d4");
+  await expect(exd4).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(0, 0);
+  await expect(boardSurface(page)).toHaveAttribute("data-preview-played", "e5d4");
   await expect(boardSurface(page)).not.toHaveAttribute("data-scratch-line");
   await expect(counter(page)).toHaveText("4 / 7");
+  await expect(page.getByText(/^Showing exd4 on the board/)).toBeVisible();
+  await exd4.click();
+  await expect(boardSurface(page)).not.toHaveAttribute("data-preview-played");
+  // Back to the game ends it, and so does a press on the board.
+  await exd4.click();
+  await page.getByRole("button", { name: "Back to the game", exact: true }).click();
+  await expect(boardSurface(page)).not.toHaveAttribute("data-preview-played");
+  await exd4.click();
+  await boardSurface(page).click();
+  await expect(boardSurface(page)).not.toHaveAttribute("data-preview-played");
+  // Escape ends it too.
+  await exd4.click();
+  await expect(boardSurface(page)).toHaveAttribute("data-preview-played", "e5d4");
+  await page.keyboard.press("Escape");
+  await expect(boardSurface(page)).not.toHaveAttribute("data-preview-played");
+  await expect(counter(page)).toHaveText("4 / 7");
+  expect(await savedMoveCount(page, id)).toBe(savedMoves);
 });

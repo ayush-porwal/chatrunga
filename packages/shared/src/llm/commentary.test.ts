@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reviewInsightPayloadSchema, type ReviewInsightPayload } from "../schemas/review-insight";
+import { COMMENTARY_LIMITS } from "./commentary-limits";
 import {
-  COACH_SYSTEM_PROMPT,
-  COMMENTARY_LIMITS,
-  COMMENTATOR_SYSTEM_PROMPT,
   answerShapeFor,
   buildRetryMessage,
   buildUserMessage,
@@ -15,6 +13,9 @@ import {
   type CommentaryValidationFailure,
   type CommentaryValidationResult
 } from "./commentary";
+
+const COACH_SYSTEM_PROMPT = systemPromptFor({ voice: "coach" });
+const COMMENTATOR_SYSTEM_PROMPT = systemPromptFor({ voice: "commentator" });
 
 /** Mid-game mistake (4.Nxe5? in the Blackburne Shilling trap) with full context. */
 function payload(overrides: Partial<ReviewInsightPayload> = {}): ReviewInsightPayload {
@@ -230,7 +231,7 @@ describe("review insight payload schema", () => {
 });
 
 describe("coach prompt", () => {
-  it("asks for a coach voice, ideas and structured output while keeping the grounding contract", () => {
+  it("asks for what happens next, a live voice and structured output while keeping the grounding contract", () => {
     for (const field of [
       "replyLineSan",
       "alternatives",
@@ -239,52 +240,61 @@ describe("coach prompt", () => {
       "terminal",
       "assessment",
       "clock",
-      "ideas.played.facts",
-      "ideas.best.facts",
-      "ideas.reply.facts",
+      "ideas.played",
       "ideas.position",
       "engines.maia",
-      "winChance"
+      "winChance",
+      "previousComments"
     ]) {
       expect(COACH_SYSTEM_PROMPT).toContain(field);
     }
-    expect(COACH_SYSTEM_PROMPT).toContain("The facts are the only source of truth");
+    expect(COACH_SYSTEM_PROMPT).toContain("The story is what happens next");
+    expect(COACH_SYSTEM_PROMPT).toContain(
+      "The facts and the tool results are the only source of truth"
+    );
     expect(COACH_SYSTEM_PROMPT).toContain("Never invent a tactic");
-    expect(COACH_SYSTEM_PROMPT).toContain('NEVER write "the engine recommends');
-    expect(COACH_SYSTEM_PROMPT).toContain('{"headline": "...", "body": "..."}');
+    expect(COACH_SYSTEM_PROMPT).toContain("Never name where the knowledge comes from");
+    expect(COACH_SYSTEM_PROMPT).toContain('{"headline": "...", "prose": "...", "claims": [...]}');
     expect(COACH_SYSTEM_PROMPT).not.toContain("takeaway");
     expect(COACH_SYSTEM_PROMPT).toContain(
       `detailed = ${COMMENTARY_LIMITS.detailed.targetSentences} sentences`
     );
-    // Three few-shot examples, each a valid JSON answer.
+    // Two few-shot examples, each a valid JSON answer whose claims quote its own prose.
     const examples = COACH_SYSTEM_PROMPT.split("\n")
       .filter((line) => line.startsWith('{"headline"'))
       .filter((line) => !line.includes('"..."'));
-    expect(examples).toHaveLength(3);
+    expect(examples).toHaveLength(2);
     for (const example of examples) {
       const parts = parseCoachResponse(example);
       expect(parts.headline).toBeTruthy();
-      expect(Object.keys(parts).sort()).toStrictEqual(["body", "headline"]);
+      expect(Object.keys(parts).sort()).toStrictEqual(["body", "claims", "headline"]);
+      for (const claim of [parts.claims].flat())
+        expect(parts.body).toContain((claim as { sentence: string }).sentence);
     }
   });
 
-  it("describes Maia 3 as one rating-conditioned model and its win % as a human forecast", () => {
-    const maiaLines = COACH_SYSTEM_PROMPT.split("\n").filter((line) =>
-      line.startsWith("- engines.maia")
-    );
-    expect(maiaLines).toHaveLength(2);
-    const [maia, curve] = maiaLines;
-    expect(maia).toContain("model maia3 is one model covering ratings 600-2600");
-    expect(maia).toContain("engines.maia.rating (the mover's rating");
-    expect(maia).toContain("model maia1 (older reviews) is five networks for 1100-1900");
-    expect(maia).toContain("whiteWinPct (maia3 only)");
-    expect(maia).toContain("not an evaluation of the position");
-    expect(maia).toContain("not counts of real games");
-    expect(curve).toContain("engines.maiaCurve (only when present)");
-    expect(curve).toContain("bestLikelyFrom");
-    expect(curve).toContain("only with ratings from the curve");
-    // The old per-level fields are gone from the contract.
+  it("keeps Maia a difficulty signal for moves ahead, never a verdict on the move just played", () => {
+    expect(COACH_SYSTEM_PROMPT).toContain("only say how hard a move AHEAD is to find");
+    expect(COACH_SYSTEM_PROMPT).toContain('no "a strong player would play/find this"');
+    expect(COACH_SYSTEM_PROMPT).toContain("hard_to_find and natural_move say how likely");
     expect(COACH_SYSTEM_PROMPT).not.toMatch(/humanTopMoves|playedAtPlayerLevel/);
+  });
+
+  it("explains the tools only to a model that can call them", () => {
+    const withTools = systemPromptFor({ voice: "coach" }, true);
+    expect(withTools).toContain("LOOKING DEEPER (tools)");
+    for (const tool of [
+      "analyse(",
+      "play_line(",
+      "threats(",
+      "likely_moves(",
+      "tablebase(",
+      "opening_stats("
+    ])
+      expect(withTools).toContain(tool);
+    expect(COACH_SYSTEM_PROMPT).not.toContain("LOOKING DEEPER");
+    expect(buildUserMessage(payload(), true)).toContain("Look ahead with the tools first");
+    expect(buildUserMessage(payload())).not.toContain("tools");
   });
 
   it("sends the facts, the move and the requested length in the user message", () => {
@@ -292,8 +302,22 @@ describe("coach prompt", () => {
     expect(message).toContain('"replyLineSan"');
     expect(message).toContain("4. Nxe5");
     expect(message).toContain(`detailed, ${COMMENTARY_LIMITS.detailed.targetSentences} sentences`);
-    expect(message).toContain('{"headline": "...", "body": "..."}');
+    expect(message).toContain('{"headline": "...", "prose": "...", "claims": [...]}');
     expect(message).not.toContain("takeaway");
+  });
+
+  it("gives a mistake or a blunder the next length up to walk its refutation", () => {
+    const concise = withDetail("concise");
+    expect(buildUserMessage(concise)).toContain(
+      `balanced, ${COMMENTARY_LIMITS.balanced.targetSentences} sentences`
+    );
+    const ordinary: ReviewInsightPayload = { ...concise, annotation: null, severity: undefined };
+    expect(buildUserMessage(ordinary)).toContain(
+      `concise, ${COMMENTARY_LIMITS.concise.targetSentences} sentences`
+    );
+    const long = "Nxe5 grabs a pawn. ".repeat(6).trim();
+    expect(validateProse(long, concise).ok).toBe(true);
+    expect(validateProse(long, ordinary)).toMatchObject({ ok: false });
   });
 
   it("builds a retry turn that names the exact problem", () => {
@@ -431,11 +455,56 @@ describe("validateProse with context", () => {
       ok: false,
       reason: "BANNED_PHRASE"
     });
-    expect(validateProse("Nxe5 drops the evaluation to -1.80.", payload())).toMatchObject({
+    expect(validateProse("Nxe5 drops it to -1.80.", payload())).toMatchObject({
       ok: false,
       reason: "RAW_EVAL"
     });
     expect(validateProse("Nxe5 was a good try but Nxd4 was stronger.", payload()).ok).toBe(true);
+  });
+
+  it("never lets the live voice name its sources: engines, Maia, tools, rankings, evaluations", () => {
+    for (const text of [
+      "Nxd4 is what the engines want here.",
+      "Maia puts Nxd4 near nine in ten.",
+      "The computer sees Nxd4.",
+      "Nxd4 was the top choice.",
+      "Nxd4 is rated far behind.",
+      "Nothing rates Nxd4 highly.",
+      "The evaluation swings after Nxd4.",
+      "Stockfish and Lc0 agree on Nxd4.",
+      "A quick play_line shows Nxd4 wins."
+    ]) {
+      expect(validateProse(text, payload()), text).toMatchObject({
+        ok: false,
+        reason: "BANNED_PHRASE"
+      });
+    }
+    expect(
+      validateProse(
+        "Nxd4 would let Black's knight breathe again, and the pressure is on.",
+        payload()
+      ).ok
+    ).toBe(true);
+  });
+
+  it("grounds moves, squares and positions the tools returned, and passes claims through", () => {
+    const tools = {
+      san: ["Qh5"],
+      texts: ["the pawn on h7 is pinned"],
+      fens: ["r1bqkbnr/pppp1ppp/8/8/2BnP3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5"]
+    };
+    const answer = JSON.stringify({
+      headline: "A quiet shot",
+      prose: "Qh5 is coming, aimed at the pawn on h7.",
+      claims: [{ kind: "threat" }]
+    });
+    expect(validateProse(answer, payload())).toMatchObject({ ok: false, reason: "BAD_SAN" });
+    expect(validateProse(answer, payload(), tools)).toStrictEqual({
+      ok: true,
+      headline: "A quiet shot",
+      prose: "Qh5 is coming, aimed at the pawn on h7.",
+      claims: [{ kind: "threat" }]
+    });
   });
 
   it("validates the headline shape", () => {
@@ -462,24 +531,31 @@ describe("validateProse with context", () => {
     const sentences = (count: number) =>
       Array.from({ length: count }, () => "Nxe5 lost material.").join(" ");
     const { concise, balanced, detailed } = COMMENTARY_LIMITS;
-    expect(validateProse(sentences(concise.maxSentences), withDetail("concise")).ok).toBe(true);
-    expect(validateProse(sentences(concise.maxSentences + 1), withDetail("concise"))).toMatchObject(
+    // An ordinary move: an error gets the next length up.
+    const ordinary = (detail: ReviewInsightPayload["commentaryDetail"]) => ({
+      ...withDetail(detail),
+      annotation: null,
+      severity: undefined
+    });
+    expect(validateProse(sentences(concise.maxSentences), ordinary("concise")).ok).toBe(true);
+    expect(validateProse(sentences(concise.maxSentences + 1), ordinary("concise"))).toMatchObject({
+      ok: false,
+      reason: "TOO_MANY_SENTENCES"
+    });
+    expect(validateProse(sentences(balanced.maxSentences), ordinary("balanced")).ok).toBe(true);
+    expect(validateProse(sentences(balanced.maxSentences + 1), ordinary("balanced"))).toMatchObject(
       { ok: false, reason: "TOO_MANY_SENTENCES" }
     );
-    expect(validateProse(sentences(balanced.maxSentences), withDetail("balanced")).ok).toBe(true);
-    expect(
-      validateProse(sentences(balanced.maxSentences + 1), withDetail("balanced"))
-    ).toMatchObject({ ok: false, reason: "TOO_MANY_SENTENCES" });
-    expect(validateProse(sentences(detailed.maxSentences), withDetail("detailed")).ok).toBe(true);
-    expect(
-      validateProse(sentences(detailed.maxSentences + 1), withDetail("detailed"))
-    ).toMatchObject({ ok: false, reason: "TOO_MANY_SENTENCES" });
+    expect(validateProse(sentences(detailed.maxSentences), ordinary("detailed")).ok).toBe(true);
+    expect(validateProse(sentences(detailed.maxSentences + 1), ordinary("detailed"))).toMatchObject(
+      { ok: false, reason: "TOO_MANY_SENTENCES" }
+    );
     const long = `Nxe5 lost material ${"because the knight was loose ".repeat(34)}.`;
-    expect(validateProse(long, withDetail("balanced"))).toMatchObject({
+    expect(validateProse(long, ordinary("balanced"))).toMatchObject({
       ok: false,
       reason: "TOO_LONG"
     });
-    expect(validateProse(long, withDetail("detailed")).ok).toBe(true);
+    expect(validateProse(long, ordinary("detailed")).ok).toBe(true);
   });
 
   it("does not count move numbers as sentence breaks", () => {
@@ -629,12 +705,12 @@ describe("the commentator's voice", () => {
     expect(systemPromptFor(commentator())).toBe(COMMENTATOR_SYSTEM_PROMPT);
     expect(systemPromptFor(payload())).toBe(COACH_SYSTEM_PROMPT);
     expect(COMMENTATOR_SYSTEM_PROMPT).toContain("Third person");
-    expect(COMMENTATOR_SYSTEM_PROMPT).toContain('{"body": "..."}');
+    expect(COMMENTATOR_SYSTEM_PROMPT).toContain('{"prose": "...", "claims": [...]}');
     expect(COMMENTATOR_SYSTEM_PROMPT).not.toContain('"headline"');
-    expect(answerShapeFor(commentator())).toBe('{"body": "..."}');
+    expect(answerShapeFor(commentator())).toBe('{"prose": "...", "claims": [...]}');
     const message = buildUserMessage(commentator());
     expect(message).toContain("Commentate 4. Nxe5 by Alice now.");
-    expect(message).toContain('Return only the JSON object {"body": "..."}');
+    expect(message).toContain('Return only the JSON object {"prose": "...", "claims": [...]}');
   });
 
   it("is checked as the coach is, and a headline it adds is dropped", () => {
@@ -655,7 +731,7 @@ describe("the commentator's voice", () => {
       commentator(),
       answerShapeFor(commentator())
     );
-    expect(retry).toContain('{"body": "..."}');
+    expect(retry).toContain('{"prose": "...", "claims": [...]}');
   });
 });
 

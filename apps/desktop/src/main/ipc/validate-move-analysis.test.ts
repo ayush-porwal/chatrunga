@@ -25,5 +25,13 @@ describe("parseAnalyseMoveForCommentaryInput", () => {
     expect(() =>
       parseAnalyseMoveForCommentaryInput({ fenBefore: START, playedUci: "e2e4" })
     ).toThrow(/request id/);
+    const move = { requestId: "c1", fenBefore: START, playedUci: "e2e4" };
+    expect(parseAnalyseMoveForCommentaryInput({ ...move, engine: "analysis" })).toStrictEqual({
+      ...move,
+      engine: "analysis"
+    });
+    expect(() => parseAnalyseMoveForCommentaryInput({ ...move, engine: "lc0" })).toThrow(
+      /unknown engine setting/
+    );
   });
 });

@@ -300,7 +300,6 @@ function GameReviewPageInner({
         onOpenCommentarySettings={onOpenCommentarySettings}
         onTurnOnCommentary={turnOnCommentary}
         moveContext={moveContext}
-        onGoToLine={goToLine}
         variationAnchor={variationAnchor}
       />
     ),

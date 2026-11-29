@@ -1,5 +1,6 @@
 import type {
   AnalysisLine,
+  CommentaryEngineSetting,
   CommentaryMoveAnalysis,
   EngineConfig,
   MaiaMoveProb,
@@ -349,23 +350,34 @@ async function secondOpinion(
 }
 
 /**
- * The engines of a commentary analysis from Settings: the evaluation engine (Review settings'
- * engine while it can run, else the default engine), Maia 3 when installed, and Settings → AI's
+ * The engines of a commentary analysis from Settings: the evaluation engine (`setting`'s engine:
+ * Game review's, or Analysis's for a broadcast, while it can run, else the default engine, unless
+ * that is a network engine: then Stockfish, else another searching engine), Maia 3 when installed,
+ * and Settings → AI's
  * second engine when it is set, can run and isn't the evaluation engine. Null without an
  * evaluation engine. Maia's row is never an evaluation engine.
  */
 export function commentaryEnginesFor(
   installed: readonly EngineConfig[],
-  settings: Pick<AppSettings, "defaultEngineId" | "commentarySecondEngineId">,
-  maia: Maia3Evaluator | null
+  settings: Pick<AppSettings, "defaultEngineId" | "analysisEngineId" | "commentarySecondEngineId">,
+  maia: Maia3Evaluator | null,
+  setting: CommentaryEngineSetting = "review"
 ): CommentaryEngines | null {
   const usable = installed.filter(
     (engine) => engine.isAvailable && engine.runtime !== "maia3" && !engine.isHumanPrediction
   );
+  // The verdicts, refutations and claim checks need an exact tactical search: a network engine
+  // (Lc0) a few seconds per position misses refutations Stockfish finds at once, so it evaluates
+  // only when nothing else can.
+  const searching = usable.filter((engine) => !engine.weightsPath);
+  const chosenId = setting === "analysis" ? settings.analysisEngineId : settings.defaultEngineId;
+  const chosen =
+    usable.find((engine) => engine.id === chosenId) ?? usable.find((engine) => engine.isDefault);
   const primary =
-    usable.find((engine) => engine.id === settings.defaultEngineId) ??
-    usable.find((engine) => engine.isDefault) ??
-    usable.find((engine) => !engine.weightsPath) ??
+    (chosen && !chosen.weightsPath ? chosen : undefined) ??
+    searching.find((engine) => /stockfish/i.test(engine.name)) ??
+    searching.at(0) ??
+    chosen ??
     usable.at(0);
   if (!primary) return null;
   const secondary =

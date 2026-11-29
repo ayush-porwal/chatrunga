@@ -18,7 +18,13 @@ import {
   analysisFailure
 } from "../../ipc/move-analysis";
 import type { CommentaryDetail } from "./review-utils";
-import { analysedInsightPayload, analysisLines } from "./review-facts";
+import {
+  analysedInsightPayload,
+  analysisLines,
+  withPreviousComments,
+  withToolLines,
+  type PreviousComment
+} from "./review-facts";
 import {
   COMMENTARY_VIEW_QUALIFY_MS,
   type CommentaryTrigger
@@ -217,25 +223,30 @@ export function useGameReviewCommentary({
           if (!(error instanceof AnalysisCancelled)) fail(analysisFailure(error));
           return;
         }
-        const payload = analysedInsightPayload(input.move, analysis, input.payloadOptions);
-        if (!payload) {
+        const built = analysedInsightPayload(input.move, analysis, input.payloadOptions);
+        if (!built) {
           if (!stale()) setThin((current) => ({ ...current, [input.key]: true }));
           return;
         }
-        const result = await requestRendererCommentary({
-          payloads: [payload],
-          context: {
-            reviewId: analyticsReviewId(input.target.reviewId),
-            gameId: analyticsGameId(useGameStore.getState().gameId),
-            trigger: input.trigger
-          }
-        });
-        store(
-          result.commentary.find((item) => item.ply === payload.game.ply),
-          result.error,
-          analysisLines(analysis),
-          payload
+        const payload = withPreviousComments(
+          built,
+          previousComments(useReviewStore.getState().review, input.payloadOptions.context?.moves)
         );
+        // Cancelled with the analysis when the user moves on (its engine searches stop in main).
+        const result = await requestRendererCommentary(
+          {
+            payloads: [payload],
+            context: {
+              reviewId: analyticsReviewId(input.target.reviewId),
+              gameId: analyticsGameId(useGameStore.getState().gameId),
+              trigger: input.trigger
+            }
+          },
+          controller.signal
+        );
+        if (result.cancelled) return;
+        const item = result.commentary.find((answer) => answer.ply === payload.game.ply);
+        store(item, result.error, withToolLines(analysisLines(analysis), item?.lines), payload);
       } catch (error) {
         fail(rendererCommentaryError(error));
       } finally {
@@ -374,6 +385,19 @@ function stillReviewed(
 ): MoveReview | null {
   if (!move || !reviewMoves) return null;
   return reviewMoves.some((item) => item.nodeId === move.nodeId) ? move : null;
+}
+
+/** The review's explanations as earlier comments of the game, by the moves they were about. */
+function previousComments(
+  review: GameReview | null,
+  moves: readonly Pick<MoveReview, "ply" | "san">[] | undefined
+): PreviousComment[] {
+  if (!review?.commentary || !moves) return [];
+  const sans = new Map(moves.map((move) => [move.ply, move.san]));
+  return review.commentary.flatMap((item) => {
+    const san = sans.get(item.ply);
+    return san ? [{ ply: item.ply, san, text: item.prose }] : [];
+  });
 }
 
 /** The explanation the review has cached for the move (saved with the game). */

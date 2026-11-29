@@ -4,6 +4,7 @@ import type { MoveNode, Square } from "@chaturanga/shared/types/chess";
 import { NULL_MOVE_SAN, NULL_MOVE_UCI, nullMoveFen } from "@chaturanga/shared/chess/null-move";
 import type { AnalysisLine, CommentaryLines, MoveReview } from "@chaturanga/shared/types/engine";
 import { uciToSan } from "./review-utils";
+import type { BoardFile } from "./board-preview";
 
 /**
  * Clickable moves in review prose.
@@ -32,10 +33,14 @@ export type CommentaryMoveToken = {
 /** A square the prose names as a square ("the knight on d5", "off a1", "the e4 pawn"). */
 export type CommentarySquareToken = { kind: "square"; text: string; square: Square };
 
+/** Files the prose names ("the open d-file", "the a- and b-files"). */
+type CommentaryFileToken = { kind: "file"; text: string; files: BoardFile[] };
+
 export type CommentarySegment =
   | { kind: "text"; text: string }
   | CommentaryMoveToken
-  | CommentarySquareToken;
+  | CommentarySquareToken
+  | CommentaryFileToken;
 
 /** Where a clickable move leads: play `moves` from `startNodeId` (existing nodes are reused). */
 export type MoveNavigationTarget = {
@@ -196,26 +201,64 @@ const SQUARE_WORD_AFTER = new Set([
   "file",
   "diagonal"
 ]);
+/**
+ * A file named as one: "d-file", "h-files", "a- and b-files", "a-, b- and c-files" (never a letter
+ * inside a word, such as "data-file").
+ */
+const FILE_REGEX = /\b[a-h]-(?:(?:\s*,\s*|\s*,?\s+(?:and|or)\s+)[a-h]-)*files?\b/g;
 /** How far back the grounded history reaches (the payload's recentMoves window) and forward (actual reply). */
 const HISTORY_BEFORE = 6;
 const HISTORY_AFTER = 2;
 
+/** The files a file phrase names ("a- and b-files": a, b). */
+function filesOf(phrase: string): BoardFile[] {
+  return [...phrase.matchAll(/([a-h])-/g)].flatMap((match) =>
+    isBoardFile(match[1]) ? [match[1]] : []
+  );
+}
+
+function isBoardFile(letter: string | undefined): letter is BoardFile {
+  return letter !== undefined && letter.length === 1 && letter >= "a" && letter <= "h";
+}
+
 /**
- * Split prose into plain text, SAN move tokens and square references. A bare square ("f6") is a
- * square when a square word comes before it or a piece word after it; otherwise it is a move token
- * (a pawn move, when it resolves). Adjacent text is merged.
+ * Split prose into plain text, SAN move tokens, square references and file references. A bare
+ * square ("f6") is a square when a square word comes before it or a piece word after it; otherwise
+ * it is a move token (a pawn move, when it resolves). Adjacent text is merged.
  */
 export function tokenizeCommentary(prose: string): CommentarySegment[] {
   const segments: CommentarySegment[] = [];
   let cursor = 0;
   let index = 0;
+  for (const match of prose.matchAll(FILE_REGEX)) {
+    index = tokenizeMoves(prose, { from: cursor, to: match.index }, segments, index);
+    segments.push({ kind: "file", text: match[0], files: filesOf(match[0]) });
+    cursor = match.index + match[0].length;
+  }
+  tokenizeMoves(prose, { from: cursor, to: prose.length }, segments, index);
+  return segments;
+}
+
+/**
+ * Tokenizes `prose` from `from` to `to` into text, moves and squares, onto `segments` (merging
+ * adjacent text); returns the next move index.
+ */
+function tokenizeMoves(
+  prose: string,
+  { from, to }: { from: number; to: number },
+  segments: CommentarySegment[],
+  firstIndex: number
+): number {
+  let cursor = from;
+  let index = firstIndex;
   const pushText = (text: string) => {
     if (!text) return;
     const last = segments.at(-1);
     if (last?.kind === "text") last.text += text;
     else segments.push({ kind: "text", text });
   };
-  for (const match of prose.matchAll(TOKEN_REGEX)) {
+  for (const match of prose.slice(0, to).matchAll(TOKEN_REGEX)) {
+    if (match.index < from) continue;
     const [full, number, dots, body] = match;
     // The check/mate suffix is an optional group: absent when the move has none.
     const suffix = match.at(4) ?? "";
@@ -236,8 +279,36 @@ export function tokenizeCommentary(prose: string): CommentarySegment[] {
     segments.push({ kind: "move", text: full, san: body + suffix, plyHint, index });
     index += 1;
   }
-  pushText(prose.slice(cursor));
-  return segments;
+  pushText(prose.slice(cursor, to));
+  return index;
+}
+
+/** A sentence ends in text: ".", "!" or "?" before a space or the end (not "34." or "e.g."). */
+const SENTENCE_END = /(?<!\d)(?<![a-z]\.[a-z])[.!?]+(?=\s|$)/;
+
+/**
+ * The position each square or file reference (by its index in `segments`) is about, as the text
+ * walks its story: after the nearest resolved move before it in the same sentence (along the line
+ * that move resolved to), else after the commented move (`commentedFenAfter`, what the board shows
+ * for it). An unresolved bare square reads as a square, so it gets one too.
+ */
+export function referencePositions(
+  segments: readonly CommentarySegment[],
+  resolved: ReadonlyMap<number, Pick<ResolvedCommentaryMove, "fenAfter">>,
+  commentedFenAfter: string
+): Map<number, string> {
+  const positions = new Map<number, string>();
+  let fen = commentedFenAfter;
+  for (const [position, segment] of segments.entries()) {
+    if (segment.kind === "text") {
+      if (SENTENCE_END.test(segment.text)) fen = commentedFenAfter;
+    } else if (segment.kind === "move") {
+      const target = resolved.get(segment.index);
+      if (target?.fenAfter) fen = target.fenAfter;
+      else if (!target && bareSquareOf(segment)) positions.set(position, fen);
+    } else positions.set(position, fen);
+  }
+  return positions;
 }
 
 /**

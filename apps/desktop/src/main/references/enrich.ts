@@ -18,8 +18,8 @@ import type { LichessReferences } from "./lichess-references";
 /** The masters database is asked about the first 30 moves only (theory ends long before). */
 const MASTERS_MAX_PLY = 60;
 
-const MASTERS_NAME = "Lichess masters database";
-const MASTERS_ATTRIBUTION = "Masters games from the Lichess masters database (lichess.org)";
+export const MASTERS_NAME = "Lichess masters database";
+export const MASTERS_ATTRIBUTION = "Masters games from the Lichess masters database (lichess.org)";
 const TABLEBASE_ATTRIBUTION = "Endgame tablebase by Lichess (tablebase.lichess.org)";
 
 export type ReferenceDeps = {

@@ -32,9 +32,11 @@ import {
 } from "../repertoire/insights/insights-return";
 import { insightsDecisionShapes } from "../repertoire/insights/insights-review";
 import {
+  previewAttributes,
+  previewLastMove,
   previewShapes,
-  shownPreview,
-  useBoardPreviewStore,
+  unpinBoardPreview,
+  useShownBoardPreview,
   type BoardPreview
 } from "./board-preview";
 import { uciSquares } from "./review-utils";
@@ -136,9 +138,10 @@ function ReviewBoardSurface({
   const bestLine = useGameStore(activeBestLine);
   const scratch = useGameStore(activeScratchLine);
   const offGame = bestLine ?? scratch;
-  // A move or square the coach's text names, while the pointer rests on it (or it has focus): the
-  // board only shows it (no moves, no drawings, no sound).
-  const preview = useBoardPreviewStore((state) => shownPreview(state.active, boardFen));
+  // A move, square or file the coach's text names, while the pointer rests on it (or it has focus), or a
+  // move clicked there (played, until clicked again): the board only shows it (no moves, no
+  // drawings, no sound).
+  const preview = useShownBoardPreview(boardFen);
   // A game opened from Insights: at the position where it left the repertoire, the repertoire's
   // move and the one played (or the reply it doesn't answer).
   const insightsFocus = useInsightsReturnStore((state) =>
@@ -160,7 +163,13 @@ function ReviewBoardSurface({
   );
   const drawings = usePositionDrawings(`${selectedNodeId} ${boardFen}`);
   const board = preview
-    ? { fen: preview.fen, movable: "none" as const, lastMove: null, stepSound: false }
+    ? {
+        fen: preview.fen,
+        movable: "none" as const,
+        lastMove: previewLastMove(preview),
+        stepSound: false,
+        previewing: true
+      }
     : {
         fen: boardFen,
         movable: "both" as const,
@@ -173,8 +182,10 @@ function ReviewBoardSurface({
       };
   return (
     // Its own stacking context: Chessground's layers and the move mark stack within the board. The
-    // data attributes say what it shows besides the game's move (for tests and tools).
+    // data attributes say what it shows besides the game's move (for tests and tools). A press on
+    // it while a clicked move shows puts the board back (nothing moves during a preview).
     <div
+      onPointerDownCapture={preview?.kind === "played" ? unpinBoardPreview : undefined}
       className="relative isolate h-full w-full"
       data-scratch-line={scratch ? "" : undefined}
       data-drawings={drawings.arrows.length + drawings.highlights.length}
@@ -189,13 +200,6 @@ function ReviewBoardSurface({
       <BoardMoveMarkBadge mark={preview ? null : moveMark} orientation={orientation} />
     </div>
   );
-}
-
-/** The previewed move (`data-preview-move`, its UCI) or square (`data-preview-square`). */
-function previewAttributes(preview: BoardPreview | null) {
-  if (preview?.kind === "move") return { "data-preview-move": preview.uci };
-  if (preview?.kind === "square") return { "data-preview-square": preview.square };
-  return {};
 }
 
 /** The game move on the board's UCI: the reviewed move's, else the tree's (none at the start). */
