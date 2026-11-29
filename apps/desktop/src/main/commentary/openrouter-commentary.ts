@@ -229,19 +229,23 @@ export async function generateOpenRouterCommentary(
 
 /**
  * For usage analytics: replaces the players' names (PGN headers; Lichess usernames for synced
- * games) and the engine's configured name with placeholders wherever they appear, in the prompt
- * and in the model's answer. What is sent to OpenRouter is unchanged.
+ * games) and the engines' configured names (the evaluation engine's and the deep analysis's second
+ * engine's) with placeholders wherever they appear, in the prompt and in the model's answer. What is sent to OpenRouter is unchanged.
  */
 export function analyticsRedactor(payload: ReviewInsightPayload): (text: string) => string {
   const replacements: Array<[string, string]> = [];
   const add = (value: string | undefined, placeholder: string) => {
     // One Unicode form for names and text alike (é as one code point or e + accent).
     const trimmed = value?.normalize("NFC").trim();
-    if (trimmed) replacements.push([trimmed, placeholder]);
+    if (trimmed && !replacements.some(([name]) => name === trimmed)) {
+      replacements.push([trimmed, placeholder]);
+    }
   };
   add(payload.context?.players?.white, "[White]");
   add(payload.context?.players?.black, "[Black]");
   add(payload.engines.stockfish.engineName, "[engine]");
+  add(payload.analysis?.engineName, "[engine]");
+  add(payload.analysis?.secondOpinion?.engineName, "[second engine]");
   if (!replacements.length) return (text) => text;
   // Longest first, so a name containing another is replaced whole; whole words only, so a short
   // name ("A") doesn't eat letters out of other words.

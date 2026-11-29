@@ -179,6 +179,16 @@ describe("buildAnalysisFacts", () => {
     expect(facts.moverOptions).toHaveLength(4);
   });
 
+  it("keeps line 1 the only best when a searched candidate scores above it", () => {
+    const options = buildAnalysisFacts(
+      analysis({ moverCandidateLines: [line("white", 1, 80, "c2c3 g8f6")] })
+    ).moverOptions;
+    expect(
+      options.filter((option) => option.verdict === "best").map(({ san }) => san)
+    ).toStrictEqual(["O-O"]);
+    expect(options.find((option) => option.san === "c3")?.verdict).toBe("near_best");
+  });
+
   it("keeps the played move when the options are capped", () => {
     const many = analysis({
       maia: null,

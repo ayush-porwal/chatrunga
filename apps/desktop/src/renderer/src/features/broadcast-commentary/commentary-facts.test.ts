@@ -37,8 +37,8 @@ const MOVES: BroadcastMove[] = [
   { uci: "b5a4", san: "Ba4", clock: "1:56:30" }
 ];
 
-function live() {
-  const merged = mergeLiveLine(createEmptyGame().moveTree, MOVES);
+function live(moves: BroadcastMove[] = MOVES) {
+  const merged = mergeLiveLine(createEmptyGame().moveTree, moves);
   if (!merged) throw new Error("the moves don't play");
   return merged;
 }
@@ -148,6 +148,45 @@ describe("buildCommentaryPayload", () => {
     expect(validateProse(prose, payload!).ok).toBe(true);
     expect(validateProse('{"body": "Now Bc4 was better."}', payload!).ok).toBe(false);
     expect(moveLabel(a6)).toBe("3… a6");
+  });
+
+  it("matches a castling reply with the engine's, however the broadcast writes it", () => {
+    const { moveTree, liveIds } = live([
+      ...MOVES,
+      { uci: "g8f6", san: "Nf6", clock: null },
+      { uci: "e1h1", san: "O-O", clock: null }
+    ]);
+    const moves = liveLineTo(moveTree, liveIds, liveIds[8])!;
+    const nf6 = moves.at(-1)!;
+    const next = liveMoveAfter(moveTree, liveIds, liveIds[8]);
+    expect(next?.uci).toBe("e1h1");
+    const nf6Analysis = analysis(nf6.fenBefore, nf6.fenAfter);
+    nf6Analysis.move = {
+      ...nf6Analysis.move,
+      ply: 8,
+      san: "Nf6",
+      playedMove: "g8f6",
+      bestMove: "g8f6",
+      bestLine: ["g8f6", "e1g1"],
+      topLines: [line("black", 1, -20, "g8f6 e1g1 f8e7")],
+      replyLines: [line("white", 1, 20, "e1g1 f8e7 f1e1")]
+    };
+    nf6Analysis.replyCandidateLines = [];
+    nf6Analysis.maia = null;
+    const payload = buildCommentaryPayload({
+      players,
+      event,
+      line: moves,
+      next,
+      result: null,
+      analysis: nf6Analysis,
+      detail: "balanced"
+    });
+    expect(payload?.context?.actualReply).toStrictEqual({
+      moveNumberSan: "5.",
+      san: "O-O",
+      matchesEngine: true
+    });
   });
 
   it("says how the game ended with its last move", () => {

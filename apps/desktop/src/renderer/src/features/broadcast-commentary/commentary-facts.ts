@@ -123,16 +123,7 @@ function commentatorFacts(input: {
       san: move.san!,
       mover: turnOf(move.fenBefore)
     }));
-  const next = input.next;
-  const bestReply = input.analysis.move.replyLines?.[0]?.pv[0];
-  const actualReply =
-    node && next?.san && next.fenBefore === node.fenAfter && SAN_TOKEN.test(next.san)
-      ? {
-          moveNumberSan: moveNumberSan(next.fenBefore),
-          san: next.san,
-          matchesEngine: Boolean(bestReply && next.uci === bestReply)
-        }
-      : undefined;
+  const actualReply = actualReplyFacts(node, input.next, input.analysis);
   const result = input.result ? RESULTS[input.result] : undefined;
   const clock = defined({
     moverRemainingSec: clockSeconds(node?.clockAfter),
@@ -150,6 +141,26 @@ function commentatorFacts(input: {
       actualReply
     }),
     ...(Object.keys(clock).length ? { clock } : {})
+  };
+}
+
+/** The move the game went on with after `node`, and whether it was the engine's best reply. */
+function actualReplyFacts(
+  node: MoveNode | undefined,
+  next: MoveNode | null,
+  analysis: CommentaryMoveAnalysis
+) {
+  if (!node || !next?.san || next.fenBefore !== node.fenAfter || !SAN_TOKEN.test(next.san)) {
+    return undefined;
+  }
+  const bestReply = analysis.move.replyLines?.[0]?.pv[0];
+  return {
+    moveNumberSan: moveNumberSan(next.fenBefore),
+    san: next.san,
+    // The broadcast's castling may be king-takes-rook (e1h1); the engine's is e1g1.
+    matchesEngine: Boolean(
+      bestReply && next.uci && standardCastlingUci(next.fenBefore, next.uci) === bestReply
+    )
   };
 }
 

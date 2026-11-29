@@ -77,6 +77,9 @@ export type MoveAnalysisOptions = {
 /** The analysis, and whether every engine answered (only then is it kept). */
 type Analysed = { analysis: CommentaryMoveAnalysis; complete: boolean };
 
+/** How often an analysis checks whether it was cancelled, to abort its queued Maia request. */
+const CANCEL_POLL_MS = 100;
+
 function throwIfCancelled(shouldCancel?: () => boolean): void {
   if (shouldCancel?.()) throw new Error("Analysis cancelled");
 }
@@ -100,20 +103,37 @@ export async function analyseMoveForCommentary(
     recordDepth: options.depth,
     stopAtDepth: true
   };
-  const maiaPromise = maiaMoves(engines.maia, terminal ? [fenBefore] : [fenBefore, fenAfter]);
-  const { searched, engineName } = await primaryAnalysis(engines.primary, options, (session) =>
-    searchMove(session, {
-      fenBefore,
-      fenAfter,
-      playedUci,
-      terminal,
-      threatFen,
-      search,
-      maia: maiaPromise,
-      shouldCancel: options.shouldCancel
-    })
-  );
-  const maia = await maiaPromise;
+  // Aborted when the analysis is cancelled or ends, so a Maia request still queued is dropped.
+  const aborter = new AbortController();
+  const cancelWatch = setInterval(() => {
+    if (options.shouldCancel?.()) aborter.abort(new Error("Analysis cancelled"));
+  }, CANCEL_POLL_MS);
+  let searched: Awaited<ReturnType<typeof searchMove>>;
+  let engineName: string;
+  let maia: MaiaReading | null;
+  try {
+    const maiaPromise = maiaMoves(
+      engines.maia,
+      terminal ? [fenBefore] : [fenBefore, fenAfter],
+      aborter.signal
+    );
+    ({ searched, engineName } = await primaryAnalysis(engines.primary, options, (session) =>
+      searchMove(session, {
+        fenBefore,
+        fenAfter,
+        playedUci,
+        terminal,
+        threatFen,
+        search,
+        maia: maiaPromise,
+        shouldCancel: options.shouldCancel
+      })
+    ));
+    maia = await maiaPromise;
+  } finally {
+    clearInterval(cancelWatch);
+    aborter.abort(new Error("Analysis ended"));
+  }
   const second = engines.secondary
     ? await secondOpinion(engines.secondary, fenBefore, search, options)
     : null;
@@ -263,18 +283,19 @@ type MaiaReading = {
 };
 
 /**
- * Maia 3 at its top rating (eloSelf = eloOppo) for `fens`. Null without Maia or when it fails:
- * the analysis goes on without it. Never rejects.
+ * Maia 3 at its top rating (eloSelf = eloOppo) for `fens`. Null without Maia, when it fails (the
+ * analysis goes on without it) or when `signal` drops the request. Never rejects.
  */
 async function maiaMoves(
   maia: Maia3Evaluator | null,
-  fens: readonly string[]
+  fens: readonly string[],
+  signal: AbortSignal
 ): Promise<MaiaReading | null> {
   if (!maia) return null;
   try {
     const outputs = await maia.evaluate(
       fens.map((fen) => ({ fen, eloSelf: MAIA_RATING, eloOppo: MAIA_RATING })),
-      { priority: "review" }
+      { priority: "review", signal }
     );
     if (outputs.length !== fens.length) throw new Error("Maia 3 gave too few answers");
     const moves = outputs.map((output, index) =>
@@ -284,7 +305,13 @@ async function maiaMoves(
     );
     return { moves, outputs };
   } catch (error) {
-    logger.warn("commentary", "Maia 3 failed; the commentary analysis goes on without it:", error);
+    if (!signal.aborted) {
+      logger.warn(
+        "commentary",
+        "Maia 3 failed; the commentary analysis goes on without it:",
+        error
+      );
+    }
     return null;
   }
 }

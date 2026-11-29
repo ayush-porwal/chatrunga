@@ -179,6 +179,29 @@ describe("analyseMoveForCommentary (scripted engines)", () => {
     expect(goCommands(log)).toHaveLength(1);
   });
 
+  it("drops Maia's queued request when cancelled", async () => {
+    const log = logFile();
+    const signals: (AbortSignal | undefined)[] = [];
+    const maia: Maia3Evaluator = {
+      isInstalled: () => true,
+      dispose: () => undefined,
+      // Queued behind other work: answers only when its request is aborted.
+      evaluate: (_queries, options) =>
+        new Promise((_resolve, reject) => {
+          signals.push(options?.signal);
+          options?.signal?.addEventListener("abort", () => reject(options.signal?.reason));
+        })
+    };
+    const analysis = analyseMoveForCommentary(
+      { fenBefore: BEFORE, playedUci: "f3g5" },
+      { primary: engine("sf", log), maia, secondary: null },
+      { ...OPTIONS, shouldCancel: () => goCommands(log).length > 0 }
+    );
+    await expect(analysis).rejects.toThrow(/cancelled/);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
   it("refuses a move that can't be played", async () => {
     await expect(
       analyseMoveForCommentary(

@@ -690,6 +690,22 @@ function maiaEvidence(
 }
 
 /**
+ * The payload for a reviewed move explained from its own deep analysis: the analysis supplies the
+ * evaluations and lines (so a saved move too thin for a payload of its own can still be explained),
+ * and the review's facts stand in when the analysis's can't brief a model. Null when neither can.
+ */
+export function analysedInsightPayload(
+  move: MoveReview,
+  analysis: CommentaryMoveAnalysis,
+  options: Omit<InsightPayloadOptions, "analysis">
+): ReviewInsightPayload | null {
+  return (
+    buildInsightPayload(withMoveAnalysis(move, analysis), { ...options, analysis }) ??
+    buildInsightPayload(move, options)
+  );
+}
+
+/**
  * A reviewed move with its own deep analysis's evaluations, lines and motifs in place of the
  * review's (engines.analyseMoveForCommentary). The review's verdict on it (the mark the board
  * shows), its Maia reading at the player's level and its clock stay. Maia's odds of the review's

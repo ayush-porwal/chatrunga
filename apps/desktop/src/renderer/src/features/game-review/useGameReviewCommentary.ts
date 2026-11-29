@@ -18,7 +18,7 @@ import {
   analysisFailure
 } from "../../ipc/move-analysis";
 import type { CommentaryDetail } from "./review-utils";
-import { analysisLines, buildInsightPayload, withMoveAnalysis } from "./review-facts";
+import { analysedInsightPayload, analysisLines } from "./review-facts";
 import {
   COMMENTARY_VIEW_QUALIFY_MS,
   type CommentaryTrigger
@@ -49,7 +49,7 @@ const PROVIDER_FAILED = "OpenRouter didn't return commentary for this move.";
  * - `ready`: `commentary` holds the AI explanation;
  * - `error`: the request failed (`error` says why); `retry` asks again for this move only;
  * - `no-key`: no OpenRouter key is saved; `off`: AI commentary is switched off;
- * - `no-payload`: the engine data for this move is too thin to explain;
+ * - `no-payload`: even the move's own analysis left too little to explain it;
  * - `idle`: nothing to show (review running, no move, tab hidden).
  */
 export type CommentaryStatus =
@@ -113,6 +113,8 @@ export function useGameReviewCommentary({
   const model = openRouterConfig.data?.model ?? "";
   const settingsKey = commentarySettingsKey({ model, detail, userRating, playerColor });
   const [failures, setFailures] = useState<Record<string, string>>({});
+  /** Requests (job keys) whose move was too thin to explain even after its own analysis. */
+  const [thin, setThin] = useState<Record<string, true>>({});
   const [scheduler] = useState(() => new CommentaryScheduler());
   const settingsKeyRef = useRef(settingsKey);
   /** The move analysis under way (one at a time: a newer request cancels it). */
@@ -135,7 +137,9 @@ export function useGameReviewCommentary({
   // Not while a pass runs; otherwise the review shown is explained, also after a stopped or failed
   // run (which leaves the earlier review on screen).
   const active = visible && reviewStatus !== "running" && Boolean(reviewedMove);
-  // The move's facts from the review, and what its own analysis's facts are built with.
+  // What the move's payload is built with. Its facts come from its own analysis (which supplies
+  // the evaluations and lines a thin saved move lacks), so whether it can be explained is known
+  // only once that analysis ran.
   const prepared = useMemo(() => {
     if (!active || !reviewedMove || !payloadContext) return null;
     const payloadOptions = {
@@ -144,8 +148,7 @@ export function useGameReviewCommentary({
       playerColor,
       context: payloadContext
     };
-    const payload = buildInsightPayload(reviewedMove, payloadOptions);
-    return payload ? { payload, move: reviewedMove, payloadOptions } : null;
+    return { move: reviewedMove, payloadOptions };
   }, [active, detail, payloadContext, playerColor, reviewedMove, userRating]);
   const cached = cachedCommentary(review, reviewedMove);
   const jobKey = commentaryJobKey(review, reviewedMove, settingsKey);
@@ -153,7 +156,7 @@ export function useGameReviewCommentary({
     enabled,
     configLoading: !settingsReady || openRouterConfig.isLoading,
     hasApiKey: Boolean(openRouterConfig.data?.hasApiKey),
-    hasPayload: Boolean(prepared)
+    hasPayload: Boolean(prepared) && !(jobKey && thin[jobKey])
   };
   const decision = decideCommentary({
     active,
@@ -166,9 +169,8 @@ export function useGameReviewCommentary({
 
   const requestOne = useCallback(
     async (input: {
-      payload: ReviewInsightPayload;
       move: MoveReview;
-      payloadOptions: Parameters<typeof buildInsightPayload>[1];
+      payloadOptions: Parameters<typeof analysedInsightPayload>[2];
       target: GameReview;
       key: string;
       settingsKey: string;
@@ -183,7 +185,8 @@ export function useGameReviewCommentary({
       const store = (
         item: ReviewCommentary | undefined,
         error: string | null,
-        lines: CommentaryLines
+        lines: CommentaryLines,
+        payload: ReviewInsightPayload
       ) => {
         if (stale()) return;
         if (item) {
@@ -191,7 +194,7 @@ export function useGameReviewCommentary({
           useReviewStore.getState().addCommentary({
             ...item,
             settingsKey: input.settingsKey,
-            payloadVersion: input.payload.schemaVersion,
+            payloadVersion: payload.schemaVersion,
             lines
           });
           return;
@@ -214,11 +217,11 @@ export function useGameReviewCommentary({
           if (!(error instanceof AnalysisCancelled)) fail(analysisFailure(error));
           return;
         }
-        const payload =
-          buildInsightPayload(withMoveAnalysis(input.move, analysis), {
-            ...input.payloadOptions,
-            analysis
-          }) ?? input.payload;
+        const payload = analysedInsightPayload(input.move, analysis, input.payloadOptions);
+        if (!payload) {
+          if (!stale()) setThin((current) => ({ ...current, [input.key]: true }));
+          return;
+        }
         const result = await requestRendererCommentary({
           payloads: [payload],
           context: {
@@ -230,7 +233,8 @@ export function useGameReviewCommentary({
         store(
           result.commentary.find((item) => item.ply === payload.game.ply),
           result.error,
-          analysisLines(analysis)
+          analysisLines(analysis),
+          payload
         );
       } catch (error) {
         fail(rendererCommentaryError(error));

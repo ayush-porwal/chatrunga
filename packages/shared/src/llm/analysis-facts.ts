@@ -191,7 +191,10 @@ function optionOf(
   return defined({
     san,
     lineSan,
-    verdict: verdictFor(context.bestWin - sideToMoveWin(line.score), context.rank === 1),
+    verdict: verdictFor(
+      Math.max(0, context.bestWin - sideToMoveWin(line.score)),
+      context.rank === 1
+    ),
     assessment: assessScore(line.scoreWhite),
     outlook: wdlOutlook(line.wdl, turn),
     engineRank: context.rank,
@@ -202,7 +205,12 @@ function optionOf(
   });
 }
 
-/** An option's verdict from the winning chances it gives up against the best move. */
+/**
+ * An option's verdict from the winning chances it gives up against the best move (never below 0).
+ * Only MultiPV line 1 is best: a candidate scored by its own narrower `searchmoves` pass can score
+ * above it, but that pass is the less reliable comparison, so it reads as near_best at most and
+ * exactly one option is ever best.
+ */
 function verdictFor(loss: number, best: boolean): MoveOption["verdict"] {
   if (best) return "best";
   if (loss <= NEAR_BEST_POINTS) return "near_best";

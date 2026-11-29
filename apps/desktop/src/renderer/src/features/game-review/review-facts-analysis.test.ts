@@ -9,7 +9,12 @@ import type {
   MoveAssessment,
   MoveReview
 } from "@chaturanga/shared/types/engine";
-import { analysisLines, buildInsightPayload, withMoveAnalysis } from "./review-facts";
+import {
+  analysedInsightPayload,
+  analysisLines,
+  buildInsightPayload,
+  withMoveAnalysis
+} from "./review-facts";
 
 const cp = (value: number): EngineScore => ({ type: "cp", value });
 
@@ -185,6 +190,21 @@ describe("the payload from a move's own deep analysis", () => {
       "Ng5 eyes f7: Nxf7 would fork the queen and the rook. Castling with O-O was a touch more solid.";
     expect(validateProse(prose, payload)).toMatchObject({ ok: true });
     expect(validateProse("Bb5 was better.", payload)).toMatchObject({ ok: false });
+  });
+
+  it("explains a saved move too thin for a payload of its own from its analysis", () => {
+    const options = { userRating: 1500, playerColor: "white" as const };
+    const thin = { ...reviewed, evalBefore: null, evalAfter: null, bestLine: [] };
+    expect(buildInsightPayload(thin, options)).toBeNull();
+    const payload = analysedInsightPayload(thin, analysis, options);
+    expect(payload).toMatchObject({
+      engines: { stockfish: { bestMoveSan: "O-O" } },
+      analysis: { engineName: "Stockfish 17.1" }
+    });
+    // An analysis that can't brief a model either: the review's own facts, then nothing.
+    const empty = { ...analysis, move: { ...analysis.move, bestLine: [] } };
+    expect(analysedInsightPayload(reviewed, empty, options)?.analysis).toBeUndefined();
+    expect(analysedInsightPayload(thin, empty, options)).toBeNull();
   });
 
   it("is written by the commentator, about the players, with the broadcast's context", () => {
