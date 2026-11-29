@@ -94,28 +94,38 @@ const noMaia3 = (): Maia3Evaluator => {
   throw new Maia3UnavailableError("Maia 3 isn't available.");
 };
 
-/** How long a stopped process gets to exit by itself (after quit and SIGTERM) before it's killed. */
+/** How long an engine told to quit gets to exit by itself before it's sent SIGTERM. */
+const QUIT_WAIT_MS = 1_000;
+/** How long it then gets (after SIGTERM) before it's killed. */
 const EXIT_WAIT_MS = 2_000;
 /** After SIGKILL, only a process stuck in the kernel (uninterruptible I/O) is still there this late. */
 const KILL_WAIT_MS = 2_000;
 
 /**
- * Resolves once `proc` has exited. One that ignores quit and SIGTERM is killed outright after
- * EXIT_WAIT_MS. The wait after that is bounded as well: a process the kernel can't reap yet would
- * otherwise hold up every later search for good.
+ * Tells `proc` to quit and resolves once it has exited. SIGTERM follows only if it is still
+ * running after QUIT_WAIT_MS: sent at once, it could end the process before it read `quit` (on
+ * Windows kill() terminates it outright, every time), so the engine never shut down by itself.
+ * One that ignores both is killed outright after EXIT_WAIT_MS more. The wait after that is bounded
+ * as well: a process the kernel can't reap yet would otherwise hold up every later search for good.
  */
-function processExited(proc: ChildProcessWithoutNullStreams): Promise<void> {
+function quitProcess(proc: ChildProcessWithoutNullStreams): Promise<void> {
+  writeUci(proc, "quit");
   // No pid: it never started (its spawn failed), so there is no exit to wait for.
   if (proc.pid === undefined || proc.exitCode !== null || proc.signalCode !== null)
     return Promise.resolve();
   return new Promise((resolve) => {
-    let timer = setTimeout(() => {
-      proc.kill("SIGKILL");
-      timer = setTimeout(() => {
-        logger.warn("engine", `Engine process ${proc.pid} still running after SIGKILL`);
-        resolve();
-      }, KILL_WAIT_MS);
-    }, EXIT_WAIT_MS);
+    const escalate = (signal: NodeJS.Signals, wait: number, next: () => void) => () => {
+      proc.kill(signal);
+      timer = setTimeout(next, wait);
+    };
+    const gaveUp = () => {
+      logger.warn("engine", `Engine process ${proc.pid} still running after SIGKILL`);
+      resolve();
+    };
+    let timer = setTimeout(
+      escalate("SIGTERM", EXIT_WAIT_MS, escalate("SIGKILL", KILL_WAIT_MS, gaveUp)),
+      QUIT_WAIT_MS
+    );
     proc.once("exit", () => {
       clearTimeout(timer);
       resolve();
@@ -369,9 +379,8 @@ class EngineLane {
     const session = this.session;
     this.session = null;
     if (!session) return this.lastExit;
-    const exited = processExited(session.proc);
     writeUci(session.proc, "stop");
-    stopUciProcess(session.proc);
+    const exited = quitProcess(session.proc);
     this.lastExit = exited;
     return exited;
   }

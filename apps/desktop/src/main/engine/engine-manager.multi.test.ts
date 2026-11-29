@@ -110,11 +110,14 @@ describe("EngineManager with several engines analysing together", () => {
   });
 
   it("closing an engine shuts its process down; the others take its share", async () => {
+    // It takes 300 ms to exit after quit: a SIGTERM sent with the quit would arrive first (and on
+    // Windows, kill() ends it before it reads quit at all). It gets the time to quit by itself.
+    fakeEngine("b", join(logDir, "b.txt"), "slow-exit");
     await analyse("a", "a1");
     await analyse("b", "b1");
     await expectEventually(() => threadsSent("a").includes("setoption name Threads value 3"));
     await manager.close("b");
-    expect(received("b")).toContain("quit");
+    expect(received("b").slice(-3)).toStrictEqual(["stop", "quit", "exit"]);
     await expectEventually(() => threadsSent("a").at(-1) === "setoption name Threads value 2");
   });
 
