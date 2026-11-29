@@ -220,9 +220,6 @@ const api: ChaturangaApi = {
     onReviewMoveCompleted: subscribe<EventPayload<"onReviewMoveCompleted">>("review:moveCompleted"),
     onReviewCompleted: subscribe<EventPayload<"onReviewCompleted">>("review:completed"),
     onReviewFailed: subscribe<EventPayload<"onReviewFailed">>("review:failed"),
-    onMoveAnalysisProgress: subscribe<EventPayload<"onMoveAnalysisProgress">>(
-      "engines:moveAnalysisProgress"
-    ),
     onDatabaseDownloadProgress: subscribe<EventPayload<"onDatabaseDownloadProgress">>(
       "database:downloadProgress"
     ),

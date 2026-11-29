@@ -15,10 +15,8 @@ import { rendererCommentaryError, requestRendererCommentary } from "../../ipc/co
 import {
   AnalysisCancelled,
   analyseMoveForCommentary,
-  analysisFailure,
-  type AnalysisProgress
+  analysisFailure
 } from "../../ipc/move-analysis";
-import { DEFAULT_COMMENTARY_MODEL } from "@chaturanga/shared/llm/models";
 import type { CommentaryDetail } from "./review-utils";
 import { analysisLines, buildInsightPayload, withMoveAnalysis } from "./review-facts";
 import {
@@ -47,8 +45,7 @@ const PROVIDER_FAILED = "OpenRouter didn't return commentary for this move.";
 
 /**
  * What the Commentary panel shows for the selected move:
- * - `loading`: waiting for the debounce, the configuration, the move's analysis or the provider
- *   (`progress` says which);
+ * - `loading`: waiting for the debounce, the configuration, the move's analysis or the provider;
  * - `ready`: `commentary` holds the AI explanation;
  * - `error`: the request failed (`error` says why); `retry` asks again for this move only;
  * - `no-key`: no OpenRouter key is saved; `off`: AI commentary is switched off;
@@ -64,22 +61,10 @@ export type CommentaryStatus =
   | "off"
   | "no-payload";
 
-/**
- * How far an explanation being made has got: the move's own analysis by the engines (with their
- * progress, once known), then the model writing.
- */
-export type CommentaryProgress =
-  | { stage: "analysing"; analysis: AnalysisProgress | null }
-  | { stage: "writing" };
-
 /** Commentary for the move currently in view. */
 export type SelectedMoveCommentary = {
   status: CommentaryStatus;
-  /** While `loading`: the stage of the request under way (null before it starts). */
-  progress: CommentaryProgress | null;
   commentary: ReviewCommentary | undefined;
-  /** The OpenRouter model writing the commentary (shown while loading). */
-  model: string;
   error: string | null;
   retry: () => void;
   /**
@@ -128,9 +113,6 @@ export function useGameReviewCommentary({
   const model = openRouterConfig.data?.model ?? "";
   const settingsKey = commentarySettingsKey({ model, detail, userRating, playerColor });
   const [failures, setFailures] = useState<Record<string, string>>({});
-  const [progress, setProgress] = useState<{ key: string; progress: CommentaryProgress } | null>(
-    null
-  );
   const [scheduler] = useState(() => new CommentaryScheduler());
   const settingsKeyRef = useRef(settingsKey);
   /** The move analysis under way (one at a time: a newer request cancels it). */
@@ -216,26 +198,16 @@ export function useGameReviewCommentary({
         }
         fail(error ?? PROVIDER_FAILED);
       };
-      const show = (next: CommentaryProgress | null) =>
-        setProgress((current) =>
-          next ? { key: input.key, progress: next } : current?.key === input.key ? null : current
-        );
 
       analysing.current?.abort();
       const controller = new AbortController();
       analysing.current = controller;
-      show({ stage: "analysing", analysis: null });
       try {
         let analysis: CommentaryMoveAnalysis;
         try {
           analysis = await analyseMoveForCommentary(
             { fenBefore: input.move.fenBefore, playedUci: input.move.playedMove },
-            {
-              requestId: crypto.randomUUID(),
-              signal: controller.signal,
-              onProgress: (analysisProgress) =>
-                show({ stage: "analysing", analysis: analysisProgress })
-            }
+            { requestId: crypto.randomUUID(), signal: controller.signal }
           );
         } catch (error) {
           // The user moved on (another move's request, the page closed): nothing to show or keep.
@@ -247,7 +219,6 @@ export function useGameReviewCommentary({
             ...input.payloadOptions,
             analysis
           }) ?? input.payload;
-        show({ stage: "writing" });
         const result = await requestRendererCommentary({
           payloads: [payload],
           context: {
@@ -265,7 +236,6 @@ export function useGameReviewCommentary({
         fail(rendererCommentaryError(error));
       } finally {
         if (analysing.current === controller) analysing.current = null;
-        show(null);
       }
     },
     []
@@ -332,9 +302,7 @@ export function useGameReviewCommentary({
 
   return {
     status,
-    progress: progressOf(status, progress, jobKey),
     commentary: cached,
-    model: model || DEFAULT_COMMENTARY_MODEL,
     error: decision === "failed" ? (failures[jobKey] ?? PROVIDER_FAILED) : null,
     retry,
     rewrite
@@ -393,15 +361,6 @@ function usePayloadContext(review: GameReview | null) {
       white
     ]
   );
-}
-
-/** The progress of the request for the move in view, while its commentary is loading. */
-function progressOf(
-  status: CommentaryStatus,
-  progress: { key: string; progress: CommentaryProgress } | null,
-  jobKey: string
-): CommentaryProgress | null {
-  return status === "loading" && progress?.key === jobKey ? progress.progress : null;
 }
 
 /** `move`, while the game still has it among the analysed moves (null otherwise). */

@@ -13,7 +13,6 @@ import { CommentaryProse } from "./CommentaryProse";
 import { playCoachLine } from "./useReviewPanelAnchor";
 import type { CommentaryDetail } from "./review-utils";
 import { useGameReviewCommentary } from "./useGameReviewCommentary";
-import { analysingLabel } from "../../ipc/move-analysis";
 
 /**
  * What a key-insight card needs to show a move's AI commentary: the Commentary tab's own
@@ -98,14 +97,8 @@ export function MomentCommentary({
       </p>
     );
   }
-  const { progress } = result;
   return (
-    <div className="grid gap-1.5" role="status" aria-label="Writing commentary">
-      <p className="truncate text-2xs leading-4 text-fg-subtle">
-        {progress?.stage === "writing"
-          ? "Writing…"
-          : analysingLabel(progress?.stage === "analysing" ? progress.analysis : null)}
-      </p>
+    <div className="grid gap-1.5" role="status" aria-label="Loading commentary">
       <Skeleton className="h-3 w-3/5 rounded" />
       <Skeleton className="h-3 w-full rounded" />
       <Skeleton className="h-3 w-4/5 rounded" />

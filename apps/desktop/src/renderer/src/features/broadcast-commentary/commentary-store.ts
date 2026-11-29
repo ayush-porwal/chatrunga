@@ -12,8 +12,7 @@ import type {
 import {
   AnalysisCancelled,
   analyseMoveForCommentary,
-  analysisFailure,
-  type AnalysisProgress
+  analysisFailure
 } from "../../ipc/move-analysis";
 import { analysisLines } from "../game-review/review-facts";
 
@@ -26,7 +25,8 @@ import { analysisLines } from "../game-review/review-facts";
  * explanation still running for an older one); any move can be explained on request.
  */
 
-type CommentaryPhase = "analysing" | "writing" | "ready" | "error";
+/** `loading`: the move is being analysed, then explained. */
+type CommentaryPhase = "loading" | "ready" | "error";
 
 const NO_LINES: CommentaryLines = { top: [], reply: [] };
 
@@ -37,8 +37,6 @@ export type CommentaryEntry = {
   /** The player who made the move. */
   moverName: string;
   phase: CommentaryPhase;
-  /** While analysing: the engines at work and how far they have got (null until they report). */
-  progress: AnalysisProgress | null;
   /** Asked for by a live move arriving (a newer one replaces it while it runs), not by you. */
   auto: boolean;
   /** The running request's id, null once it ended. */
@@ -145,7 +143,6 @@ export async function requestCommentary(
     moverName: request.moverName,
     auto: request.auto,
     phase: "error",
-    progress: null,
     requestId: null,
     commentary: null,
     error: null,
@@ -162,23 +159,15 @@ export async function requestCommentary(
   const requestId = deps.newId();
   const controller = new AbortController();
   analyses.set(requestId, controller);
-  setEntry(key, { ...base, phase: "analysing", requestId });
+  setEntry(key, { ...base, phase: "loading", requestId });
   try {
-    const analysis = await deps.analyse(request.move, {
-      requestId,
-      signal: controller.signal,
-      onProgress: (progress) => patchEntry(key, requestId, { progress })
-    });
+    const analysis = await deps.analyse(request.move, { requestId, signal: controller.signal });
     const payload = request.buildPayload(analysis);
     if (!payload) {
       patchEntry(key, requestId, { phase: "error", requestId: null, error: FACTS_ERROR });
       return;
     }
-    patchEntry(key, requestId, {
-      phase: "writing",
-      progress: null,
-      lines: analysisLines(analysis)
-    });
+    patchEntry(key, requestId, { lines: analysisLines(analysis) });
     await explain(key, requestId, payload, deps);
   } catch (error) {
     // Cancelled: the entry is gone already.

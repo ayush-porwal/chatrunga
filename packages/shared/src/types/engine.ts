@@ -512,23 +512,13 @@ export type AnalysePositionsResult = {
 /**
  * One move analysed in depth for its AI commentary (`engines.analyseMoveForCommentary`): the
  * engines and the search bound come from Settings → AI. `requestId` cancels it through
- * `engines.cancelReview`, and its progress events carry it.
+ * `engines.cancelReview`.
  */
 export type AnalyseMoveForCommentaryInput = {
   requestId: string;
   fenBefore: string;
   /** The move played from `fenBefore` (UCI). */
   playedUci: string;
-};
-
-/** How far a commentary analysis has got (`events.onMoveAnalysisProgress`). */
-export type MoveAnalysisProgress = {
-  requestId: string;
-  /** The engines at work, by display name (the evaluation engine first, then Maia, the second engine). */
-  engines: string[];
-  /** Searches finished, of `total` (which grows when human-likely moves need checking). */
-  done: number;
-  total: number;
 };
 
 /**

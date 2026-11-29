@@ -72,8 +72,6 @@ export type MoveAnalysisOptions = {
   threads?: number;
   hashMb?: number;
   shouldCancel?: () => boolean;
-  /** Searches finished of those planned (the plan grows when candidates need checking). */
-  onProgress?: (progress: { engines: string[]; done: number; total: number }) => void;
 };
 
 /** The analysis, and whether every engine answered (only then is it kept). */
@@ -102,7 +100,6 @@ export async function analyseMoveForCommentary(
     recordDepth: options.depth,
     stopAtDepth: true
   };
-  const progress = progressReporter(engines, options, (terminal ? 1 : 2) + (threatFen ? 1 : 0));
   const maiaPromise = maiaMoves(engines.maia, terminal ? [fenBefore] : [fenBefore, fenAfter]);
   const { searched, engineName } = await primaryAnalysis(engines.primary, options, (session) =>
     searchMove(session, {
@@ -113,13 +110,12 @@ export async function analyseMoveForCommentary(
       threatFen,
       search,
       maia: maiaPromise,
-      progress,
       shouldCancel: options.shouldCancel
     })
   );
   const maia = await maiaPromise;
   const second = engines.secondary
-    ? await secondOpinion(engines.secondary, { fen: fenBefore, search, options, progress })
+    ? await secondOpinion(engines.secondary, fenBefore, search, options)
     : null;
   throwIfCancelled(options.shouldCancel);
 
@@ -180,23 +176,20 @@ async function searchMove(
     threatFen: string | null;
     search: ResolvedReviewSearch;
     maia: Promise<MaiaReading | null>;
-    progress: ProgressReporter;
     shouldCancel?: () => boolean;
   }
 ) {
-  const { search, shouldCancel, progress } = input;
+  const { search, shouldCancel } = input;
   const analyse = async (fen: string, multipv: number, searchMoves?: string[]) => {
     throwIfCancelled(shouldCancel);
     const lines = await session.analyze({ fen, multipv, search, searchMoves, shouldCancel });
     // A search stopped by the cancel ends with bestmove too: its partial lines are not an answer.
     throwIfCancelled(shouldCancel);
-    progress.done();
     return lines;
   };
   /** The lines of only `moves` (none to check: no search). */
   const verify = async (fen: string, moves: string[]) => {
     if (!moves.length) return [];
-    progress.plan(1);
     return linesOfMoves(await analyse(fen, moves.length, moves), moves);
   };
 
@@ -303,17 +296,9 @@ async function maiaMoves(
  */
 async function secondOpinion(
   config: EngineConfig,
-  {
-    fen,
-    search,
-    options,
-    progress
-  }: {
-    fen: string;
-    search: ResolvedReviewSearch;
-    options: MoveAnalysisOptions;
-    progress: ProgressReporter;
-  }
+  fen: string,
+  search: ResolvedReviewSearch,
+  options: MoveAnalysisOptions
 ): Promise<CommentaryMoveAnalysis["second"]> {
   const session = new UciReviewSession(config, options.shouldCancel);
   try {
@@ -325,7 +310,6 @@ async function secondOpinion(
       shouldCancel: options.shouldCancel
     });
     throwIfCancelled(options.shouldCancel);
-    progress.done();
     if (!lines.length) return null;
     return { engineName: engineDisplayName(session.engineName ?? config.name), lines };
   } catch (error) {
@@ -335,35 +319,6 @@ async function secondOpinion(
   } finally {
     session.stop();
   }
-}
-
-type ProgressReporter = { plan: (more: number) => void; done: () => void };
-
-/** Reports the searches done of those planned, naming the engines at work. */
-function progressReporter(
-  engines: CommentaryEngines,
-  options: MoveAnalysisOptions,
-  primarySearches: number
-): ProgressReporter {
-  const names = [
-    engineDisplayName(engines.primary.name),
-    ...(engines.maia ? ["Maia 3"] : []),
-    ...(engines.secondary ? [engineDisplayName(engines.secondary.name)] : [])
-  ];
-  let total = primarySearches + (engines.secondary ? 1 : 0);
-  let done = 0;
-  const report = () => options.onProgress?.({ engines: names, done, total });
-  report();
-  return {
-    plan: (more) => {
-      total += more;
-      report();
-    },
-    done: () => {
-      done = Math.min(total, done + 1);
-      report();
-    }
-  };
 }
 
 /**
@@ -418,13 +373,9 @@ export class MoveAnalysisRuns {
     fenBefore: string;
     playedUci: string;
     engines: CommentaryEngines;
-    options: Omit<MoveAnalysisOptions, "shouldCancel" | "onProgress">;
+    options: Omit<MoveAnalysisOptions, "shouldCancel">;
     /** Whether a request has been cancelled. */
     isCancelled: (requestId: string) => boolean;
-    onProgress?: (
-      requestId: string,
-      progress: Parameters<NonNullable<MoveAnalysisOptions["onProgress"]>>[0]
-    ) => void;
   }): Promise<CommentaryMoveAnalysis> {
     const key = analysisKey(input);
     const kept = this.kept.get(key);
@@ -444,10 +395,7 @@ export class MoveAnalysisRuns {
       input.engines,
       {
         ...input.options,
-        shouldCancel: () => [...waiting].every((id) => input.isCancelled(id)),
-        onProgress: (progress) => {
-          for (const id of waiting) input.onProgress?.(id, progress);
-        }
+        shouldCancel: () => [...waiting].every((id) => input.isCancelled(id))
       }
     ).then(({ analysis, complete }) => {
       if (complete) this.keep(key, analysis);
@@ -472,7 +420,7 @@ function analysisKey(input: {
   fenBefore: string;
   playedUci: string;
   engines: CommentaryEngines;
-  options: Omit<MoveAnalysisOptions, "shouldCancel" | "onProgress">;
+  options: Omit<MoveAnalysisOptions, "shouldCancel">;
 }): string {
   const engine = (config: EngineConfig | null) =>
     config && [

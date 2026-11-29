@@ -38,7 +38,6 @@ import type {
   MaiaCurveInput,
   MaiaMoveProb,
   MaiaMovesInput,
-  MoveAnalysisProgress,
   ProbeEvalInput,
   PuzzleExplanation,
   RatingPrediction,
@@ -345,8 +344,8 @@ export type ChaturangaApi = {
     analysePositions(input: AnalysePositionsInput): Promise<AnalysePositionsResult>;
     /**
      * A move analysed in depth for its AI commentary, with the engines and search bound of
-     * Settings → AI (kept for the session, so asking again is instant). Progress comes through
-     * `events.onMoveAnalysisProgress`; `cancelReview(requestId)` stops it.
+     * Settings → AI (kept for the session, so asking again is instant); `cancelReview(requestId)`
+     * stops it.
      */
     analyseMoveForCommentary(input: AnalyseMoveForCommentaryInput): Promise<CommentaryMoveAnalysis>;
     /**
@@ -532,8 +531,6 @@ export type ChaturangaApi = {
     onReviewMoveCompleted(callback: (event: ReviewMoveCompleted) => void): Unsubscribe;
     onReviewCompleted(callback: (event: ReviewCompleted) => void): Unsubscribe;
     onReviewFailed(callback: (event: ReviewFailed) => void): Unsubscribe;
-    /** A commentary analysis's progress (`engines.analyseMoveForCommentary`). */
-    onMoveAnalysisProgress(callback: (progress: MoveAnalysisProgress) => void): Unsubscribe;
     onDatabaseDownloadProgress(callback: (progress: DatabaseDownloadProgress) => void): Unsubscribe;
     /** Every change of the in-app update state (checks, progress, errors, settings). */
     onUpdateState(callback: (state: UpdateState) => void): Unsubscribe;

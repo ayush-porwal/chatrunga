@@ -73,7 +73,6 @@ describe("analyseMoveForCommentary (scripted engines)", () => {
     const log = logFile();
     const secondLog = logFile();
     const maia = fakeMaia();
-    const progress: string[] = [];
     const { analysis, complete } = await analyseMoveForCommentary(
       { fenBefore: BEFORE, playedUci: "f3g5" },
       {
@@ -81,13 +80,7 @@ describe("analyseMoveForCommentary (scripted engines)", () => {
         maia: maia.evaluator,
         secondary: engine("lc0", secondLog, ["Lc0 v0.31"])
       },
-      {
-        ...OPTIONS,
-        threads: 2,
-        hashMb: 64,
-        onProgress: ({ engines, done, total }) =>
-          progress.push(`${engines.join("+")} ${done}/${total}`)
-      }
+      { ...OPTIONS, threads: 2, hashMb: 64 }
     );
 
     expect(complete).toBe(true);
@@ -152,10 +145,6 @@ describe("analyseMoveForCommentary (scripted engines)", () => {
     expect(move.moverPrediction).toMatchObject({ rating: 2600, playedRank: 1 });
     expect(move.wdlBefore).toStrictEqual({ win: 200, draw: 700, loss: 100 });
     expect(move.assessment?.policy).toBeTypeOf("number");
-
-    // Named as Settings name them (the engines haven't answered yet when it starts).
-    expect(progress[0]).toBe("sf+Maia 3+lc0 0/4");
-    expect(progress.at(-1)).toBe("sf+Maia 3+lc0 6/6");
   });
 
   it("goes on without Maia or a second engine that fails, and says it is incomplete", async () => {
@@ -179,20 +168,15 @@ describe("analyseMoveForCommentary (scripted engines)", () => {
   });
 
   it("stops when cancelled", async () => {
-    let cancelled = false;
+    const log = logFile();
     const analysis = analyseMoveForCommentary(
       { fenBefore: BEFORE, playedUci: "f3g5" },
-      { primary: engine("sf", logFile()), maia: null, secondary: null },
-      {
-        ...OPTIONS,
-        shouldCancel: () => cancelled,
-        // Cancelled once the first search is done.
-        onProgress: ({ done }) => {
-          cancelled = done > 0;
-        }
-      }
+      { primary: engine("sf", log), maia: null, secondary: null },
+      // Cancelled once the engine has been asked to search.
+      { ...OPTIONS, shouldCancel: () => goCommands(log).length > 0 }
     );
     await expect(analysis).rejects.toThrow(/cancelled/);
+    expect(goCommands(log)).toHaveLength(1);
   });
 
   it("refuses a move that can't be played", async () => {
@@ -250,27 +234,23 @@ describe("MoveAnalysisRuns", () => {
     expect(calls).toBe(2);
   });
 
-  it("stops a joined run only once every request waiting for it is cancelled, and relays progress", async () => {
+  it("stops a joined run only once every request waiting for it is cancelled", async () => {
     const cancelled = new Set<string>();
     const checks: boolean[] = [];
-    const relayed: string[] = [];
     let finish: () => void = () => undefined;
     const runs = new MoveAnalysisRuns(async (_input, _engines, options) => {
-      options.onProgress?.({ engines: ["sf"], done: 0, total: 3 });
       await new Promise<void>((resolve) => (finish = resolve));
       checks.push(options.shouldCancel?.() === true);
       cancelled.add("b");
       checks.push(options.shouldCancel?.() === true);
       return { analysis: result, complete: false };
     });
-    const onProgress = (id: string) => relayed.push(id);
-    const first = runs.run({ ...request("a", cancelled), onProgress });
-    const second = runs.run({ ...request("b", cancelled), onProgress });
+    const first = runs.run(request("a", cancelled));
+    const second = runs.run(request("b", cancelled));
     cancelled.add("a");
     finish();
     await Promise.all([first, second]);
     expect(checks).toStrictEqual([false, true]);
-    expect(relayed).toStrictEqual(["a"]);
   });
 });
 

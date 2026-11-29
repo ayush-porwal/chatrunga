@@ -26,7 +26,6 @@ import {
   type ReviewProgressSink
 } from "../engine/review";
 import { getMaia3Evaluator } from "../maia";
-import { broadcast } from "./broadcast";
 import { getTelemetry } from "../telemetry";
 import {
   engineFamily,
@@ -251,9 +250,8 @@ let moveAnalysisRuns: Promise<import("../engine/move-analysis").MoveAnalysisRuns
 /**
  * A move analysed in depth for its AI commentary (engine/move-analysis.ts), with the engines and
  * search bound of Settings → AI and the Threads / Hash of Settings → Engines. Its own engine
- * processes, like a review's, so live analysis and a running review carry on; progress goes to the
- * renderer (`engines:moveAnalysisProgress`), `cancelReview(requestId)` stops it (and quitting
- * cancels it with the reviews). Its code loads with the first request.
+ * processes, like a review's, so live analysis and a running review carry on. `cancelReview(requestId)`
+ * stops it (and quitting cancels it with the reviews). Its code loads with the first request.
  */
 export async function runCommentaryAnalysis(
   engineManager: EngineManager,
@@ -277,9 +275,7 @@ export async function runCommentaryAnalysis(
         moveTimeMs: settings.commentaryTimeSec * 1000,
         ...engineResourceOptions(settings)
       },
-      isCancelled: (id) => engineManager.isReviewCancelled(id),
-      onProgress: (id, progress) =>
-        broadcast("engines:moveAnalysisProgress", { requestId: id, ...progress })
+      isCancelled: (id) => engineManager.isReviewCancelled(id)
     });
   } finally {
     engineManager.trackReview(requestId, false);

@@ -23,7 +23,6 @@ import {
 import { CommentaryProse } from "../game-review/CommentaryProse";
 import type { CommentaryLines } from "@chaturanga/shared/types/engine";
 import type { CommentaryDetail } from "../game-review/review-utils";
-import { analysingLabel } from "../../ipc/move-analysis";
 import {
   buildCommentaryPayload,
   commentaryKey,
@@ -44,7 +43,7 @@ import {
  * on the move on the board (one of the game's own moves). With "Explain new moves" on (its own
  * setting, off by default) and an OpenRouter key, the commentary follows the board: the move on
  * it is explained (a new live move as it arrives, or one you step to); off, nothing is. Each move
- * is first analysed in depth by the engines of Settings → AI (the progress shows), then explained
+ * is first analysed in depth by the engines of Settings → AI, then explained
  * from those facts, the same ones Game review's coach gets.
  * Another board or game cancels what is still being analysed or written; leaving the tab doesn't,
  * and what was written stays.
@@ -220,7 +219,7 @@ function AddKeyButton() {
 
 /**
  * The move on the board's commentary, as plain text under the heading (its moves link to the
- * board), the progress while the engines analyse the move and the model writes, or why it failed.
+ * board), the loading bars while the move is analysed and explained, or why it failed.
  */
 function CommentaryLine({
   entry,
@@ -245,17 +244,8 @@ function CommentaryLine({
   );
   return (
     <div className="px-0.5 pb-0.5">
-      {entry.phase === "analysing" || entry.phase === "writing" ? (
-        <div className="grid gap-2 py-1" role="status" aria-label="Writing commentary">
-          <p className="truncate text-xs text-fg-muted">
-            {entry.phase === "writing"
-              ? "Writing…"
-              : `${analysingLabel(entry.progress)}${
-                  entry.progress && entry.progress.total > 0
-                    ? ` ${entry.progress.done} of ${entry.progress.total}`
-                    : ""
-                }`}
-          </p>
+      {entry.phase === "loading" ? (
+        <div className="grid gap-2 py-1" role="status" aria-label="Loading commentary">
           <Skeleton className="h-3 w-full rounded" />
           <Skeleton className="h-3 w-4/5 rounded" />
         </div>

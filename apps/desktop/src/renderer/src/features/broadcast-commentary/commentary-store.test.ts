@@ -44,8 +44,7 @@ function provider({ holdAnalysis = false } = {}) {
   const answers: Array<(result: ExplainBroadcastMoveResult) => void> = [];
   let ids = 0;
   const deps = {
-    analyse: vi.fn<CommentaryDeps["analyse"]>(async (_move, { signal, onProgress }) => {
-      onProgress?.({ engines: ["Stockfish"], done: 1, total: 4 });
+    analyse: vi.fn<CommentaryDeps["analyse"]>(async (_move, { signal }) => {
       if (holdAnalysis)
         await new Promise((_resolve, reject) =>
           signal?.addEventListener("abort", () => reject(new AnalysisCancelled()))
@@ -77,16 +76,11 @@ describe("broadcast commentary store", () => {
     it("analyses a move, writes its commentary once and keeps it", async () => {
       const { deps, answer } = provider();
       const done = requestCommentary(move(41), deps);
-      expect(entries()["g1:41"]).toMatchObject({
-        phase: "analysing",
-        requestId: "r1",
-        progress: { engines: ["Stockfish"], done: 1, total: 4 }
-      });
+      expect(entries()["g1:41"]).toMatchObject({ phase: "loading", requestId: "r1" });
       await explained(deps, 1);
       expect(entries()["g1:41"]).toMatchObject({
-        phase: "writing",
+        phase: "loading",
         requestId: "r1",
-        progress: null,
         lines: { top: [{ multipv: 1, pv: ["e2e4"] }], reply: [] }
       });
       expect(deps.analyse).toHaveBeenCalledWith(
@@ -120,7 +114,7 @@ describe("broadcast commentary store", () => {
       });
       void requestCommentary(move(41, { auto: false }), deps);
       await explained(deps, 2);
-      expect(entries()["g1:41"]?.phase).toBe("writing");
+      expect(entries()["g1:41"]?.phase).toBe("loading");
     });
 
     it("explains only the newest live move: a newer one cancels the older one still running", async () => {
@@ -145,7 +139,7 @@ describe("broadcast commentary store", () => {
       void requestCommentary(move(42), deps);
       await older;
       expect(entries()["g1:41"]).toBeUndefined();
-      expect(entries()["g1:42"]?.phase).toBe("analysing");
+      expect(entries()["g1:42"]?.phase).toBe("loading");
       expect(deps.explain).not.toHaveBeenCalled();
     });
 
@@ -155,7 +149,7 @@ describe("broadcast commentary store", () => {
       void requestCommentary(move(42), deps);
       await explained(deps, 2);
       expect(deps.cancel).not.toHaveBeenCalled();
-      expect(entries()["g1:30"]?.phase).toBe("writing");
+      expect(entries()["g1:30"]?.phase).toBe("loading");
     });
 
     it("says so without asking when the move's facts couldn't be put together", async () => {
