@@ -143,6 +143,19 @@ function errorReason(line: string): string {
   return /\bReason: (.+)$/.exec(message)?.[1] ?? message.replace(/^(?:CRITICAL )?ERROR:\s*/, "");
 }
 
+/** Windows' STATUS_DLL_NOT_FOUND: the executable needs a library that isn't beside it. */
+const STATUS_DLL_NOT_FOUND = 0xc0000135;
+
+/**
+ * Why an engine that exited with `code` (as Node reports it) can't run, when its code says so:
+ * on Windows, a DLL it loads is missing (Lc0's builds need theirs beside lc0.exe).
+ */
+function exitCodeReason(code: number | null): string | null {
+  // Node reports it unsigned (3221225781); `>>> 0` reads a signed report (-1073741515) the same.
+  if (code === null || code >>> 0 !== STATUS_DLL_NOT_FOUND) return null;
+  return "a DLL it needs is missing from its folder. Reinstall it in Settings → Engines, or put its DLLs next to it";
+}
+
 function positionCommand(fen: string, moves: readonly string[]): string {
   return `position fen ${fen}${moves.length ? ` moves ${moves.join(" ")}` : ""}`;
 }
@@ -516,8 +529,12 @@ class EngineLane {
           message: `${engineDisplayName(config.name)} quit during the search${exit}${reason}`
         });
       }
+      const exit = code !== null ? ` (exit ${code})` : "";
+      const knownReason = exitCodeReason(code);
       this.rejectLineWaiter(
-        `Engine exited${code !== null ? ` (exit ${code})` : ""}. For lc0 set the weights file in settings or add --weights=/path/to/net.pb.gz in args.`
+        knownReason
+          ? `Engine couldn't start${exit}: ${knownReason}.`
+          : `Engine exited${exit}. For lc0 set the weights file in settings or add --weights=/path/to/net.pb.gz in args.`
       );
     });
 
@@ -808,14 +825,17 @@ export class EngineManager extends EventEmitter<EngineEvents> {
           });
         })
       );
-      proc.on("exit", (code, signal) =>
+      proc.on("exit", (code, signal) => {
+        const knownReason = exitCodeReason(code);
         finish({
           ok: false,
           error: signal
             ? "Engine exited during handshake (terminated)."
-            : `Engine exited during handshake (code ${code ?? 0}). Check args and weights path.`
-        })
-      );
+            : knownReason
+              ? `Engine couldn't start (code ${code}): ${knownReason}.`
+              : `Engine exited during handshake (code ${code ?? 0}). Check args and weights path.`
+        });
+      });
       proc.on("error", (error) => finish({ ok: false, error: error.message }));
       writeUci(proc, "uci");
     });

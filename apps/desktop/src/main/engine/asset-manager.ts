@@ -125,6 +125,11 @@ export type AssetRecord = {
   sizeBytes: number;
   /** ISO timestamp of install. */
   installedAt: string | null;
+  /**
+   * File names of the libraries installed next to the executable (Lc0's Windows builds need their
+   * DLLs beside lc0.exe); absent for a file installed alone, and in state files older than this.
+   */
+  companionFiles?: string[];
 };
 
 /** getStatus() entry: the installed record plus what is available upstream. */
@@ -495,7 +500,8 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
     const finalPath = path.join(this.enginesDir, this.fileNameFor(id));
     for (let attempt = 1; ; attempt += 1) {
       try {
-        await this.install(resolved, finalPath);
+        const companionFiles = await this.install(resolved, finalPath);
+        const previous = this.state.get(id);
         this.state.set(id, {
           id,
           state: "installed",
@@ -506,9 +512,12 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
           version: resolved.version,
           source: resolved.source,
           sizeBytes: statSync(finalPath).size,
-          installedAt: new Date().toISOString()
+          installedAt: new Date().toISOString(),
+          ...(companionFiles.length > 0 && { companionFiles })
         });
         await this.saveState();
+        // Libraries the release no longer ships would otherwise stay beside the executable.
+        if (previous?.state === "installed") await this.deleteCompanions(previous, companionFiles);
         this.emit("progress", { type: "ready", assetId: id });
         this.emit("statusChanged");
         return;
@@ -522,8 +531,11 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
     }
   }
 
-  /** download → verify → extract/stage → atomic swap into `finalPath`. */
-  private async install(resolved: ResolvedDownload, finalPath: string): Promise<void> {
+  /**
+   * download → verify → extract/stage → atomic swap into `finalPath`. Resolves with the names of
+   * the libraries installed beside it (see {@link companionLibraries}).
+   */
+  private async install(resolved: ResolvedDownload, finalPath: string): Promise<string[]> {
     const { id } = resolved;
     const hosts = downloadHostsFor(id);
     if (!isAllowedDownloadUrl(resolved.url, hosts)) throw new DisallowedDownloadError(resolved.url);
@@ -569,7 +581,8 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
     this.emit("progress", { type: "install", assetId: id });
     const stagingDir = await mkdtemp(path.join(this.enginesDir, `.staging-${id}-`));
     try {
-      let staged: string;
+      const staged = path.join(stagingDir, path.basename(finalPath));
+      let companions: string[] = [];
       if (resolved.extract) {
         if (!resolved.executablePattern) throw new Error(`No executable pattern for ${id}`);
         const extractDir = path.join(stagingDir, "extract");
@@ -577,16 +590,23 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
         await this.extractArchive(partialPath, extractDir, resolved.extract);
         const found = await findExecutable(extractDir, new RegExp(resolved.executablePattern, "i"));
         if (!found) throw new Error(`Executable not found in ${resolved.assetName} for ${id}`);
-        staged = path.join(stagingDir, path.basename(finalPath));
+        companions = await companionLibraries(found);
         await rename(found, staged);
+        for (const name of companions)
+          await rename(path.join(path.dirname(found), name), path.join(stagingDir, name));
         await unlink(partialPath).catch(() => undefined);
       } else {
-        staged = path.join(stagingDir, path.basename(finalPath));
         await rename(partialPath, staged);
       }
       if (isReleaseAsset(id)) await this.applyExecPermissions(staged);
+      // The libraries go in first: the executable never runs beside a set it can't load.
+      for (const name of companions) {
+        await this.stripQuarantine(path.join(stagingDir, name));
+        await swapIntoPlace(path.join(stagingDir, name), path.join(this.enginesDir, name));
+      }
       await this.stripQuarantine(staged);
       await swapIntoPlace(staged, finalPath);
+      return companions;
     } finally {
       await rm(stagingDir, { recursive: true, force: true }).catch(() => undefined);
     }
@@ -645,6 +665,7 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
     // Only delete files we installed; a custom path is the user's own file.
     if (record?.installedPath && record.state !== "custom") {
       await unlink(record.installedPath).catch(() => undefined);
+      await this.deleteCompanions(record);
     }
     this.state.delete(id);
     await this.saveState();
@@ -675,16 +696,33 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
     await this.saveState();
     // The download it replaces would otherwise stay on disk for good: removing a custom asset
     // never deletes (the file is the user's). Best effort: a running engine may hold it (Windows).
-    if (previous?.state === "installed" && previous.installedPath)
+    if (previous?.state === "installed" && previous.installedPath) {
       await this.deleteOwnFile(previous.installedPath, customPath);
+      await this.deleteCompanions(previous, [], customPath);
+    }
     this.emit("statusChanged");
   }
 
+  /**
+   * Deletes the libraries `record` installed beside its executable (best effort: a running engine
+   * holds them on Windows), except those named in `keepNames` and the file `keep`.
+   */
+  private async deleteCompanions(
+    record: AssetRecord,
+    keepNames: readonly string[] = [],
+    keep?: string
+  ): Promise<void> {
+    for (const name of record.companionFiles ?? []) {
+      if (!keepNames.includes(name))
+        await this.deleteOwnFile(path.join(this.enginesDir, name), keep);
+    }
+  }
+
   /** Deletes a file this manager installed (inside the engines folder), never `keep`. */
-  private async deleteOwnFile(file: string, keep: string): Promise<void> {
+  private async deleteOwnFile(file: string, keep?: string): Promise<void> {
     const relative = path.relative(this.enginesDir, path.resolve(file));
     const inside = relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
-    if (!inside || path.resolve(file) === path.resolve(keep)) return;
+    if (!inside || (keep !== undefined && path.resolve(file) === path.resolve(keep))) return;
     await unlink(file).catch(() => undefined);
   }
 
@@ -791,12 +829,22 @@ export class AssetManager extends EventEmitter<{ progress: [ProgressEvent]; stat
   /**
    * A binary/weight deleted or moved outside the app must not be restored as installed:
    * startup registry sync would advertise an engine that can't spawn and onboarding would
-   * stay suppressed. Missing files turn the record back into `missing`.
+   * stay suppressed. Missing files turn the record back into `missing`, and so does a download
+   * missing a library it needs: Lc0 on Windows, installed by a build that kept only lc0.exe of
+   * the archive (no `companionFiles` recorded), or one whose DLLs were deleted. Lc0 can't start
+   * without them, so it is offered for download again.
    */
   private withExistingFiles(record: AssetRecord): AssetRecord {
     if (record.state === "missing") return record;
     const file = record.state === "custom" ? record.customPath : record.installedPath;
-    return file && existsSync(file) ? record : this.emptyRecord(record.id);
+    if (!file || !existsSync(file)) return this.emptyRecord(record.id);
+    if (record.state !== "installed") return record;
+    if (record.id === "lc0" && this.platformKey === "win32-x64" && !record.companionFiles)
+      return this.emptyRecord(record.id);
+    const companionsPresent = (record.companionFiles ?? []).every((name) =>
+      existsSync(path.join(this.enginesDir, name))
+    );
+    return companionsPresent ? record : this.emptyRecord(record.id);
   }
 
   /**
@@ -885,6 +933,19 @@ async function findExecutable(rootDir: string, pattern: RegExp): Promise<string 
   };
   await walk(rootDir, 0);
   return best.file;
+}
+
+/**
+ * The shared libraries beside `executable` in its extracted archive. A Windows executable loads
+ * the DLLs next to it (Lc0's builds ship OpenBLAS or DNNL and mimalloc so): without them it
+ * can't start (exit 0xC0000135). Docs, licences and sample networks beside it are not needed.
+ */
+async function companionLibraries(executable: string): Promise<string[]> {
+  const entries = await readdir(path.dirname(executable), { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isFile() && /\.dll$/i.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
 }
 
 function safeName(value: string): string {

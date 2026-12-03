@@ -169,7 +169,8 @@ export const STOCKFISH_SOURCE: ReleaseSource = {
 };
 
 // Lc0 publishes Windows builds only. The CPU (OpenBLAS) build runs everywhere without GPU
-// drivers or DLL bundles; DNNL is the other CPU-only build. GPU builds are never picked.
+// drivers; DNNL is the other CPU-only build. GPU builds are never picked. Both ship the DLLs
+// lc0.exe loads (libopenblas.dll or dnnl.dll, and mimalloc's) beside it, installed with it.
 export const LC0_SOURCE: ReleaseSource = {
   repo: "LeelaChessZero/lc0",
   platforms: {
