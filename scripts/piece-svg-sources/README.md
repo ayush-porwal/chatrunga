@@ -24,3 +24,10 @@ need in [licenses/](../../apps/desktop/resources/credits/licenses/) beside it (t
 the root [LICENSE](../../LICENSE)); the `credits` folder ships inside every packaged build
 (`extraResources` in `apps/desktop/package.json`). A new set under a licence not there needs its
 text added to `licenses/`.
+
+## Drafts not packed yet
+
+`ashwamat/` and `kankad/` are our own sets for Ashwamat, still being drawn (notes in
+[design/pieces.md](../../design/pieces.md)). They are measured into `fit.json` but not in `THEMES`,
+so the app doesn't pack or list them until they are finished. Copyright Ayush Porwal, CC BY-NC 4.0
+(see [design/LICENSE.md](../../design/LICENSE.md)).

@@ -30,6 +30,11 @@ const KING_HEIGHT = 0.8;
 const LADDER = { K: 0.8, Q: 0.78, R: 0.76, B: 0.74, N: 0.74, P: 0.7 };
 /** Sets drawing every piece alike (blindfold practice): ranked heights would tell them apart. */
 const ALWAYS_EVEN = new Set(["disguised"]);
+/**
+ * Sets whose black and white are one drawing in two colours, white with an outline round it
+ * (Ashwamat): black reuses white's frame, so the lines of a pair land on the same pixels.
+ */
+const SHARED_FRAME = new Set(["ashwamat"]);
 const MAX_WIDTH = 0.9;
 const FLOOR = 0.09;
 /** Raster size for measuring; ink is any pixel at least ~10% opaque. */
@@ -172,7 +177,7 @@ try {
       const targets = targetHeights(bounds, ALWAYS_EVEN.has(theme) ? "uniform" : heights);
       fit[heights][theme] = {};
       for (const [, , file] of FILES) {
-        const b = bounds[file];
+        const b = SHARED_FRAME.has(theme) ? bounds[`w${kind(file)}`] : bounds[file];
         const side = (b.y1 - b.y0) / targets[kind(file)];
         const x = (b.x0 + b.x1) / 2 - side / 2;
         const y = b.y1 - (1 - FLOOR) * side;
