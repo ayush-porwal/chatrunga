@@ -130,7 +130,7 @@ function Banner({ verdict, tabs }: { verdict: Verdict | null; tabs: readonly Eng
           aria-hidden="true"
           className={cn(
             "size-1.5 shrink-0 rounded-full",
-            !verdict ? "bg-fg-subtle" : agree ? "bg-accent" : "bg-warn"
+            !verdict ? "bg-fg-subtle" : agree ? "bg-success-solid" : "bg-warn-solid"
           )}
         />
         {!verdict ? (
@@ -217,7 +217,7 @@ function CompareRow({
       <button
         type="button"
         aria-label={`Show ${name}'s lines`}
-        className="absolute inset-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+        className="absolute inset-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
         onClick={onSelect}
       />
       <RowPill engine={engine} lane={lane} />

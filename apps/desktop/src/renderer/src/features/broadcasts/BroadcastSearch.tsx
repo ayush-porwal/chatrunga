@@ -107,7 +107,7 @@ export function BroadcastSearch({
       <label
         className={cn(
           "flex h-9 items-center gap-2 rounded-lg border border-line bg-surface-sunken px-3 text-fg-subtle transition-[border-color,box-shadow]",
-          "focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15"
+          "focus-within:border-accent-line focus-within:ring-[3px] focus-within:ring-accent-soft"
         )}
       >
         <Search aria-hidden="true" className="size-4 shrink-0" />

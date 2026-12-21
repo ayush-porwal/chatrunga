@@ -80,7 +80,7 @@ export const MomentList = memo(function MomentList({
               aria-current={selected ? "step" : undefined}
               aria-expanded={commentary ? open : undefined}
               aria-controls={commentary ? bodyId : undefined}
-              className="flex min-h-10 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none transition-colors duration-micro hover:bg-control/60 focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-inset"
+              className="flex min-h-10 w-full items-center gap-2.5 px-3 py-1.5 text-left outline-none transition-colors duration-micro hover:bg-control/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
               onClick={() => {
                 if (commentary) setOpenId(open ? null : moment.nodeId);
                 onSelectNode(moment.nodeId);

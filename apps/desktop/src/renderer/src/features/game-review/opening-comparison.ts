@@ -46,7 +46,7 @@ export function moveLabel(fenBefore: string, san: string): string {
   return `${number}${white ? "." : "…"} ${san}`;
 }
 
-export type ComparisonTone = "accent" | "info" | "warn" | "danger" | "neutral";
+export type ComparisonTone = "success" | "info" | "warn" | "danger" | "neutral";
 
 export type ComparisonSummary = {
   tone: ComparisonTone;
@@ -85,7 +85,7 @@ export function describeComparison(comparison: RepertoireComparison): Comparison
         : { tone: "neutral", text: "No chapter of this repertoire applies to this game" };
     }
     return {
-      tone: "accent",
+      tone: "success",
       text: `In repertoire through move ${moveNumberOf(recognized.fenBefore).number}`
     };
   }
@@ -139,7 +139,7 @@ export type TokenStatus = {
 
 const TOKEN_STATUS: Record<ComparisonMoveStatus, TokenStatus> = {
   "outside-scope": { tone: "subtle", label: "Outside your repertoire" },
-  "player-choice": { tone: "accent", label: "Your repertoire move" },
+  "player-choice": { tone: "success", label: "Your repertoire move" },
   "covered-reply": { tone: "info", label: "Covered opponent reply" },
   deviation: { tone: "warn", label: "Left your repertoire" },
   uncovered: { tone: "danger", label: "Uncovered opponent reply" },

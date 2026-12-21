@@ -119,8 +119,8 @@ function Tag({
           className={cn(
             "size-1.5 rounded-full",
             dot === "info"
-              ? "bg-info shadow-[0_0_0_3px_rgb(96_165_250/0.2)]"
-              : "bg-accent shadow-[0_0_0_3px_rgb(143_182_111/0.2)]"
+              ? "bg-danger-solid shadow-[0_0_0_3px_var(--color-danger-soft)]"
+              : "bg-accent-solid shadow-[0_0_0_3px_var(--color-accent-soft)]"
           )}
         />
       ) : (
@@ -225,7 +225,7 @@ export function RepertoireBoardCard({
               : positionsDue(dueCount)
           }
         >
-          <span className="inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-accent/15 px-1.25 text-2xs font-semibold tabular-nums text-accent-fg">
+          <span className="inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-accent-soft px-1.25 text-2xs font-semibold tabular-nums text-accent-fg">
             {dueCount}
           </span>
           <span className="shrink-0">{dueCount === 1 ? "position due" : "positions due"}</span>

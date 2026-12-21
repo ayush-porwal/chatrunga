@@ -106,7 +106,7 @@
 
 /* Your colour is picked at random: half of each. */
 .play-tile-dot-split {
-  background: linear-gradient(90deg, var(--color-piece-white) 50%, var(--color-piece-black) 50%);
+  background: linear-gradient(90deg, var(--color-side-white) 50%, var(--color-side-black) 50%);
 }
 
 .play-swap,
@@ -174,10 +174,11 @@
     var(--color-fg) 0%,
     var(--color-fg) 48%,
     var(--color-accent) 52%,
-    var(--color-accent-strong) 100%
+    var(--color-accent-solid) 100%
   );
   background-clip: text;
-  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.55)) drop-shadow(0 0 10px rgb(143 182 111 / 0.35));
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.55))
+    drop-shadow(0 0 10px color-mix(in srgb, var(--color-accent-solid) 35%, transparent));
   transform: skewX(-8deg);
 }
 
@@ -228,7 +229,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--color-accent-strong), var(--color-accent));
+  background: linear-gradient(90deg, var(--color-accent-solid), var(--color-accent));
   transition: width 200ms var(--ease-enter);
 }
 
@@ -261,7 +262,7 @@
   border-radius: 9999px;
   background: var(--color-fg);
   box-shadow:
-    0 0 0 5px rgb(143 182 111 / 0.22),
+    0 0 0 5px var(--color-accent-soft),
     0 2px 8px rgb(0 0 0 / 0.5);
   cursor: grab;
   transition:
@@ -271,7 +272,7 @@
 
 .play-slider:hover .play-slider-thumb {
   box-shadow:
-    0 0 0 7px rgb(143 182 111 / 0.28),
+    0 0 0 7px var(--color-accent-soft-hover),
     0 2px 8px rgb(0 0 0 / 0.5);
 }
 
@@ -319,9 +320,9 @@
   justify-content: center;
   width: 100%;
   height: 34px;
-  border: 1px solid rgb(143 182 111 / 0.35);
+  border: 1px solid var(--color-accent-line);
   border-radius: 8px;
-  background: rgb(143 182 111 / 0.1);
+  background: var(--color-accent-soft);
   color: var(--color-accent-fg);
   font-size: 13.5px;
   transition:
@@ -350,8 +351,8 @@
 
 .play-wait:hover,
 .play-wait:focus-visible {
-  border-color: rgb(255 154 141 / 0.4);
-  background: rgb(255 154 141 / 0.1);
+  border-color: var(--color-danger-line);
+  background: var(--color-danger-soft);
   color: var(--color-danger);
   outline: none;
 }
@@ -398,7 +399,7 @@
 .play-bcard:hover,
 .play-bcard:has(:focus-visible) {
   border-color: var(--color-line-strong);
-  background-color: #1b1d21;
+  background-color: var(--color-surface-raised);
   box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.8);
   transform: translateY(-2px);
 }

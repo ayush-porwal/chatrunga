@@ -115,7 +115,7 @@ describe("describeComparison", () => {
       "covered-reply"
     ]);
     expect(describeComparison(comparisonOf(moves, null))).toStrictEqual({
-      tone: "accent",
+      tone: "success",
       text: "In repertoire through move 2"
     });
   });

@@ -180,10 +180,10 @@ function StatusIcon({ state }: { state: UpdateState }) {
       />
     );
   if (kind === "up-to-date")
-    return <CircleCheck className="size-3.5 shrink-0 text-accent" aria-hidden="true" />;
+    return <CircleCheck className="size-3.5 shrink-0 text-success" aria-hidden="true" />;
   if (kind === "error")
     return <CircleAlert className="size-3.5 shrink-0 text-warn" aria-hidden="true" />;
   if (kind === "available" || kind === "manual" || kind === "ready")
-    return <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />;
+    return <span className="size-1.5 shrink-0 rounded-full bg-accent-solid" aria-hidden="true" />;
   return null;
 }

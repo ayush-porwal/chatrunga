@@ -53,12 +53,17 @@ const BAR_SEGMENTS: readonly {
   className: string;
   outcomes: InsightsOutcome[];
 }[] = [
-  { key: "forgot", label: "Forgot a move", className: "bg-danger", outcomes: ["forgot"] },
-  { key: "newReply", label: "Unprepared reply", className: "bg-warn", outcomes: ["new-reply"] },
+  { key: "forgot", label: "Forgot a move", className: "bg-danger-solid", outcomes: ["forgot"] },
+  {
+    key: "newReply",
+    label: "Unprepared reply",
+    className: "bg-warn-solid",
+    outcomes: ["new-reply"]
+  },
   {
     key: "stayedInBook",
     label: "Stayed in book",
-    className: "bg-accent",
+    className: "bg-success-solid",
     outcomes: ["in-book", "ended-in-book"]
   },
   {
@@ -210,7 +215,7 @@ function OutcomeBar({
           <button
             key={segment.key}
             type="button"
-            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-fg-secondary outline-none transition-colors duration-micro hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70"
+            className="flex h-7 items-center gap-1.5 rounded-md px-2 text-fg-secondary outline-none transition-colors duration-micro hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
             onClick={() => onShowGames({ outcomes: segment.outcomes })}
           >
             <span aria-hidden="true" className={cn("size-2 rounded-full", segment.className)} />

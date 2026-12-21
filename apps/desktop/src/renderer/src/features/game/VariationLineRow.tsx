@@ -84,7 +84,7 @@ export const VariationLineRow = memo(function VariationLineRow({
         move: (
           <button
             type="button"
-            className="ml-1 cursor-pointer rounded-[4px] px-1 text-xs whitespace-nowrap text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+            className="ml-1 cursor-pointer rounded-[4px] px-1 text-xs whitespace-nowrap text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:bg-fg/10 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
             onClick={() => onExpandRow?.(node.id)}
           >
             … {hiddenMoves} more {hiddenMoves === 1 ? "move" : "moves"}

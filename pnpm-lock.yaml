@@ -44,6 +44,9 @@ importers:
       '@chaturanga/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@chaturanga/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
       '@lichess-org/chessground':
         specifier: ^10.1.1
         version: 10.1.1

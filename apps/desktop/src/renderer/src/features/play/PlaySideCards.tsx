@@ -43,7 +43,7 @@ export const StartSomethingNewCard = memo(function StartSomethingNewCard({
             // Each of them needs the desktop app (engines, local databases, the file picker).
             disabled={!desktopApiAvailable}
             onClick={onClick}
-            className="group flex items-center gap-3 rounded-[9px] px-2.5 py-2 text-left text-fg-secondary outline-none transition-colors duration-micro hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50 disabled:pointer-events-none disabled:opacity-50"
+            className="group flex items-center gap-3 rounded-[9px] px-2.5 py-2 text-left text-fg-secondary outline-none transition-colors duration-micro hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50"
           >
             <span className="grid size-8.5 shrink-0 place-items-center rounded-[9px] bg-control text-fg-secondary inset-ring inset-ring-line-strong [&>svg]:size-4.25">
               <Icon aria-hidden="true" />

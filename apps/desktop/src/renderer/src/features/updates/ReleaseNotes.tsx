@@ -64,7 +64,7 @@ function Inline({ parts }: { parts: InlinePart[] }) {
         href={part.href}
         target="_blank"
         rel="noreferrer"
-        className="rounded-sm text-accent-fg underline decoration-accent/40 underline-offset-2 outline-none hover:decoration-accent focus-visible:ring-2 focus-visible:ring-accent/70"
+        className="rounded-sm text-accent-fg underline decoration-accent-line underline-offset-2 outline-none hover:decoration-accent focus-visible:ring-2 focus-visible:ring-accent"
       >
         {part.text}
       </a>

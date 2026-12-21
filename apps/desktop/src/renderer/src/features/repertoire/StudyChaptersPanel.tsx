@@ -176,7 +176,7 @@ export function StudyChaptersPanel({
           <div className="flex min-h-9 items-center gap-2 pl-2">
             <input
               type="checkbox"
-              className="size-4 accent-accent"
+              className="size-4 accent-accent-solid"
               aria-label={query.trim() ? "Select the chapters found" : "Select all chapters"}
               checked={shownSelection === "all"}
               ref={(element) => {
@@ -267,7 +267,7 @@ export function StudyChaptersPanel({
                 {ordered.length > 1 ? (
                   <input
                     type="checkbox"
-                    className="size-4 shrink-0 accent-accent"
+                    className="size-4 shrink-0 accent-accent-solid"
                     aria-label={`Select ${chapter.title}`}
                     checked={selected.has(chapter.id)}
                     onChange={(event) =>
@@ -294,7 +294,7 @@ export function StudyChaptersPanel({
                 ) : (
                   <button
                     type="button"
-                    className="grid min-w-0 flex-1 gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                    className="grid min-w-0 flex-1 gap-0.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     aria-current={current ? "true" : undefined}
                     onClick={() => onOpen(chapter.id)}
                     onDoubleClick={() => setRenaming({ id: chapter.id, title: chapter.title })}

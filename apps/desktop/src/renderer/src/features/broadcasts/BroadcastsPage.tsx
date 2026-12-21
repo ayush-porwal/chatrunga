@@ -409,7 +409,7 @@ function LiveEventCard({
       {/* An accent edge slides in on hover. */}
       <span
         aria-hidden="true"
-        className="absolute inset-y-3 left-0 w-0.5 origin-center scale-y-0 rounded-full bg-accent transition-transform duration-standard ease-enter group-hover:scale-y-100 group-focus-visible:scale-y-100"
+        className="absolute inset-y-3 left-0 w-0.5 origin-center scale-y-0 rounded-full bg-accent-solid transition-transform duration-standard ease-enter group-hover:scale-y-100 group-focus-visible:scale-y-100"
       />
       <TourImage
         src={tour.image}
@@ -547,13 +547,13 @@ function PastEventCard({ listing, onOpen }: { listing: BroadcastListing; onOpen:
       onFocus={() => setWanted(true)}
       className={cn(
         PAST_CARD_WIDTH,
-        "group flex shrink-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+        "group flex shrink-0 flex-col gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
       )}
     >
       <TourImage
         src={tour.image}
         className={cn(
-          "aspect-[2/1] w-full rounded-lg ring-1 ring-transparent transition-shadow group-hover:ring-accent/60",
+          "aspect-[2/1] w-full rounded-lg ring-1 ring-transparent transition-shadow group-hover:ring-accent",
           zoomOnHover
         )}
       >
@@ -566,7 +566,7 @@ function PastEventCard({ listing, onOpen }: { listing: BroadcastListing; onOpen:
                 className="flex items-center gap-1.5 text-xs text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]"
               >
                 {index === 0 ? (
-                  <Trophy aria-hidden="true" className="size-3 shrink-0 text-warn" />
+                  <Trophy aria-hidden="true" className="size-3 shrink-0 text-fg-muted" />
                 ) : (
                   <span className="w-3 shrink-0 text-center text-2xs text-white/60">
                     {index + 1}

@@ -108,7 +108,7 @@ export function HubChapterList({
                   {/* The row's own action: the button covers the whole row (Practice sits above it). */}
                   <button
                     type="button"
-                    className="truncate text-left text-[0.8125rem] font-medium text-fg-secondary outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent/50"
+                    className="truncate text-left text-[0.8125rem] font-medium text-fg-secondary outline-none after:absolute after:inset-0 after:rounded-md after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
                     aria-label={`Study ${chapter.title}`}
                     onClick={() => onStudyChapter(chapter.id)}
                   >

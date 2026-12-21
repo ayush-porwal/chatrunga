@@ -186,7 +186,7 @@ function GenerateForm({
               >
                 <input
                   type="checkbox"
-                  className="size-4 accent-accent"
+                  className="size-4 accent-accent-solid"
                   checked={available && settings.kinds.includes(kind)}
                   disabled={!available}
                   onChange={() =>

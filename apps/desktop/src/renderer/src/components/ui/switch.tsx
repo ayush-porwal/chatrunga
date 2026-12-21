@@ -27,8 +27,8 @@ function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        "group/switch relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border outline-none transition-[background-color,border-color,box-shadow] duration-standard ease-standard focus-visible:ring-2 focus-visible:ring-accent/70 disabled:cursor-not-allowed disabled:opacity-50",
-        checked ? "border-accent/60 bg-accent-strong" : "border-line bg-control",
+        "group/switch relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border outline-none transition-[background-color,border-color,box-shadow] duration-standard ease-standard focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50",
+        checked ? "border-accent-solid bg-accent-solid" : "border-line-strong bg-control",
         className
       )}
       {...props}

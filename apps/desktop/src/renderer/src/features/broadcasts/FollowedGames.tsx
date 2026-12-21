@@ -33,7 +33,7 @@ export function FollowedGames({
         id="broadcasts-followed"
         className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-fg"
       >
-        <Star aria-hidden="true" className="size-3.5 fill-current text-warn" />
+        <Star aria-hidden="true" className="size-3.5 fill-current text-accent" />
         Your players
       </h2>
       {games.length ? (
@@ -43,7 +43,7 @@ export function FollowedGames({
               key={game.key}
               type="button"
               onClick={() => onOpen(game.target)}
-              className="group flex w-64 shrink-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/70"
+              className="group flex w-64 shrink-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left outline-none transition-colors hover:bg-control focus-visible:ring-2 focus-visible:ring-accent"
             >
               <span className="w-10 shrink-0">
                 <BoardThumbnail fen={game.fen} lastMove={game.lastMove} rounded="md" />

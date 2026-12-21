@@ -66,7 +66,7 @@ export function ActiveDot() {
   return (
     <span
       aria-hidden="true"
-      className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent ring-2 ring-surface transition-colors duration-micro group-hover/dot:ring-control"
+      className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-accent-solid ring-2 ring-surface transition-colors duration-micro group-hover/dot:ring-control"
     />
   );
 }

@@ -2,8 +2,9 @@
  * Chessground finishing for every board (game board, review board, graph tooltip board).
  * Loaded after chessground's own CSS (unlayered, like it; main.tsx imports it right after), so
  * equal-specificity rules here win.
- * Square colours come from the board theme as --cg-sq-light / --cg-sq-dark (set on .cg-wrap by
- * useCgBoardBackground), so highlights and coordinates stay legible on every theme.
+ * Square colours come from the board theme as --cg-sq-light / --cg-sq-dark, and the highlight tints
+ * as --cg-last-move, --cg-selected, … (set on .cg-wrap by useCgBoardBackground), so highlights and
+ * coordinates stay legible on every theme.
  */
 
 .cg-wrap {
@@ -79,61 +80,81 @@
 
 /* ---------------------------------------------------------------- squares */
 
+/*
+ * Highlights (design/colour-system.md §5). Tints are advisory and picked per board theme: the
+ * `--cg-*` tints below are the brown default's, and useCgBoardBackground sets each board's own
+ * (board-highlights.ts). Marks that must be seen (dots, check, the coach's square) are drawn in two
+ * tones, ink and white, which hold 3:1 on any square colour.
+ */
+.cg-wrap {
+  --cg-last-move: rgb(214 191 32 / 0.6);
+  --cg-selected: rgb(93 97 224 / 0.5);
+  --cg-premove: rgb(93 97 224 / 0.35);
+  --cg-selected-soft: rgb(93 97 224 / 0.35);
+  --cg-dot-core: color-mix(in srgb, var(--color-board-ink) 66%, transparent);
+  --cg-dot-rim: color-mix(in srgb, var(--color-board-white) 75%, transparent);
+}
+
 cg-board square.last-move {
-  background-color: rgb(205 210 106 / 0.5);
+  background-color: var(--cg-last-move);
 }
 
 cg-board square.selected {
-  background-color: rgb(143 182 111 / 0.55);
+  background-color: var(--cg-selected);
 }
 
-/* Legal-move dots: a small soft dot on empty squares, a ring on occupied ones. */
-cg-board square.move-dest {
-  background: radial-gradient(rgb(22 26 20 / 0.26) 19%, rgb(22 26 20 / 0) calc(19% + 1px));
+/* Legal-move dots: an ink core with a white rim on empty squares, the same ring on occupied ones. */
+cg-board square.move-dest,
+cg-board square.premove-dest {
+  background: radial-gradient(
+    var(--cg-dot-core) 15%,
+    var(--cg-dot-rim) calc(15% + 0.5px) 19%,
+    transparent calc(19% + 1px)
+  );
 }
 
-cg-board square.oc.move-dest {
+cg-board square.oc.move-dest,
+cg-board square.oc.premove-dest {
   background: radial-gradient(
     transparent 0%,
-    transparent 77%,
-    rgb(22 26 20 / 0.26) calc(77% + 1px)
+    transparent 74%,
+    var(--cg-dot-rim) calc(74% + 1px) 78%,
+    var(--cg-dot-core) calc(78% + 0.5px)
   );
 }
 
 cg-board square.move-dest:hover,
 cg-board square.move-dest.hover {
-  background: rgb(143 182 111 / 0.38);
+  background: var(--cg-selected-soft);
 }
 
-/* Premoves read as "queued": the info blue, quieter than a real move. */
-cg-board square.premove-dest {
-  background: radial-gradient(rgb(44 78 128 / 0.34) 19%, rgb(44 78 128 / 0) calc(19% + 1px));
-}
-
-cg-board square.oc.premove-dest {
-  background: radial-gradient(
-    transparent 0%,
-    transparent 77%,
-    rgb(44 78 128 / 0.34) calc(77% + 1px)
-  );
-}
-
+/* Premoves read as "queued": the selection tint, quieter than a real move. */
 cg-board square.premove-dest:hover,
-cg-board square.premove-dest.hover {
-  background: rgb(96 165 250 / 0.28);
-}
-
+cg-board square.premove-dest.hover,
 cg-board square.current-premove {
-  background-color: rgb(96 165 250 / 0.38);
+  background: var(--cg-premove);
 }
 
+/* Check: a red glow, ringed in white inside ink so the square reads on any board. */
 cg-board square.check {
   background: radial-gradient(
     ellipse at center,
-    rgb(255 64 48 / 0.95) 0%,
-    rgb(230 40 30 / 0.75) 28%,
-    rgb(170 0 0 / 0) 84%
+    var(--color-board-check) 0%,
+    color-mix(in srgb, var(--color-board-check) 75%, transparent) 28%,
+    transparent 84%
   );
+  box-shadow:
+    inset 0 0 0 1px var(--color-board-ink),
+    inset 0 0 0 3px var(--color-board-white);
+}
+
+/* A square the coach's text names (CommentaryProse), while the pointer rests on it: the selection
+   tint inside a 2px white ring, ink inside that. */
+cg-board square.cg-square-ref {
+  background: var(--cg-selected-soft);
+  box-shadow:
+    inset 0 0 0 2px var(--color-board-white),
+    inset 0 0 0 3px var(--color-board-ink);
 }
 
 /* ---------------------------------------------------------------- pieces */
@@ -224,25 +245,25 @@ cg-board square.cg-flash-wrong {
 
 @keyframes cg-flash-correct {
   0% {
-    background-color: rgb(118 190 92 / 0);
+    background-color: transparent;
   }
   18% {
-    background-color: rgb(118 190 92 / 0.62);
+    background-color: color-mix(in srgb, var(--color-mark-good) 60%, transparent);
   }
   100% {
-    background-color: rgb(118 190 92 / 0);
+    background-color: transparent;
   }
 }
 
 @keyframes cg-flash-wrong {
   0% {
-    background-color: rgb(236 80 64 / 0);
+    background-color: transparent;
   }
   18% {
-    background-color: rgb(236 80 64 / 0.6);
+    background-color: color-mix(in srgb, var(--color-mark-bad) 60%, transparent);
   }
   100% {
-    background-color: rgb(236 80 64 / 0);
+    background-color: transparent;
   }
 }
 

@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
  * keyboard focus gets the crisp 2px accent ring.
  */
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium outline-none transition-[background-color,border-color,color,box-shadow,scale,opacity] duration-micro ease-standard active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 focus-visible:ring-2 focus-visible:ring-accent/70",
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium outline-none transition-[background-color,border-color,color,box-shadow,scale,opacity] duration-micro ease-standard active:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 focus-visible:ring-2 focus-visible:ring-accent",
   {
     variants: {
       variant: {
@@ -25,14 +25,14 @@ const buttonVariants = cva(
         // Opaque on hover (accent mixed into the surface, as accent/25 over it looked): a primary
         // button over a pattern (the Play card's checks) must not show it through.
         primary:
-          "border border-accent/35 bg-accent-soft text-accent-fg hover:border-accent/50 hover:bg-[color-mix(in_srgb,var(--color-accent)_25%,var(--color-surface))] hover:text-fg",
+          "border border-accent-line bg-accent-soft text-accent-fg hover:bg-accent-soft-hover hover:text-fg",
         outline:
           "border border-line bg-transparent text-fg-secondary hover:bg-control hover:text-fg",
         ghost:
           "border border-transparent bg-transparent text-fg-muted hover:bg-control hover:text-fg",
         link: "h-auto border-0 bg-transparent p-0 text-fg-muted underline-offset-4 hover:text-fg hover:underline focus-visible:ring-0 focus-visible:underline",
         "ghost-destructive":
-          "border border-transparent bg-transparent text-danger/80 hover:bg-danger-soft hover:text-danger"
+          "border border-transparent bg-transparent text-danger hover:bg-danger-soft hover:text-danger"
       },
       size: {
         default: "h-9 px-3",

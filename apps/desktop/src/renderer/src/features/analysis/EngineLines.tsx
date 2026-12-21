@@ -116,7 +116,7 @@ export function ScorePill({ score, className }: { score: EngineScore | null; cla
           ? "bg-control text-fg-subtle"
           : blackBetter
             ? "bg-side-black text-fg inset-ring inset-ring-line-strong"
-            : "bg-piece-white text-side-white-fg",
+            : "bg-side-white text-side-white-fg",
         className
       )}
     >
@@ -216,7 +216,7 @@ const EngineLineRow = memo(function EngineLineRow({
                         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a move that isn't a link is still reachable by keyboard, read out as its SAN
                         tabIndex={0}
                         aria-label={step.san}
-                        className="rounded-[3px] outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+                        className="rounded-[3px] outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
                       >
                         <FigurineSan san={step.san} />
                       </span>

@@ -152,9 +152,9 @@ export const WinningChancesLayer = memo(function WinningChancesLayer({
   const area = last
     ? `${points.map((point, index) => `${index ? "L" : "M"}${x(point.ply).toFixed(1)} ${y(point).toFixed(1)}`).join("")}L${x(last.ply).toFixed(1)} ${bottom}L${x(0)} ${bottom}Z`
     : "";
-  const ownFill = reviewedSide === "white" ? "var(--color-eval-white)" : "var(--color-eval-black)";
+  const ownFill = reviewedSide === "white" ? "var(--color-side-white)" : "var(--color-side-black)";
   const otherFill =
-    reviewedSide === "white" ? "var(--color-eval-black)" : "var(--color-eval-white)";
+    reviewedSide === "white" ? "var(--color-side-black)" : "var(--color-side-white)";
   const half = WIN_TOP + plot / 2;
   const bands = tidyBands(phaseBands(data, scale.xMax), x);
   return (
@@ -421,7 +421,7 @@ export function ChartTooltip({
         {point.annotation ? (
           <svg viewBox="0 0 100 100" className="size-4 shrink-0" aria-hidden>
             <circle cx={50} cy={50} r={50} fill={annotationTone[point.annotation].fill} />
-            <g fill="var(--color-mark-fg)" className="text-mark-fg">
+            <g fill={annotationTone[point.annotation].glyph}>
               <MoveMarkGlyph annotation={point.annotation} />
             </g>
           </svg>

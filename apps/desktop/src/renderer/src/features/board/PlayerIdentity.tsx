@@ -64,7 +64,7 @@ function PlayerPicture({
 /** A FIDE/Lichess title ("GM", "WIM", "BOT") before a player's name. */
 function TitleBadge({ title }: { title: string }) {
   return (
-    <span className="grid h-4 shrink-0 place-items-center rounded-[4px] bg-mark-blunder/15 px-1 text-[0.6875rem] leading-none font-bold text-mark-blunder">
+    <span className="grid h-4 shrink-0 place-items-center rounded-[4px] bg-danger-soft px-1 text-[0.6875rem] leading-none font-bold text-danger">
       {title}
     </span>
   );
@@ -73,7 +73,7 @@ function TitleBadge({ title }: { title: string }) {
 /**
  * The clock box beside a player row: a quiet sunken box, lit (the light side box) for the side to
  * move (`active`). Fixed minimum width and tabular digits so the text never shifts as it counts;
- * `low` (little time left) turns the time red; `running` marks a clock counting down.
+ * `low` (little time left) turns the time red, or the lit box red; `running` marks a clock counting down.
  */
 export function ClockFace({
   color,
@@ -96,10 +96,12 @@ export function ClockFace({
       className={cn(
         "grid h-7.5 min-w-[4.75rem] place-items-center rounded-lg border px-2.5 font-mono text-[0.9375rem] leading-none font-semibold tabular-nums",
         "transition-[background-color,border-color,color] duration-standard ease-standard",
-        active
-          ? "border-transparent bg-side-white text-side-white-fg"
-          : "border-line bg-surface-sunken text-fg-muted",
-        low && (active ? "text-mark-blunder" : "text-danger")
+        // Low on time while to move: the danger box (red figures on White's box can't reach 4.5:1).
+        active && low
+          ? "border-transparent bg-danger-solid text-solid-fg"
+          : active
+            ? "border-transparent bg-side-white text-side-white-fg"
+            : cn("border-line bg-surface-sunken", low ? "text-danger" : "text-fg-muted")
       )}
     >
       {text}

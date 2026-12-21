@@ -78,7 +78,7 @@ export function WorkspaceTabBar<T extends string>({
               onClick={() => onChange(item.value)}
               onKeyDown={onKeyDown}
               className={cn(
-                "relative flex items-center gap-1.75 px-2.5 text-[0.84375rem] font-medium outline-none transition-colors duration-micro ease-standard focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-inset",
+                "relative flex items-center gap-1.75 px-2.5 text-[0.84375rem] font-medium outline-none transition-colors duration-micro ease-standard focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset",
                 fitNarrow && FIT_NARROW.tab,
                 selected ? "text-fg" : "text-fg-muted hover:text-fg"
               )}
@@ -100,7 +100,7 @@ export function WorkspaceTabBar<T extends string>({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute inset-x-2.5 -bottom-px h-0.5 rounded-full bg-accent",
+                    "absolute inset-x-2.5 -bottom-px h-0.5 rounded-full bg-accent-solid",
                     fitNarrow && FIT_NARROW.underline
                   )}
                 />

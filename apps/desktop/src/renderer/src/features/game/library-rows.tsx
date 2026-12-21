@@ -102,7 +102,7 @@ export function LibraryGameRow({
         type="button"
         onClick={onOpen}
         aria-label={`${white} vs ${black}`}
-        className="grid min-w-0 flex-1 gap-0.75 text-left text-[0.8125rem] outline-none after:absolute after:inset-0 after:rounded-[9px] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent/50"
+        className="grid min-w-0 flex-1 gap-0.75 text-left text-[0.8125rem] outline-none after:absolute after:inset-0 after:rounded-[9px] after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
       >
         {player("white", white)}
         {player("black", black)}

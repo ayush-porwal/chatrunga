@@ -36,7 +36,7 @@ export function Stepper({
                   aria-hidden
                   className={cn(
                     "relative h-1 w-full overflow-hidden rounded-[3px] transition-colors duration-standard ease-standard",
-                    done ? "bg-accent-strong group-hover:bg-accent" : "bg-line-strong"
+                    done ? "bg-success-solid group-hover:bg-success" : "bg-line-strong"
                   )}
                 >
                   {active ? <span className="onb-fill absolute inset-0 bg-fg" /> : null}

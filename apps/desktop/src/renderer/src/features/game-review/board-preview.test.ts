@@ -3,6 +3,7 @@ import {
   previewAttributes,
   previewLastMove,
   previewShapes,
+  previewSquare,
   shownPin,
   shownPreview,
   unpinBoardPreview,
@@ -38,10 +39,12 @@ const shown = (boardFen: string) => shownPreview(useBoardPreviewStore.getState()
 describe("board previews", () => {
   beforeEach(() => useBoardPreviewStore.setState({ active: null, pinned: null }));
 
-  it("draws a move as its arrow, a square as Chessground's circle and a file as an arrow along it", () => {
+  it("draws a move as its arrow and a file as an arrow along it, and rings a square instead", () => {
     expect(previewShapes(move)).toStrictEqual([{ orig: "e2", dest: "e4", brush: "green" }]);
     expect(previewShapes({ kind: "move", fen: START, uci: "zz" })).toStrictEqual([]);
-    expect(previewShapes(square)).toStrictEqual([{ orig: "f6", brush: "green" }]);
+    expect(previewShapes(square)).toStrictEqual([]);
+    expect(previewSquare(square)).toBe("f6");
+    expect(previewSquare(move)).toBeNull();
     expect(previewShapes(files)).toStrictEqual([
       { orig: "a1", dest: "a8", brush: "green" },
       { orig: "b1", dest: "b8", brush: "green" }

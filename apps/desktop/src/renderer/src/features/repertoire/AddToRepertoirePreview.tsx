@@ -88,7 +88,7 @@ function OwnMovesChecklist({
             <label className="flex min-h-7 items-center gap-2 rounded-md px-1.5 text-sm text-fg-secondary hover:bg-control">
               <input
                 type="checkbox"
-                className="size-4 accent-accent"
+                className="size-4 accent-accent-solid"
                 checked={ticked.has(move.nodeId)}
                 disabled={disabled}
                 onChange={() => onToggle(move.nodeId)}

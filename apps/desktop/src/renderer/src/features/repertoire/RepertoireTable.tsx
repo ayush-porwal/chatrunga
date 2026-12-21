@@ -224,7 +224,7 @@ const RepertoireRow = memo(function RepertoireRow({
           aria-label={`Study ${item.name}`}
           className={cn(
             studyColumns,
-            "rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            "rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
           )}
         >
           {/* Inset in the row with room around it, rounded as boards are elsewhere. */}
@@ -253,7 +253,7 @@ const RepertoireRow = memo(function RepertoireRow({
           onClick={() => onToggle(item.id)}
           className={cn(
             cell,
-            "-ml-1.5 flex w-fit items-center gap-1 rounded-md px-1.5 py-1 outline-none hover:bg-control-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+            "-ml-1.5 flex w-fit items-center gap-1 rounded-md px-1.5 py-1 outline-none hover:bg-control-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
           )}
         >
           {item.chapterCount}
@@ -334,7 +334,7 @@ function PracticeButton({
       {resuming ? <Play /> : <GraduationCap />}
       {resuming ? "Resume" : "Practice"}
       {!resuming && item.dueCount ? (
-        <span className="inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-accent/20 px-1.5 text-2xs font-semibold tabular-nums">
+        <span className="inline-grid h-4.5 min-w-5 place-items-center rounded-full bg-accent-soft px-1.5 text-2xs font-semibold tabular-nums text-accent-fg">
           {item.dueCount}
         </span>
       ) : null}

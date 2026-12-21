@@ -21,8 +21,8 @@ function SideDot({
         "inline-block shrink-0 rounded-full",
         size === "sm" ? "size-2.5" : "size-4",
         color === "white"
-          ? "bg-piece-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]"
-          : "bg-piece-black shadow-[0_0_0_1px_rgb(255_255_255/0.22)]",
+          ? "bg-side-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]"
+          : "bg-side-black shadow-[0_0_0_1px_rgb(255_255_255/0.22)]",
         className
       )}
     />

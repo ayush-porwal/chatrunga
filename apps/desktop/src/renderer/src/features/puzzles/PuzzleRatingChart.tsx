@@ -164,7 +164,7 @@ const RatingPlot = memo(function RatingPlot({
         onFocus={() => setActive((current) => current ?? last)}
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
-        className="h-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="h-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         {chart ? <PlotSvg chart={chart} active={active} /> : null}
       </div>

@@ -103,7 +103,7 @@ export function Coachmark({
     <div
       role="note"
       className={cn(
-        "flex animate-rise-in items-start gap-2.5 rounded-lg border border-accent/25 bg-accent-soft/70 py-2 pl-3 pr-1.5 text-xs leading-5 text-accent-fg",
+        "flex animate-rise-in items-start gap-2.5 rounded-lg border border-accent-line bg-accent-soft py-2 pl-3 pr-1.5 text-xs leading-5 text-accent-fg",
         className
       )}
     >
@@ -114,7 +114,7 @@ export function Coachmark({
         icon={<X />}
         size="icon-xs"
         tooltip={false}
-        className="-my-0.5 text-accent-fg/70"
+        className="-my-0.5 text-accent"
         onClick={onDismiss}
       />
     </div>

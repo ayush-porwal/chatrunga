@@ -44,7 +44,7 @@ export function BoardMoveMarkBadge({
           data-annotation={mark.annotation}
           data-square={mark.square}
           viewBox="0 0 100 100"
-          className="absolute top-[-12%] left-[71%] size-[40%] origin-center animate-pop-in overflow-visible text-mark-fg"
+          className="absolute top-[-12%] left-[71%] size-[40%] origin-center animate-pop-in overflow-visible"
         >
           <defs>
             {/* Room for the shadow below and right of the circle (offset 4, 7; blur 5). */}
@@ -59,7 +59,27 @@ export function BoardMoveMarkBadge({
             fill={annotationTone[mark.annotation].fill}
             filter={`url(#${shadowId})`}
           />
-          <g fill="currentColor">
+          {/* Two tones, so the badge holds 3:1 on any square: a 1.5px ink ring, a white hairline
+              outside it. */}
+          <circle
+            cx="50"
+            cy="50"
+            r="48.5"
+            fill="none"
+            stroke="var(--color-board-ink)"
+            strokeWidth="1.5"
+            vectorEffect="non-scaling-stroke"
+          />
+          <circle
+            cx="50"
+            cy="50"
+            r="51.5"
+            fill="none"
+            stroke="var(--color-board-white)"
+            strokeWidth="1"
+            vectorEffect="non-scaling-stroke"
+          />
+          <g fill={annotationTone[mark.annotation].glyph}>
             <MoveMarkGlyph annotation={mark.annotation} />
           </g>
         </svg>

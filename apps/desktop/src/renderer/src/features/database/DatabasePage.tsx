@@ -151,7 +151,7 @@ export const DatabasePage = memo(function DatabasePage({
                 type="button"
                 variant="ghost-destructive"
                 size="sm"
-                className="border-danger/35 bg-danger-soft text-danger"
+                className="border-danger-line bg-danger-soft text-danger"
                 onClick={() => games.remove()}
               >
                 <Trash2 />
@@ -182,7 +182,7 @@ export const DatabasePage = memo(function DatabasePage({
                 type="button"
                 variant="ghost-destructive"
                 size="sm"
-                className="border-danger/35 bg-danger-soft text-danger"
+                className="border-danger-line bg-danger-soft text-danger"
                 onClick={() => {
                   setConfirmingDelete(null);
                   void removeDatabase(confirmingDelete);

@@ -44,7 +44,7 @@ export const motion = {
 } as const;
 
 /** The crisp keyboard focus ring for every control (2px accent, no blur). */
-export const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-accent/70";
+export const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /**
  * Frosted backdrop for floating surfaces on the glass window: the STABLE layer that carries the
@@ -76,9 +76,9 @@ export const divider = "h-px w-full bg-line-subtle";
  * The app frame: titlebar + sidebar are window chrome (`bg-chrome`); every view (pages and board
  * workspaces) sits in ONE inset content panel below the titlebar, right of the sidebar.
  * Glass (macOS vibrancy): the chrome becomes a translucent tint over the blurred desktop; mark the
- * chrome regions with `data-chrome` so their fills/lines switch to the glass tokens (app.css).
+ * chrome regions with `data-chrome` so their fills/lines switch to the generated glass values (@chaturanga/tokens).
  */
-export const appFrame = "grid h-screen overflow-hidden bg-chrome text-fg glass:bg-chrome-glass";
+export const appFrame = "grid h-screen overflow-hidden bg-chrome text-fg glass:bg-chrome/94";
 
 /**
  * The inset content panel: darker canvas, hairline border, rounded corners, a small gap to the window
@@ -121,10 +121,10 @@ export const eyebrow = "text-xs font-normal text-fg-muted";
 /* ------------------------------------------------------------------ forms */
 
 export const input =
-  "h-9 w-full min-w-0 rounded-lg border border-line bg-surface-sunken px-3 text-sm text-fg outline-none transition-[border-color,box-shadow] placeholder:text-fg-subtle focus:border-accent/60 focus:ring-[3px] focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-50";
+  "h-9 w-full min-w-0 rounded-lg border border-line-strong bg-surface-sunken px-3 text-sm text-fg outline-none transition-[border-color,box-shadow] placeholder:text-fg-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-50";
 
 export const textarea =
-  "min-h-[260px] w-full resize-y rounded-lg border border-line bg-surface-sunken px-3 py-2 font-mono text-sm text-fg outline-none transition-[border-color,box-shadow] placeholder:text-fg-subtle focus:border-accent/60 focus:ring-[3px] focus:ring-accent/15";
+  "min-h-[260px] w-full resize-y rounded-lg border border-line-strong bg-surface-sunken px-3 py-2 font-mono text-sm text-fg outline-none transition-[border-color,box-shadow] placeholder:text-fg-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft";
 
 export const fieldLabel = "text-xs font-medium text-fg-secondary";
 export const fieldHint = "text-2xs leading-4 text-fg-subtle";
@@ -154,63 +154,47 @@ export const popover =
 export const listRow =
   "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-left text-sm text-fg-secondary";
 
-export const listRowSelected = "border-accent/50 bg-accent-soft text-fg";
+export const listRowSelected = "border-accent-line bg-accent-soft text-fg";
 
 /* ------------------------------------------------------------------ review marks */
 
 /**
  * One colour language for move marks, shared by the board badge, move tree, review graph, headers
- * and summary counts (the `mark-*` tokens in app.css). Colour is never the only signal: every mark
- * also has its glyph and label.
- * - `badge`: solid chip (the mark's fill, white text) — use for "?!", "Blunder", etc.
+ * and summary counts (the fixed `mark-*` tokens of @chaturanga/tokens: the same in every theme).
+ * Colour comes from the mark's lane and level, never the kind alone, and is never the only
+ * signal: every mark also has its glyph and label. Class names are spelled out in full so
+ * Tailwind's scanner finds them.
+ * - `badge`: solid chip (the mark's fill, `solid-fg` label; book's neutral chip takes `fg`).
  * - `text`: foreground colour only — use for counts and inline labels.
  * - `fill`: CSS colour for SVG marks (the board badge, the graph's dots).
+ * - `glyph`: CSS colour of the glyph drawn on `fill`.
+ * A miss is drawn at the worst level (`mark-bad`): its own severity is not known where marks render.
  */
-export const annotationTone: Record<MoveAnnotation, { badge: string; text: string; fill: string }> =
-  {
-    book: {
-      badge: "bg-mark-book text-mark-fg",
-      text: "text-mark-book-text",
-      fill: "var(--color-mark-book)"
-    },
-    brilliant: {
-      badge: "bg-mark-brilliant text-mark-fg",
-      text: "text-mark-brilliant",
-      fill: "var(--color-mark-brilliant)"
-    },
-    great: {
-      badge: "bg-mark-great text-mark-fg",
-      text: "text-mark-great",
-      fill: "var(--color-mark-great)"
-    },
-    excellent: {
-      badge: "bg-mark-excellent text-mark-fg",
-      text: "text-mark-excellent",
-      fill: "var(--color-mark-excellent)"
-    },
-    good: {
-      badge: "bg-mark-good text-mark-fg",
-      text: "text-mark-good",
-      fill: "var(--color-mark-good)"
-    },
-    miss: {
-      badge: "bg-mark-miss text-mark-fg",
-      text: "text-mark-miss",
-      fill: "var(--color-mark-miss)"
-    },
-    inaccuracy: {
-      badge: "bg-mark-inaccuracy text-mark-fg",
-      text: "text-mark-inaccuracy",
-      fill: "var(--color-mark-inaccuracy)"
-    },
-    mistake: {
-      badge: "bg-mark-mistake text-mark-fg",
-      text: "text-mark-mistake",
-      fill: "var(--color-mark-mistake)"
-    },
-    blunder: {
-      badge: "bg-mark-blunder text-mark-fg",
-      text: "text-mark-blunder",
-      fill: "var(--color-mark-blunder)"
-    }
-  };
+/** A mark lane's classes (literal, so Tailwind sees them) and its SVG colours. */
+const mark = (lane: string, badge: string, text: string, glyph = "solid-fg") => ({
+  badge,
+  text,
+  fill: `var(--color-mark-${lane})`,
+  glyph: `var(--color-${glyph})`
+});
+const neutralMark = mark("neutral", "bg-mark-neutral text-fg", "text-mark-neutral-text", "fg");
+const specialMark = mark("special", "bg-mark-special text-solid-fg", "text-mark-special-text");
+const goodMark = mark("good", "bg-mark-good text-solid-fg", "text-mark-good-text");
+const dubiousMark = mark("dubious", "bg-mark-dubious text-solid-fg", "text-mark-dubious-text");
+const poorMark = mark("poor", "bg-mark-poor text-solid-fg", "text-mark-poor-text");
+const badMark = mark("bad", "bg-mark-bad text-solid-fg", "text-mark-bad-text");
+
+export const annotationTone: Record<
+  MoveAnnotation,
+  { badge: string; text: string; fill: string; glyph: string }
+> = {
+  book: neutralMark,
+  brilliant: specialMark,
+  great: specialMark,
+  excellent: goodMark,
+  good: goodMark,
+  miss: badMark,
+  inaccuracy: dubiousMark,
+  mistake: poorMark,
+  blunder: badMark
+};

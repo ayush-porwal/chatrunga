@@ -9,6 +9,7 @@ import {
 import { cn } from "@/lib/utils";
 import { usePieceSet } from "@/styles/generated-piece-themes";
 import { useSettingsQuery } from "../../queries/api";
+import { useBoardHighlights } from "../board/board-highlights";
 import { usePrefersReducedMotion } from "../board/board-motion";
 import { useBoardSquareColors } from "../play/piece-art";
 import { CgPieceGlyph } from "../settings/piece-style-preview";
@@ -36,6 +37,8 @@ export function Stage() {
   usePieceSet(pieceStyle);
   const { light, dark } = useBoardSquareColors();
   const squares: CSSProperties = { "--thumb-light": light, "--thumb-dark": dark };
+  // The last-move tint worked out for these squares, as on every board (board-highlights.ts).
+  const highlights: CSSProperties | undefined = useBoardHighlights({ light, dark }) ?? undefined;
 
   return (
     <div
@@ -57,7 +60,7 @@ export function Stage() {
         style={squares}
       />
       {/* The last move and the mate glow; they fade out with the pieces before a replay. */}
-      <div aria-hidden className="onb-fade absolute inset-0">
+      <div aria-hidden className="onb-fade absolute inset-0" style={highlights}>
         {frame.lastMove?.map((square) => (
           <span
             key={`${view.cycle}-${view.frame}-${square}`}

@@ -406,7 +406,7 @@ function AnalysisRow({
         onKeyDown={onKeyDown}
         // Two lines; the check's column holds the engine's picture on the second, so the picture
         // costs no width.
-        className="grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+        className="grid min-w-0 flex-1 grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 rounded-md px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <Check
           aria-hidden="true"

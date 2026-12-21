@@ -137,9 +137,9 @@ function ReviewSidePrompt({
               tabIndex={checked ? 0 : -1}
               onKeyDown={onRadioKeyDown}
               className={cn(
-                "grid min-w-0 justify-items-center gap-2.5 rounded-xl border px-2.5 pt-4 pb-3.5 text-sm transition-colors duration-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
+                "grid min-w-0 justify-items-center gap-2.5 rounded-xl border px-2.5 pt-4 pb-3.5 text-sm transition-colors duration-micro focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 checked
-                  ? "border-accent/60 bg-accent-soft text-fg"
+                  ? "border-accent-line bg-accent-soft text-fg"
                   : "border-line bg-surface text-fg-secondary hover:border-line-strong"
               )}
               onClick={() => pick(option.color)}

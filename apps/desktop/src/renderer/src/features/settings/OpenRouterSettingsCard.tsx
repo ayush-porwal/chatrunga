@@ -130,7 +130,7 @@ export function OpenRouterSettingsCard() {
           key={saveState.kind === "saved" ? `saved-${status}` : "status"}
           className={cn(
             "flex min-w-0 items-center gap-1.5 text-xs",
-            saveState.kind === "saved" ? "animate-rise-in text-accent" : "text-fg-subtle"
+            saveState.kind === "saved" ? "animate-rise-in text-success" : "text-fg-subtle"
           )}
           role="status"
         >

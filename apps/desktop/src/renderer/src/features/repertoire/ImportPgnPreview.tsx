@@ -262,7 +262,7 @@ function ImportGameRow({
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="checkbox"
-          className="size-4 accent-accent"
+          className="size-4 accent-accent-solid"
           aria-label={`Import game ${game.index + 1}`}
           checked={selection.include}
           disabled={!game.nodeCount}

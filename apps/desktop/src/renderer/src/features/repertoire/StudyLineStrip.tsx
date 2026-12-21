@@ -60,7 +60,7 @@ export function StudyLineStrip({
               type="button"
               aria-current={current ? "step" : undefined}
               className={cn(
-                "h-6 rounded px-1 outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/50",
+                "h-6 rounded px-1 outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent",
                 staged.has(id) ? "text-warn" : current ? "text-fg" : "text-fg-muted",
                 current && "bg-accent-soft font-semibold"
               )}

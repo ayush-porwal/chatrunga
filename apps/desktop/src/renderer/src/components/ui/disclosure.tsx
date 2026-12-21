@@ -67,7 +67,7 @@ function Disclosure({
           onOpenChange?.(!isOpen);
         }}
         className={cn(
-          "group flex min-h-8 w-full items-center gap-1.5 rounded-md text-left text-sm font-medium text-fg-secondary outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70",
+          "group flex min-h-8 w-full items-center gap-1.5 rounded-md text-left text-sm font-medium text-fg-secondary outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-accent",
           panel && "min-h-11 gap-3 rounded-lg px-4"
         )}
       >

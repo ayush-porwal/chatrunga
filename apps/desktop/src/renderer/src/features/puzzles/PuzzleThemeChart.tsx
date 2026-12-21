@@ -72,7 +72,7 @@ export const PuzzleThemeChart = memo(function PuzzleThemeChart({
                         title={on ? "Remove from the Themes filter" : "Add to the Themes filter"}
                         onClick={() => onToggleTheme(row.theme)}
                         className={cn(
-                          "flex h-7 max-w-full items-center gap-1.5 rounded-md px-2 text-left outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/70 [&_svg]:size-3.5 [&_svg]:shrink-0",
+                          "flex h-7 max-w-full items-center gap-1.5 rounded-md px-2 text-left outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent [&_svg]:size-3.5 [&_svg]:shrink-0",
                           on ? "text-accent-fg" : "text-fg-secondary hover:text-fg"
                         )}
                       >
@@ -89,7 +89,7 @@ export const PuzzleThemeChart = memo(function PuzzleThemeChart({
                       className="inline-block h-1.5 w-[calc(100%-3rem)] overflow-hidden rounded-full bg-control align-middle"
                     >
                       <span
-                        className="block h-full rounded-full bg-accent"
+                        className="block h-full rounded-full bg-accent-solid"
                         style={{ width: `${percent}%` }}
                       />
                     </span>

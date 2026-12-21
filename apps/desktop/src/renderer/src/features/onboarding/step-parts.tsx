@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 /** A field's label row on the steps (Rating, Board, OpenRouter key…). */
 export const stepFieldLabel = "text-[13.5px] font-semibold text-fg-secondary";
 
-/** The selected tile's green (rating, side). */
-export const tileSelected = "border-[#557a45] bg-[#1b241b]";
+/** The selected tile (rating, side): the accent's tinted fill and border. */
+export const tileSelected = "border-accent-line bg-accent-soft";
 
 /** A bordered list of rows: the engines and the summary. */
 export function StepRows({ label, children }: { label: string; children: ReactNode }) {
@@ -56,9 +56,9 @@ export function StepPill({ children }: { children: ReactNode }) {
 }
 
 const bandTone = {
-  danger: "bg-[rgb(255_154_141/0.08)] [&>svg]:text-danger",
-  info: "bg-[rgb(96_165_250/0.08)] [&>svg]:text-info",
-  success: "bg-[rgb(143_182_111/0.08)] [&>svg]:text-accent"
+  danger: "bg-danger-soft [&>svg]:text-danger",
+  info: "bg-info-soft [&>svg]:text-info",
+  success: "bg-success-soft [&>svg]:text-success"
 } as const;
 
 /** A one-line band: an icon, a short message, and an action at the end. */

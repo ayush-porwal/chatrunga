@@ -64,7 +64,7 @@ function BackupRepertoireRow({
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="checkbox"
-          className="size-4 accent-accent"
+          className="size-4 accent-accent-solid"
           aria-label={`Restore ${item.name}`}
           checked={row.include}
           onChange={(event) =>

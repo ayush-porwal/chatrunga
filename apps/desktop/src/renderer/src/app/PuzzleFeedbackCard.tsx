@@ -15,20 +15,20 @@ const SHAKE: Keyframe[] = [
 
 const feedbackTone: Record<PuzzleFeedbackKind, string> = {
   idle: "border-line bg-surface-sunken",
-  correct: "border-accent/30 bg-accent-soft",
-  wrong: "border-danger/30 bg-danger-soft",
-  complete: "border-accent/40 bg-accent-soft",
+  correct: "border-success-line bg-success-soft",
+  wrong: "border-danger-line bg-danger-soft",
+  complete: "border-success-line bg-success-soft",
   broken: "border-line bg-surface-sunken"
 };
 /** A failed puzzle that is over: settled, not alarming. */
-const failedSettledTone = "border-danger/25 bg-surface-sunken";
+const failedSettledTone = "border-danger-line bg-surface-sunken";
 
 /** Headline colour by the mark shown beside it (a broken puzzle's headline is always plain). */
 const headlineTone: Record<PuzzleFeedbackKind, string> = {
   idle: "text-fg",
-  correct: "text-accent-fg",
+  correct: "text-success",
   wrong: "text-danger",
-  complete: "text-accent-fg",
+  complete: "text-success",
   broken: "text-fg"
 };
 
@@ -190,12 +190,12 @@ function FeedbackMark({
       className={cn(
         "grid size-7 shrink-0 animate-pop-in place-items-center rounded-full",
         wrong
-          ? "bg-danger/20 text-danger"
+          ? "bg-danger-soft text-danger"
           : broken
             ? "bg-control text-fg-muted"
             : kind === "complete"
-              ? "bg-accent text-canvas"
-              : "bg-accent/20 text-accent"
+              ? "bg-success-solid text-solid-fg"
+              : "bg-success-soft text-success"
       )}
     >
       {wrong || broken ? (
@@ -228,10 +228,10 @@ function SolutionProgress({ done, total, wrong }: { done: number; total: number;
               className={cn(
                 "absolute inset-0 origin-left rounded-full transition-transform duration-emphasis ease-enter",
                 index < done
-                  ? "scale-x-100 bg-accent"
+                  ? "scale-x-100 bg-success-solid"
                   : index === done && wrong
-                    ? "scale-x-100 bg-danger/70"
-                    : "scale-x-0 bg-accent"
+                    ? "scale-x-100 bg-danger-solid"
+                    : "scale-x-0 bg-success-solid"
               )}
             />
           </span>

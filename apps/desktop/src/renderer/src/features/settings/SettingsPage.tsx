@@ -278,7 +278,7 @@ function SaveStatus({ className }: { className?: string }) {
           Saving…
         </span>
       ) : kind === "saved" ? (
-        <span key="saved" className="flex animate-rise-in items-center gap-1.5 text-accent">
+        <span key="saved" className="flex animate-rise-in items-center gap-1.5 text-success">
           <Check className="size-3.5" aria-hidden="true" />
           Saved
         </span>
@@ -375,7 +375,7 @@ function SoundSection({ appearance }: { appearance: AppSettings }) {
             <>
               <input
                 id="setting-volume"
-                className="w-36 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50 sm:w-56"
+                className="w-36 cursor-pointer accent-accent-solid disabled:cursor-not-allowed disabled:opacity-50 sm:w-56"
                 type="range"
                 min={0}
                 max={1}

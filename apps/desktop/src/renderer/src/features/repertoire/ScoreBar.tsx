@@ -25,9 +25,9 @@ export function ScoreBar({
         aria-hidden="true"
         className="flex h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-control"
       >
-        <span className="bg-accent" style={{ width: width(wins) }} />
+        <span className="bg-success-solid" style={{ width: width(wins) }} />
         <span className="bg-fg-subtle" style={{ width: width(draws) }} />
-        <span className="bg-danger" style={{ width: width(losses) }} />
+        <span className="bg-danger-solid" style={{ width: width(losses) }} />
       </span>
       <span className="w-8 text-right tabular-nums">{score}</span>
     </span>

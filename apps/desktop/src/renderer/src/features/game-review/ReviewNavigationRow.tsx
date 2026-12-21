@@ -102,7 +102,7 @@ function ReviewProgressCaption({
         ) : (
           <span className="block h-0.5 w-28 overflow-hidden rounded-full bg-control" aria-hidden>
             <span
-              className="block h-full rounded-full bg-accent transition-[width] duration-300"
+              className="block h-full rounded-full bg-accent-solid transition-[width] duration-300"
               style={{ width: `${percent}%` }}
             />
           </span>

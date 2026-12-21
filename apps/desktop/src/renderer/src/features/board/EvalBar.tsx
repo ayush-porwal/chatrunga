@@ -248,11 +248,11 @@ export function EvalBarFill({
       role="img"
       aria-label={`Evaluation ${shown.label}`}
       title={shown.label}
-      className="relative h-full w-full overflow-hidden rounded-[3px] bg-eval-black animate-fade-in"
+      className="relative h-full w-full overflow-hidden rounded-[3px] bg-side-black animate-fade-in"
     >
       <div
         className={cn(
-          "absolute inset-x-0 bg-eval-white transition-[height] duration-emphasis ease-standard motion-reduce:transition-none",
+          "absolute inset-x-0 bg-side-white transition-[height] duration-emphasis ease-standard motion-reduce:transition-none",
           whiteAtBottom ? "bottom-0" : "top-0"
         )}
         style={{ height: `${shown.whiteShare}%` }}
@@ -264,7 +264,7 @@ export function EvalBarFill({
         className={cn(
           "absolute inset-x-0 overflow-hidden text-center text-[10px] font-bold leading-none tracking-tighter tabular-nums whitespace-nowrap select-none",
           text.atTop ? "top-1.5" : "bottom-1.5",
-          text.side === "white" ? "text-eval-black" : "text-eval-white"
+          text.side === "white" ? "text-side-black" : "text-side-white"
         )}
       >
         {text.text}

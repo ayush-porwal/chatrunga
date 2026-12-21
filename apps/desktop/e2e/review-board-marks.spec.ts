@@ -22,6 +22,7 @@ import {
   sidebar,
   skipWelcome,
   test,
+  tokenColour,
   type LaunchedApp
 } from "./app";
 import { writePgn } from "./fixtures";
@@ -217,8 +218,9 @@ test("game review prints the evaluation at the better side's end and marks the r
   await goToPly(page, 1);
   await expect(evalBar(page)).toHaveAccessibleName("Evaluation +0.3");
   expect(await evalText(page)).toEqual({ text: "0.3", side: "white", end: "bottom" });
-  // Drawn as chess.com draws it: white over a warm dark grey, the number dark on the white.
-  expect(await evalColours(page)).toEqual({ bar: "rgb(64, 61, 57)", text: "rgb(64, 61, 57)" });
+  // Drawn as chess.com draws it: White's share over Black's, the number in Black's colour on White's.
+  const sideBlack = await tokenColour(page, "side-black");
+  expect(await evalColours(page)).toEqual({ bar: sideBlack, text: sideBlack });
   await expect(board(page).getByRole("img", { name: "Book: e4" })).toHaveAttribute(
     "data-annotation",
     "book"
@@ -236,7 +238,7 @@ test("game review prints the evaluation at the better side's end and marks the r
   await expect(evalBar(page)).toHaveAccessibleName("Evaluation -2.5");
   expect(await evalText(page)).toEqual({ text: "2.5", side: "black", end: "top" });
   // Black's number is light on the grey.
-  expect((await evalColours(page)).text).toBe("rgb(255, 255, 255)");
+  expect((await evalColours(page)).text).toBe(await tokenColour(page, "side-white"));
   const blunder = board(page).getByRole("img", { name: "Blunder: Nxe5" });
   await expect(blunder).toHaveAttribute("data-annotation", "blunder");
   await expect(blunder).toHaveAttribute("data-square", "e5");
@@ -669,10 +671,10 @@ test("the coach's moves and squares show on the review board while hovered or fo
   // leaving puts the board back.
   await prose.locator('[data-square-ref="e5"]').hover();
   await expect(boardSurface(page)).toHaveAttribute("data-preview-square", "e5");
-  await expect(boardSurface(page).locator("svg.cg-shapes circle")).toHaveCount(1);
+  await expect(boardSurface(page).locator("square.cg-square-ref")).toHaveCount(1);
   await page.mouse.move(0, 0);
   await expect(boardSurface(page)).not.toHaveAttribute("data-preview-square");
-  await expect(boardSurface(page).locator("svg.cg-shapes circle")).toHaveCount(0);
+  await expect(boardSurface(page).locator("square.cg-square-ref")).toHaveCount(0);
   // Keyboard focus does the same.
   await prose.locator('[data-square-ref="g2"]').focus();
   await expect(boardSurface(page)).toHaveAttribute("data-preview-square", "g2");

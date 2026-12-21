@@ -98,7 +98,7 @@ export function Crosstable({
               <td className="pl-4 text-fg-subtle tabular-nums">{row.place}</td>
               <td className="truncate font-semibold text-fg">
                 {row.player.title ? (
-                  <span className="mr-1.5 text-2xs font-semibold text-warn">
+                  <span className="mr-1.5 text-2xs font-semibold text-fg-muted">
                     {row.player.title}
                   </span>
                 ) : null}
@@ -154,13 +154,13 @@ function CrossCellButton({
       onClick={onOpen}
       aria-label={`${round}: against ${opponent.name} with ${cell.color}, ${outcome}. Open in analysis.`}
       title={`${round}: against ${opponent.name}`}
-      className="inline-flex h-6.5 items-center gap-1 rounded-md px-1.5 tabular-nums outline-none transition-colors hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/70"
+      className="inline-flex h-6.5 items-center gap-1 rounded-md px-1.5 tabular-nums outline-none transition-colors hover:bg-control focus-visible:ring-2 focus-visible:ring-accent"
     >
       <span
         aria-hidden="true"
         className={cn(
           "size-2 shrink-0 rounded-full",
-          cell.color === "white" ? "bg-piece-white" : "border border-line-strong bg-piece-black"
+          cell.color === "white" ? "bg-side-white" : "border border-line-strong bg-side-black"
         )}
       />
       <span className="text-2xs text-fg-subtle">{cell.opponent ?? "?"}</span>

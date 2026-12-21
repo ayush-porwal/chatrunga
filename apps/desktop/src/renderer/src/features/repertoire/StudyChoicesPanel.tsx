@@ -223,7 +223,7 @@ function ChoiceRow({
         type="button"
         title={elsewhere ? `Open in ${choice.chapters[0]}` : undefined}
         className={cn(
-          "inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 font-mono text-xs outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/50",
+          "inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 font-mono text-xs outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent",
           choice.kind === "reference" ? "text-fg-subtle" : "text-fg"
         )}
         onClick={onOpen}

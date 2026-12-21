@@ -122,7 +122,7 @@ export function CollapsibleToggle({
         aria-expanded={open}
         aria-controls={controls}
         onClick={onToggle}
-        className="flex min-w-0 items-center gap-1.5 rounded-sm outline-none transition-colors duration-micro ease-standard hover:text-fg-secondary focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="flex min-w-0 items-center gap-1.5 rounded-sm outline-none transition-colors duration-micro ease-standard hover:text-fg-secondary focus-visible:ring-2 focus-visible:ring-accent"
       >
         <ChevronDown
           aria-hidden

@@ -204,7 +204,7 @@ function SegmentedControl<T extends string>({
               if (!option.disabled) onChange(option.value);
             }}
             className={cn(
-              "relative inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium text-fg-muted outline-none transition-[color,box-shadow,scale] duration-micro ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:text-fg-muted aria-disabled:active:scale-100 motion-reduce:active:scale-100 [&_svg]:shrink-0",
+              "relative inline-flex min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium text-fg-muted outline-none transition-[color,box-shadow,scale] duration-micro ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:text-fg-muted aria-disabled:active:scale-100 motion-reduce:active:scale-100 [&_svg]:shrink-0",
               size === "sm"
                 ? "h-7 px-2 text-xs [&_svg]:size-3.5"
                 : "h-8 px-3 text-sm [&_svg]:size-4",

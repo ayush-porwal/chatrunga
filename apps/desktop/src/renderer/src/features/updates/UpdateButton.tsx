@@ -263,11 +263,11 @@ function updateButtonClass(
   );
 }
 
-/** The tooltip without an update: the state ("You're up to date" in accent) and its detail. */
+/** The tooltip without an update: the state ("You're up to date" in the success colour) and its detail. */
 function UpdateTooltipText({ view }: { view: UpdateButtonView }) {
   return (
     <span className="grid gap-0.5">
-      <span className={cn(view.visual === "up-to-date" && "text-accent-fg")}>{view.label}</span>
+      <span className={cn(view.visual === "up-to-date" && "text-success")}>{view.label}</span>
       {view.detail ? <span className="text-fg-muted">{view.detail}</span> : null}
     </span>
   );
@@ -325,7 +325,7 @@ function UpdateIcon({ view }: { view: UpdateButtonView }) {
     case "checking":
       return <RefreshCw className="animate-spin motion-reduce:animate-pulse" aria-hidden="true" />;
     case "up-to-date":
-      return <Check key="done" className="animate-pop-in text-accent" aria-hidden="true" />;
+      return <Check key="done" className="animate-pop-in text-success" aria-hidden="true" />;
     case "error":
       return <CircleAlert key="error" className="animate-pop-in text-warn" aria-hidden="true" />;
     case "downloading": {
@@ -363,7 +363,7 @@ function UpdateIcon({ view }: { view: UpdateButtonView }) {
       return (
         <span className="relative grid place-items-center" aria-hidden="true">
           <CircleArrowUp />
-          <span className="absolute -right-1 -top-1 size-2 animate-pop-in rounded-full bg-accent ring-2 ring-chrome glass:ring-transparent" />
+          <span className="absolute -right-1 -top-1 size-2 animate-pop-in rounded-full bg-accent-solid ring-2 ring-chrome glass:ring-transparent" />
         </span>
       );
     default:

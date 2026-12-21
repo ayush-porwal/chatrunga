@@ -106,7 +106,7 @@ export function PictureCropDialog({
         <div className="flex w-64 items-center gap-2 text-fg-muted [&>svg]:size-4 [&>svg]:shrink-0">
           <ZoomOut aria-hidden />
           <input
-            className="min-w-0 flex-1 cursor-pointer accent-accent disabled:cursor-not-allowed"
+            className="min-w-0 flex-1 cursor-pointer accent-accent-solid disabled:cursor-not-allowed"
             type="range"
             min={1}
             max={PICTURE_MAX_ZOOM}
@@ -217,7 +217,7 @@ function CropFrame({
       onPointerCancel={endDrag}
       onKeyDown={onKeyDown}
       className={cn(
-        "relative size-64 touch-none overflow-hidden rounded-lg bg-control outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/70",
+        "relative size-64 touch-none overflow-hidden rounded-lg bg-control outline-none select-none focus-visible:ring-2 focus-visible:ring-accent",
         size && (dragging ? "cursor-grabbing" : "cursor-grab")
       )}
     >

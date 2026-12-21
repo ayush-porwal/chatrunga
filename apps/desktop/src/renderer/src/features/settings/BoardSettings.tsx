@@ -172,13 +172,13 @@ export function BoardSection({ appearance }: { appearance: AppSettings }) {
                   >
                     <span
                       className={cn(
-                        "relative block aspect-square w-full rounded-md bg-[length:50%_50%] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)] transition-[box-shadow,transform] duration-standard ease-standard group-hover:-translate-y-px group-focus-visible:ring-2 group-focus-visible:ring-accent/60 group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface",
+                        "relative block aspect-square w-full rounded-md bg-[length:50%_50%] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)] transition-[box-shadow,transform] duration-standard ease-standard group-hover:-translate-y-px group-focus-visible:ring-2 group-focus-visible:ring-accent group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-surface",
                         selected && "ring-2 ring-accent ring-offset-2 ring-offset-surface"
                       )}
                       style={{ backgroundImage: boardSquareGradient(colors.light, colors.dark) }}
                     >
                       {selected ? (
-                        <span className="absolute -right-1.5 -top-1.5 grid size-4 animate-pop-in place-items-center rounded-full bg-accent text-canvas">
+                        <span className="absolute -right-1.5 -top-1.5 grid size-4 animate-pop-in place-items-center rounded-full bg-accent-solid text-solid-fg">
                           <Check className="size-2.5" strokeWidth={3.5} aria-hidden="true" />
                         </span>
                       ) : null}

@@ -31,9 +31,9 @@ const TITLE_ID = "insights-games-title";
 
 const RESULT_PILL: Record<
   NonNullable<InsightsGameRow["result"]>,
-  { label: string; tone: "accent" | "danger" | "neutral" }
+  { label: string; tone: "success" | "danger" | "neutral" }
 > = {
-  win: { label: "Won", tone: "accent" },
+  win: { label: "Won", tone: "success" },
   draw: { label: "Draw", tone: "neutral" },
   loss: { label: "Lost", tone: "danger" }
 };
@@ -248,7 +248,7 @@ function GameRow({
       <button
         type="button"
         onClick={review}
-        className="min-w-0 truncate text-left text-fg outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent/50"
+        className="min-w-0 truncate text-left text-fg outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
       >
         {row.opponent ?? "—"}
         {row.opponentRating ? (

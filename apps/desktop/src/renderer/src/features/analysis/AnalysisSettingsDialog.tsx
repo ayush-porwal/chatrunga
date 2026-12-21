@@ -176,7 +176,7 @@ function AnalysisSettingsGroups({ settings }: { settings: AppSettings }) {
               <input
                 type="range"
                 aria-label="Depth"
-                className="flex-1 cursor-pointer accent-accent"
+                className="flex-1 cursor-pointer accent-accent-solid"
                 min={ANALYSIS_DEPTH_RANGE.min}
                 max={ANALYSIS_DEPTH_RANGE.max}
                 step={1}

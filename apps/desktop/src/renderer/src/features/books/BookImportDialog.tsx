@@ -266,7 +266,7 @@ function BookFilePicker({
     <div className="flex items-center gap-3">
       <label
         htmlFor={inputId}
-        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs text-fg-secondary transition-colors duration-micro ease-standard hover:bg-control hover:text-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/70"
+        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-line px-2.5 text-xs text-fg-secondary transition-colors duration-micro ease-standard hover:bg-control hover:text-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent"
       >
         <FileText className="size-3.5" aria-hidden="true" />
         {opened ? "Choose another PDF…" : "Choose PDF…"}

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  COLOR_LITERAL,
   contrastFailures,
   contrastPairs,
   loadTokens,
@@ -105,4 +107,25 @@ test("tokens.json refuses bad names, unresolved steps and seeds outside the pale
       JSON.stringify({ ...base, themes: [...base.themes.filter((t) => t !== nord), badSeed] })
     )
   );
+});
+
+/**
+ * Drift guard: an app's stylesheet may point a `--color-*` token at another (`var(...)`) but never
+ * give one a colour of its own; the values live in packages/tokens/tokens.json.
+ */
+test("no CSS under apps/ declares a --color-* token with a literal colour", () => {
+  const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+    cwd: repoRoot,
+    encoding: "utf8"
+  })
+    .split("\n")
+    .filter((file) => /^apps\/.*\.css$/.test(file));
+  assert.ok(files.length > 0, "found no CSS under apps/");
+  const literal = new RegExp(String.raw`(--color-[\w-]+)\s*:\s*(${COLOR_LITERAL})`, "gi");
+  const offenders = files.flatMap((file) =>
+    [...readFileSync(join(repoRoot, file), "utf8").matchAll(literal)].map(
+      ([, name, value]) => `${file}: ${name}: ${value}`
+    )
+  );
+  assert.deepEqual(offenders, [], "colour tokens belong in packages/tokens/tokens.json");
 });

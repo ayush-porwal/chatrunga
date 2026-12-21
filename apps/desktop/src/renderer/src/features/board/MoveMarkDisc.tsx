@@ -27,13 +27,13 @@ export function MoveMarkDisc({
       data-annotation={annotation}
       viewBox="0 0 100 100"
       className={cn(
-        "size-[1.125rem] shrink-0 overflow-visible rounded-full text-mark-fg shadow-[0_1px_2px_rgb(0_0_0/0.45)]",
+        "size-[1.125rem] shrink-0 overflow-visible rounded-full shadow-[0_1px_2px_rgb(0_0_0/0.45)]",
         className
       )}
     >
       {decorative ? null : <title>{label}</title>}
       <circle cx="50" cy="50" r="50" fill={annotationTone[annotation].fill} />
-      <g fill="currentColor">
+      <g fill={annotationTone[annotation].glyph}>
         <MoveMarkGlyph annotation={annotation} />
       </g>
     </svg>

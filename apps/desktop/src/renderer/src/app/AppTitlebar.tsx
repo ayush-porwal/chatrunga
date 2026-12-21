@@ -121,7 +121,7 @@ export function LiveGameButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
     >
       <span
-        className="size-1.5 rounded-full bg-danger motion-safe:animate-pulse"
+        className="size-1.5 rounded-full bg-danger-solid motion-safe:animate-pulse"
         aria-hidden="true"
       />
       Lichess game in progress
@@ -365,7 +365,7 @@ export const ReviewTitlebar = memo(function ReviewTitlebar({
                 <span
                   // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a disabled button can't take focus, so its wrapper does, to show why it's disabled
                   tabIndex={0}
-                  className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+                  className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <Button type="button" variant="primary" size="sm" disabled>
                     <Sparkles />

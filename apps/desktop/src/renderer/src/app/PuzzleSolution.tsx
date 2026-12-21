@@ -67,7 +67,7 @@ export function PuzzleSolution({
                 type="button"
                 variant="ghost-destructive"
                 size="sm"
-                className="border-danger/35 bg-danger-soft text-danger"
+                className="border-danger-line bg-danger-soft text-danger"
                 onClick={() => {
                   setConfirming(false);
                   reveal();

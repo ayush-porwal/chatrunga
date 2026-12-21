@@ -54,7 +54,7 @@ export function lineMoveClassName({
 }): string {
   return cn(
     "rounded-[4px] px-1 font-semibold whitespace-nowrap outline-none",
-    "transition-colors duration-micro ease-standard focus-visible:ring-2 focus-visible:ring-accent/50",
+    "transition-colors duration-micro ease-standard focus-visible:ring-2 focus-visible:ring-accent",
     toneClassName && !current ? toneClassName : current ? "text-fg" : "text-fg-secondary",
     current ? "bg-accent-soft" : previewed ? "bg-fg/10" : "hover:bg-fg/10"
   );
@@ -227,7 +227,7 @@ function LineFoldButton({ expanded, onToggle }: { expanded: boolean; onToggle: (
       aria-expanded={expanded}
       aria-label={label}
       title={label}
-      className="flex h-[1.75em] shrink-0 cursor-pointer items-center rounded-sm px-0.5 text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="flex h-[1.75em] shrink-0 cursor-pointer items-center rounded-sm px-0.5 text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
       onMouseDown={keepFocusOnPress}
       onClick={onToggle}
     >

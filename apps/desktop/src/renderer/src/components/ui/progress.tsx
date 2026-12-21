@@ -29,7 +29,7 @@ function Progress({
       <div
         className={cn(
           "h-full w-full rounded-full",
-          tone === "danger" ? "bg-danger" : "bg-accent",
+          tone === "danger" ? "bg-danger-solid" : "bg-accent-solid",
           clamped === null
             ? "w-[35%] animate-indeterminate motion-reduce:animate-pulse"
             : "transition-transform duration-emphasis ease-standard"

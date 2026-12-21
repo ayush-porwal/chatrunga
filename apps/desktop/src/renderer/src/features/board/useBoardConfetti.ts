@@ -1,14 +1,27 @@
 import { useCallback, useEffect, useRef } from "react";
 import type confetti from "canvas-confetti";
 
-/** The app's palette (app.css tokens), with their values for when a token can't be read. */
-const PALETTE: ReadonlyArray<readonly [token: string, fallback: string]> = [
-  ["--color-accent", "#8fb66f"],
-  ["--color-warn", "#d8ad5a"],
-  ["--color-piece-white", "#efe7d2"],
-  ["--color-info", "#60a5fa"],
-  ["--color-caution", "#f0a868"]
-];
+/** The confetti's colours: the theme's solids, White's colour and the mistake mark's orange. */
+const PALETTE = [
+  "--color-accent-solid",
+  "--color-success-solid",
+  "--color-warn-solid",
+  "--color-side-white",
+  "--color-mark-poor"
+] as const;
+
+/**
+ * A CSS colour as "#rrggbb", which is all canvas-confetti reads (the tokens are `oklch()`): painted
+ * on a 1×1 canvas and read back. Null when there is no canvas or no colour.
+ */
+function toHex(color: string, context: CanvasRenderingContext2D | null): string | null {
+  if (!color || !context) return null;
+  context.clearRect(0, 0, 1, 1);
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
 
 /** The confetti library, loaded on the first burst: a win or a solve is rare, startup is not. */
 let confettiModule: Promise<typeof confetti> | null = null;
@@ -40,8 +53,12 @@ export function useBoardConfetti(): (board: HTMLElement | null, size: "game" | "
     const rect = board.getBoundingClientRect();
     if (!rect.width || !window.innerWidth || !window.innerHeight) return;
     const styles = getComputedStyle(document.documentElement);
-    const colors = PALETTE.map(
-      ([token, fallback]) => styles.getPropertyValue(token).trim() || fallback
+    const swatch = document.createElement("canvas");
+    swatch.width = swatch.height = 1;
+    const context = swatch.getContext("2d", { willReadFrequently: true });
+    // A token that can't be read is left out; with none, confetti uses its own colours.
+    const colors = PALETTE.flatMap(
+      (token) => toHex(styles.getPropertyValue(token).trim(), context) ?? []
     );
     const burst = {
       particleCount: size === "puzzle" ? 60 : 110,
@@ -50,7 +67,7 @@ export function useBoardConfetti(): (board: HTMLElement | null, size: "game" | "
       gravity: 1.1,
       ticks: 220,
       scalar: 0.9,
-      colors,
+      ...(colors.length > 0 && { colors }),
       // From the board's centre, a little below it, so the pieces rise over the board and fall
       // past it. A bigger board gets a stronger throw so the burst stays in proportion.
       origin: {

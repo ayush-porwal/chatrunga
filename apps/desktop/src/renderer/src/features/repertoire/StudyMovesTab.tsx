@@ -125,8 +125,8 @@ function StartRow({
           aria-current={selected ? "step" : undefined}
           className={
             selected
-              ? "flex h-8 flex-1 items-center rounded-[0.3125rem] px-2 text-left text-xs font-semibold text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-              : "flex h-8 flex-1 items-center rounded-[0.3125rem] px-2 text-left text-xs text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+              ? "flex h-8 flex-1 items-center rounded-[0.3125rem] px-2 text-left text-xs font-semibold text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              : "flex h-8 flex-1 items-center rounded-[0.3125rem] px-2 text-left text-xs text-fg-muted outline-none focus-visible:ring-2 focus-visible:ring-accent"
           }
           onClick={onSelect}
           onContextMenu={(event) => {

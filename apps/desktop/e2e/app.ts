@@ -507,6 +507,21 @@ export async function skipWelcome(page: Page): Promise<void> {
   await expect(welcome).toBeHidden();
 }
 
+/**
+ * A colour token (`--color-<name>`, @chaturanga/tokens) as the page computes it, in the same form
+ * `getComputedStyle` reports a colour, so specs compare against the theme instead of a copied value.
+ */
+export async function tokenColour(page: Page, name: string): Promise<string> {
+  return page.evaluate((token) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(--color-${token})`;
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  }, name);
+}
+
 export const sidebar = (page: Page) =>
   page.getByRole("navigation", { name: "Application actions" });
 

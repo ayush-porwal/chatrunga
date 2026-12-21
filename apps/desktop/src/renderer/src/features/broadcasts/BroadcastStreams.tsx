@@ -131,7 +131,7 @@ export function StreamersButton({
         {count > 0 ? (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-accent px-1 text-[0.625rem] leading-none font-semibold text-accent-fg tabular-nums"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-accent-solid px-1 text-[0.625rem] leading-none font-semibold text-solid-fg tabular-nums"
           >
             {count}
           </span>

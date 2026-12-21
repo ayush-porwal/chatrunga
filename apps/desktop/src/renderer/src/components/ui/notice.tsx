@@ -3,10 +3,10 @@ import { AlertTriangle, CircleAlert, Info, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const toneClass = {
-  info: "border-info/25 bg-info-soft text-fg-secondary [&>svg]:text-info",
-  warn: "border-warn/25 bg-warn-soft text-fg-secondary [&>svg]:text-warn",
-  danger: "border-danger/25 bg-danger-soft text-fg-secondary [&>svg]:text-danger",
-  success: "border-accent/25 bg-accent-soft text-fg-secondary [&>svg]:text-accent"
+  info: "border-info-line bg-info-soft text-fg-secondary [&>svg]:text-info",
+  warn: "border-warn-line bg-warn-soft text-fg-secondary [&>svg]:text-warn",
+  danger: "border-danger-line bg-danger-soft text-fg-secondary [&>svg]:text-danger",
+  success: "border-success-line bg-success-soft text-fg-secondary [&>svg]:text-success"
 } as const;
 
 const toneIcon = {

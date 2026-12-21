@@ -39,10 +39,10 @@ export function LiveDot({ pulse = false, className }: { pulse?: boolean; classNa
   return (
     <span
       aria-hidden="true"
-      className={cn("relative size-1.5 shrink-0 rounded-full bg-danger", className)}
+      className={cn("relative size-1.5 shrink-0 rounded-full bg-danger-solid", className)}
     >
       {pulse ? (
-        <span className="absolute inset-0 animate-live-ping rounded-full bg-danger motion-reduce:hidden" />
+        <span className="absolute inset-0 animate-live-ping rounded-full bg-danger-solid motion-reduce:hidden" />
       ) : null}
     </span>
   );
@@ -107,12 +107,12 @@ export function PlayerLine({
           aria-hidden="true"
           className={cn(
             "size-2.25 shrink-0 rounded-full",
-            color === "white" ? "bg-piece-white" : "border border-line-strong bg-piece-black"
+            color === "white" ? "bg-side-white" : "border border-line-strong bg-side-black"
           )}
         />
       ) : null}
       {player.title ? (
-        <span className="shrink-0 text-2xs font-semibold text-warn">{player.title}</span>
+        <span className="shrink-0 text-2xs font-semibold text-fg-muted">{player.title}</span>
       ) : null}
       <span
         className={cn(
@@ -142,12 +142,14 @@ function ClockBox({ board, color, now }: { board: BoardModel; color: Color; now:
       aria-label={`${color === "white" ? "White" : "Black"} clock`}
       className={cn(
         "grid h-5.5 min-w-14 shrink-0 place-items-center rounded-md border px-1.5 font-mono text-[0.71875rem] font-semibold tabular-nums",
-        active
-          ? "border-transparent bg-side-white text-side-white-fg"
-          : live
-            ? "border-line bg-surface-sunken text-fg-muted"
-            : "border-line-subtle bg-surface-sunken text-fg-subtle",
-        low && (active ? "text-mark-blunder" : "text-danger")
+        // Low on time while to move: the danger box (red figures on White's box can't reach 4.5:1).
+        active && low
+          ? "border-transparent bg-danger-solid text-solid-fg"
+          : active
+            ? "border-transparent bg-side-white text-side-white-fg"
+            : live
+              ? cn("border-line bg-surface-sunken", low ? "text-danger" : "text-fg-muted")
+              : "border-line-subtle bg-surface-sunken text-fg-subtle"
       )}
     >
       {clockText(ms)}
@@ -192,8 +194,8 @@ export const BoardCard = memo(function BoardCard({
       data-grid-card
       className={cn(
         "group relative grid min-w-0 gap-1 rounded-[10px] border bg-surface p-2 transition-[border-color,box-shadow,translate] duration-standard ease-enter",
-        "hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_8px_20px_-10px_rgb(0_0_0/0.5)] has-[>button:active]:translate-y-0 has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-accent/70",
-        highlighted ? "border-accent shadow-[0_0_0_3px_rgb(143_182_111/0.18)]" : "border-line"
+        "hover:-translate-y-0.5 hover:border-accent hover:shadow-[0_8px_20px_-10px_rgb(0_0_0/0.5)] has-[>button:active]:translate-y-0 has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-accent",
+        highlighted ? "border-accent shadow-[0_0_0_3px_var(--color-accent-soft)]" : "border-line"
       )}
     >
       {/* The whole card opens the game (the button's ::after covers it); the bell sits above. */}
@@ -257,11 +259,11 @@ function EvalGauge({ score }: { score: EngineScore | null }) {
       role="img"
       aria-label={score ? `Evaluation ${formatEngineScore(score)}` : "Evaluating"}
       title={score ? formatEngineScore(score) : "Evaluating"}
-      className="relative w-1.5 shrink-0 overflow-hidden rounded-full bg-piece-black ring-1 ring-line-strong"
+      className="relative w-1.5 shrink-0 overflow-hidden rounded-full bg-side-black ring-1 ring-line-strong"
     >
       <span
         className={cn(
-          "absolute inset-x-0 bottom-0 bg-piece-white transition-[height] duration-emphasis ease-standard",
+          "absolute inset-x-0 bottom-0 bg-side-white transition-[height] duration-emphasis ease-standard",
           !score && "animate-pulse opacity-40"
         )}
         style={{ height: `${score ? evalShare(score) : 50}%` }}
@@ -298,7 +300,7 @@ export function AlertBell({
         )
       }
       className={cn(
-        "relative z-10 grid size-5 place-items-center rounded-[5px] outline-none transition-[color,opacity,background-color] hover:bg-control focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/70",
+        "relative z-10 grid size-5 place-items-center rounded-[5px] outline-none transition-[color,opacity,background-color] hover:bg-control focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent",
         on ? "text-accent" : "text-fg-subtle opacity-0 group-hover:opacity-100 hover:text-fg",
         className
       )}

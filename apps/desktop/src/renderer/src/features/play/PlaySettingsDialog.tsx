@@ -228,7 +228,7 @@ function Group({
 }
 
 const optionRow =
-  "flex w-full items-center gap-3 rounded-[10px] border border-line bg-surface px-3 py-2.25 text-left outline-none transition-colors duration-micro hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent/70 aria-checked:border-accent-strong aria-checked:bg-accent-soft/50 disabled:pointer-events-none disabled:opacity-50";
+  "flex w-full items-center gap-3 rounded-[10px] border border-line bg-surface px-3 py-2.25 text-left outline-none transition-colors duration-micro hover:border-line-strong focus-visible:ring-2 focus-visible:ring-accent aria-checked:border-accent aria-checked:bg-accent-soft disabled:pointer-events-none disabled:opacity-50";
 
 /** The row's small logo tile (an engine row shows the engine's image slot instead). */
 function Logo({ children }: { children: ReactNode }) {
@@ -250,7 +250,7 @@ function RadioMark({ checked }: { checked: boolean }) {
       className={cn(
         "size-4 shrink-0 rounded-full",
         checked
-          ? "bg-accent shadow-[inset_0_0_0_1.5px_var(--color-accent),inset_0_0_0_4.5px_var(--color-surface-raised)]"
+          ? "bg-accent-solid shadow-[inset_0_0_0_1.5px_var(--color-accent-solid),inset_0_0_0_4.5px_var(--color-surface-raised)]"
           : "shadow-[inset_0_0_0_1.5px_var(--color-line-strong)]"
       )}
     />
@@ -333,7 +333,7 @@ function EngineRow({
 
   const selected = engines.find((engine) => engine.id === engineId) ?? engines[0];
   return (
-    <div className={cn(optionRow, "py-2", checked && "border-accent-strong bg-accent-soft/50")}>
+    <div className={cn(optionRow, "py-2", checked && "border-accent bg-accent-soft")}>
       <EngineAvatar engine={selected} size="sm" />
       <EnginePicker
         ariaLabel="Engine"
@@ -365,7 +365,7 @@ function EngineRow({
         aria-checked={checked}
         aria-label={`Engine: ${isMaiaEngine(selected) ? maiaPlayerName(maiaRating) : engineDisplayName(selected.name)}`}
         tabIndex={checked ? 0 : -1}
-        className="-m-1 grid place-items-center rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+        className="-m-1 grid place-items-center rounded-full p-1 outline-none focus-visible:ring-2 focus-visible:ring-accent"
         onClick={onPick}
       >
         <RadioMark checked={checked} />

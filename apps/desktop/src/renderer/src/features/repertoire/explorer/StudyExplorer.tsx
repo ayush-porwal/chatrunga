@@ -282,7 +282,7 @@ function LikelyReplies({ repertoireId, fen, onStage }: Omit<StudyExplorerProps, 
               <li key={move.uci} className="flex h-8 items-center gap-2 text-xs">
                 <span className="w-16 shrink-0 font-mono text-fg">{moveLabel(fen, move.san)}</span>
                 <span className="flex h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-control">
-                  <span className="bg-info" style={{ width: percent(move.probability) }} />
+                  <span className="bg-accent-solid" style={{ width: percent(move.probability) }} />
                 </span>
                 <span className="w-9 text-right tabular-nums text-fg-secondary">
                   {percent(move.probability)}

@@ -21,9 +21,9 @@ import type { EngineSetup } from "./useEngineSetup";
 type SummaryTone = EngineSummary["tone"];
 
 const toneIcon: Record<SummaryTone, { className: string; Icon: LucideIcon }> = {
-  done: { className: "bg-[rgb(143_182_111/0.16)] text-accent", Icon: Check },
-  busy: { className: "bg-[rgb(143_182_111/0.14)] text-accent", Icon: Download },
-  failed: { className: "bg-[rgb(255_154_141/0.14)] text-danger", Icon: CircleAlert },
+  done: { className: "bg-success-soft text-success", Icon: Check },
+  busy: { className: "bg-accent-soft text-accent", Icon: Download },
+  failed: { className: "bg-danger-soft text-danger", Icon: CircleAlert },
   skipped: { className: "bg-control text-fg-subtle", Icon: Minus }
 };
 

@@ -338,7 +338,7 @@ function ChartViews({
         onKeyDown={onKeyDown}
         onFocus={(event) => setFocused(event.target === event.currentTarget)}
         onBlur={() => setFocused(false)}
-        className="relative grid min-h-0 min-w-0 flex-1 content-start gap-1 overflow-x-hidden overflow-y-auto rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="relative grid min-h-0 min-w-0 flex-1 content-start gap-1 overflow-x-hidden overflow-y-auto rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <p id={descriptionId} className="sr-only">
           {chartsDescription(data)}

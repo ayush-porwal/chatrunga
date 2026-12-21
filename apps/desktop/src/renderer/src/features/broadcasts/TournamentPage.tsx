@@ -185,7 +185,7 @@ function TournamentHeader({ tour, live }: { tour: BroadcastTour; live: boolean }
             rel="noreferrer"
             aria-label="Open on Lichess"
             title="Open on Lichess"
-            className="grid size-7 shrink-0 place-items-center rounded-md text-fg-subtle outline-none transition-colors hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-fg-subtle outline-none transition-colors hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ExternalLink aria-hidden="true" className="size-3.75" />
           </a>
@@ -393,7 +393,7 @@ function BoardsTab({
             }
           ]}
         />
-        <label className="flex h-8 w-56 items-center gap-2 rounded-lg border border-line bg-surface-sunken px-2.5 text-fg-subtle focus-within:border-accent/60">
+        <label className="flex h-8 w-56 items-center gap-2 rounded-lg border border-line bg-surface-sunken px-2.5 text-fg-subtle focus-within:border-accent-line">
           <Search aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="sr-only">Find a player</span>
           <input
@@ -516,7 +516,7 @@ function PlayersTab({
           ]}
         />
         {view === "standings" ? (
-          <label className="flex h-8 w-56 items-center gap-2 rounded-lg border border-line bg-surface-sunken px-2.5 text-fg-subtle focus-within:border-accent/60">
+          <label className="flex h-8 w-56 items-center gap-2 rounded-lg border border-line bg-surface-sunken px-2.5 text-fg-subtle focus-within:border-accent-line">
             <Search aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="sr-only">Find a player</span>
             <input
@@ -691,13 +691,15 @@ function StandingRow({
             title={followed ? "Following: their games lead the Broadcasts page" : "Follow"}
             onClick={onToggleFollow}
             className={cn(
-              "-ml-1 grid size-6 place-items-center rounded-md outline-none transition-colors hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/70",
-              followed ? "text-warn" : "text-fg-subtle hover:text-fg"
+              "-ml-1 grid size-6 place-items-center rounded-md outline-none transition-colors hover:bg-control focus-visible:ring-2 focus-visible:ring-accent",
+              followed ? "text-accent" : "text-fg-subtle hover:text-fg"
             )}
           >
             <Star aria-hidden="true" className={cn("size-3.5", followed && "fill-current")} />
           </button>
-          {row.title ? <span className="text-2xs font-semibold text-warn">{row.title}</span> : null}
+          {row.title ? (
+            <span className="text-2xs font-semibold text-fg-muted">{row.title}</span>
+          ) : null}
           <span className="font-semibold text-fg">{row.name}</span>
         </span>
       </td>
@@ -735,7 +737,7 @@ function RoundGameButton({
         aria-hidden="true"
         className={cn(
           "size-2.25 rounded-full",
-          board.color === "white" ? "bg-piece-white" : "border border-line-strong bg-piece-black"
+          board.color === "white" ? "bg-side-white" : "border border-line-strong bg-side-black"
         )}
       />
       vs {opponent.name}

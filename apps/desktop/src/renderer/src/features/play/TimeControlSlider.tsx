@@ -170,7 +170,7 @@ function Stepper({
   onStep: (direction: 1 | -1) => void;
 }) {
   const step =
-    "grid size-7.5 place-items-center rounded-lg text-fg-muted outline-none transition-colors duration-micro hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70 disabled:pointer-events-none disabled:opacity-25 [&>svg]:size-3.75";
+    "grid size-7.5 place-items-center rounded-lg text-fg-muted outline-none transition-colors duration-micro hover:bg-control hover:text-fg focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-25 [&>svg]:size-3.75";
   return (
     <div
       role="group"

@@ -244,7 +244,7 @@ export const ReviewSummary = memo(function ReviewSummary({
                   key={chip.theme}
                   type="button"
                   title={`${chip.label} puzzles`}
-                  className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-line bg-surface pr-1.5 pl-3 text-[12.5px] text-fg-secondary transition-colors duration-micro hover:border-line-strong hover:bg-control hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+                  className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-line bg-surface pr-1.5 pl-3 text-[12.5px] text-fg-secondary transition-colors duration-micro hover:border-line-strong hover:bg-control hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   onClick={() => openThemePuzzles(chip)}
                 >
                   {chip.label}
@@ -407,12 +407,17 @@ function Dartboard() {
       aria-label="Accuracy"
       className="drop-shadow-[0_1px_2px_rgb(0_0_0/0.5)]"
     >
-      <circle cx="16" cy="16" r="15" fill="var(--color-mark-blunder)" />
+      <circle cx="16" cy="16" r="15" fill="var(--color-mark-bad)" />
       <circle cx="16" cy="16" r="11" fill="var(--color-fg)" />
-      <circle cx="16" cy="16" r="7" fill="var(--color-mark-blunder)" />
+      <circle cx="16" cy="16" r="7" fill="var(--color-mark-bad)" />
       <circle cx="16" cy="16" r="3" fill="var(--color-fg)" />
-      <path d="M16 16 L27 5" stroke="#1b1d20" strokeWidth="2.2" strokeLinecap="round" />
-      <path d="M24.5 4.5 L28.5 3.5 L27.5 7.5 Z" fill="#1b1d20" />
+      <path
+        d="M16 16 L27 5"
+        stroke="var(--color-solid-fg)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <path d="M24.5 4.5 L28.5 3.5 L27.5 7.5 Z" fill="var(--color-solid-fg)" />
     </svg>
   );
 }
@@ -462,7 +467,9 @@ function OpeningBlock({
         <>
           <p className="flex min-w-0 items-center gap-2 font-medium text-fg">
             <MoveMarkDisc annotation="book" decorative />
-            <span className="font-mono text-xs font-bold text-mark-book-text">{opening.eco}</span>
+            <span className="font-mono text-xs font-bold text-mark-neutral-text">
+              {opening.eco}
+            </span>
             <span className="min-w-0 truncate" title={opening.name}>
               {opening.name}
             </span>

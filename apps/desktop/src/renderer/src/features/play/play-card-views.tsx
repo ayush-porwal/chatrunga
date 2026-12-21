@@ -566,7 +566,7 @@ function FriendField({
         placeholder="Friend’s username"
         spellCheck={false}
         autoComplete="off"
-        className="h-8 w-full rounded-lg border border-line-strong bg-surface-sunken px-2.5 text-center text-[0.84375rem] font-medium text-fg outline-none transition-[border-color,box-shadow] duration-micro placeholder:font-normal placeholder:text-fg-subtle focus:border-accent focus:ring-[3px] focus:ring-accent/20"
+        className="h-8 w-full rounded-lg border border-line-strong bg-surface-sunken px-2.5 text-center text-[0.84375rem] font-medium text-fg outline-none transition-[border-color,box-shadow] duration-micro placeholder:font-normal placeholder:text-fg-subtle focus:border-accent focus:ring-[3px] focus:ring-accent-soft"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") onSubmit();

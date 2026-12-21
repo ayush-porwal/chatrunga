@@ -64,7 +64,7 @@ const ALL_ACTIVE = { color: "all" } as const;
 const COLOR_NAME: Record<RepertoireColor, string> = { white: "White", black: "Black" };
 
 const noticeTone: Record<ComparisonTone, "info" | "warn" | "danger" | "success"> = {
-  accent: "success",
+  success: "success",
   info: "info",
   warn: "warn",
   danger: "danger",
@@ -470,7 +470,7 @@ function ComparisonResult({
 }
 
 const TOKEN_TONE: Record<ReturnType<typeof tokenStatus>["tone"], string> = {
-  accent: "text-accent decoration-accent",
+  success: "text-success decoration-success",
   info: "text-info decoration-info",
   warn: "text-warn decoration-warn",
   danger: "text-danger decoration-danger",
@@ -541,11 +541,11 @@ function MoveStrip({
                 title={tokenTitle(move)}
                 onClick={() => nodeId && onSelectNode(nodeId)}
                 className={cn(
-                  "inline-flex h-6 items-center gap-0.5 rounded px-1 font-mono text-xs underline decoration-2 underline-offset-4 outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent/70 [&_svg]:size-3 [&_svg]:shrink-0",
+                  "inline-flex h-6 items-center gap-0.5 rounded px-1 font-mono text-xs underline decoration-2 underline-offset-4 outline-none transition-colors duration-micro hover:bg-control focus-visible:ring-2 focus-visible:ring-accent [&_svg]:size-3 [&_svg]:shrink-0",
                   TOKEN_TONE[status.tone],
                   move.status === "outside-scope" && "no-underline",
                   move.status === "transposed-back" && "decoration-dotted",
-                  current && "bg-accent-soft text-fg ring-1 ring-accent/50"
+                  current && "bg-accent-soft text-fg ring-1 ring-accent"
                 )}
               >
                 {move.san}

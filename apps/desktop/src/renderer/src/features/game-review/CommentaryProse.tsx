@@ -57,7 +57,7 @@ function BoardRef({
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focus shows it on the board, as the pointer resting on it does
       tabIndex={0}
       {...data}
-      className="-mx-[2px] rounded-[3px] px-[2px] text-square-ref outline-none transition-colors duration-micro ease-standard hover:bg-square-ref/14 focus-visible:bg-square-ref/14 focus-visible:ring-2 focus-visible:ring-square-ref/50"
+      className="-mx-[2px] rounded-[3px] px-[2px] text-accent underline decoration-accent-line decoration-dotted underline-offset-[3px] outline-none transition-colors duration-micro ease-standard hover:bg-accent-soft focus-visible:bg-accent-soft focus-visible:ring-2 focus-visible:ring-accent"
       {...handlers}
     >
       {children}
@@ -66,8 +66,9 @@ function BoardRef({
 }
 
 /**
- * A square the prose names (moves stay accent-green links): the pointer resting on it, or keyboard
- * focus, circles the square on the analysis board in the position the text is about (`fen`).
+ * A square the prose names (accent, dotted underline; moves are the solid-underlined links): the
+ * pointer resting on it, or keyboard focus, rings the square on the analysis board in the position
+ * the text is about (`fen`).
  */
 function SquareRef({
   square,

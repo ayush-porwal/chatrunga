@@ -791,13 +791,13 @@ const TAB_SELECTED = "border-line-strong bg-control text-fg";
 const TAB_IDLE =
   "shrink-0 border-line bg-surface-sunken text-fg-muted hover:bg-control hover:text-fg-secondary";
 const TAB_BUTTON =
-  "flex h-full min-w-0 items-center gap-1 rounded-[8px] text-[0.8125rem] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/70";
+  "flex h-full min-w-0 items-center gap-1 rounded-[8px] text-[0.8125rem] font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 /** The tab's dot: searching, switched off (paused), or failed. */
 const DOT: Record<"on" | "off" | "error", string> = {
-  on: "bg-accent",
+  on: "bg-accent-solid",
   off: "bg-fg-subtle",
-  error: "bg-danger"
+  error: "bg-danger-solid"
 };
 
 /**
@@ -864,7 +864,7 @@ function EngineTab({
         <button
           type="button"
           aria-label={`Stop ${name}`}
-          className="mr-0.5 grid size-4.5 shrink-0 place-items-center rounded-[5px] text-fg-subtle outline-none transition-colors duration-micro hover:bg-control-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70 [&_svg]:size-3.5"
+          className="mr-0.5 grid size-4.5 shrink-0 place-items-center rounded-[5px] text-fg-subtle outline-none transition-colors duration-micro hover:bg-control-hover hover:text-fg focus-visible:ring-2 focus-visible:ring-accent [&_svg]:size-3.5"
           onClick={onClose}
         >
           <X aria-hidden="true" />

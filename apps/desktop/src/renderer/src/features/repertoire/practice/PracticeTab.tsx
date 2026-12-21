@@ -291,8 +291,8 @@ function MasteryRow({
           aria-label={`${COLOR_LABELS[color]}: ${counts}`}
           className="flex h-1.5 overflow-hidden rounded-full bg-control"
         >
-          <span className="bg-accent" style={{ width: share(mastery.mastered) }} />
-          <span className="bg-accent/45" style={{ width: share(mastery.learning) }} />
+          <span className="bg-accent-solid" style={{ width: share(mastery.mastered) }} />
+          <span className="bg-accent-line" style={{ width: share(mastery.learning) }} />
         </span>
         <span className="text-fg-muted tabular-nums">{counts}</span>
       </dd>

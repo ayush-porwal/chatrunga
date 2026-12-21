@@ -146,7 +146,7 @@ function GameBar({
               dateFromSummary(detail, event.target.value, round.dataUpdatedAt);
               onOpenGame(detail, event.target.value);
             }}
-            className="h-8 min-w-0 flex-1 appearance-none truncate rounded-md bg-transparent pr-6 font-medium text-fg-secondary outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/70"
+            className="h-8 min-w-0 flex-1 appearance-none truncate rounded-md bg-transparent pr-6 font-medium text-fg-secondary outline-none transition-colors hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
           >
             {detail.games.map((item, index) => (
               <option key={item.id} value={item.id}>
@@ -274,9 +274,9 @@ function ExploringStrip({
         <Radio />
         {over ? "Back to the final position" : "Back to live"}
         {own > 0 ? (
-          <span className="font-normal text-accent-fg/70">· clears your {movesText(own)}</span>
+          <span className="font-normal text-accent">· clears your {movesText(own)}</span>
         ) : null}
-        <span className="ml-auto rounded-[4px] border border-accent/35 px-1.5 text-2xs font-medium">
+        <span className="ml-auto rounded-[4px] border border-accent-line px-1.5 text-2xs font-medium">
           {BACK_TO_LIVE_KEY}
         </span>
       </Button>

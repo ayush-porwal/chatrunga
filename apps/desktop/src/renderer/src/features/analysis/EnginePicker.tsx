@@ -116,7 +116,7 @@ export function EnginePicker({
         aria-activedescendant={open ? optionId(highlightedIndex) : undefined}
         disabled={!selected}
         className={cn(
-          "flex w-full min-w-0 items-center gap-2 border border-line-strong bg-surface-sunken text-left outline-none transition-colors duration-micro hover:border-accent focus-visible:ring-2 focus-visible:ring-accent/70 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line-strong",
+          "flex w-full min-w-0 items-center gap-2 border border-line-strong bg-surface-sunken text-left outline-none transition-colors duration-micro hover:border-accent focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line-strong",
           TRIGGER_SIZES[size],
           open && "border-accent"
         )}

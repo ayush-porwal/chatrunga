@@ -63,6 +63,7 @@ import {
   previewAttributes,
   previewLastMove,
   previewShapes,
+  previewSquare,
   unpinBoardPreview,
   useShownBoardPreview
 } from "../game-review/board-preview";
@@ -239,12 +240,14 @@ export function BoardView() {
     const timer = window.setTimeout(() => setFlash(null), FLASH_MS);
     return () => window.clearTimeout(timer);
   }, [flash]);
-  // Custom square classes: puzzle right/wrong flashes.
+  // Custom square classes: puzzle right/wrong flashes, and the ring on a square the coach names.
+  const ringedSquare = previewSquare(preview);
   const customHighlights = useMemo(() => {
     const custom = new Map<Key, string>();
     if (flash) for (const square of flash.squares) custom.set(square, `cg-flash-${flash.kind}`);
+    if (ringedSquare) custom.set(ringedSquare, "cg-square-ref");
     return custom;
-  }, [flash]);
+  }, [flash, ringedSquare]);
 
   const restoreGroundToCurrentPosition = useCallback(() => {
     const ground = groundRef.current;

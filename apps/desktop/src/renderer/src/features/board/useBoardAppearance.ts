@@ -10,6 +10,7 @@ import {
 import { useSettingsQuery } from "../../queries/api";
 import { usePieceSet } from "@/styles/generated-piece-themes";
 import { cn } from "@/lib/utils";
+import { useBoardHighlights, type BoardHighlightVariables } from "./board-highlights";
 
 /** 8×8 checkerboard as a CSS background (use with `background-size: 25% 25%`). */
 export function boardSquareGradient(light: string, dark: string): string {
@@ -48,13 +49,21 @@ export function useBoardAppearance(): {
 
 export type BoardSquareColors = { light: string; dark: string };
 
+const HIGHLIGHT_VARIABLES: ReadonlyArray<keyof BoardHighlightVariables> = [
+  "--cg-last-move",
+  "--cg-selected",
+  "--cg-premove",
+  "--cg-selected-soft"
+];
+
 /**
  * Paints the squares of the Chessground board mounted in `elementRef`.
  *
  * Chessground creates `<cg-board>` itself and its board skin is unlayered CSS, which beats
  * Tailwind's layered utilities — so the colours go inline on `<cg-board>` and are re-applied
  * whenever Chessground rebuilds its DOM. The two colours also go on the mount node as
- * `--cg-sq-light` / `--cg-sq-dark` for coordinates (board.css).
+ * `--cg-sq-light` / `--cg-sq-dark` for coordinates, with the highlight tints worked out for them
+ * (`--cg-last-move`, `--cg-selected`, …; board-highlights.ts), all read by board.css.
  */
 export function useCgBoardBackground(
   elementRef: RefObject<HTMLElement | null>,
@@ -63,12 +72,24 @@ export function useCgBoardBackground(
 ): void {
   const light = colors?.light;
   const dark = colors?.dark;
+  const highlights = useBoardHighlights(colors ?? null);
   useEffect(() => {
     const element = elementRef.current;
     if (!element || !light || !dark) return;
     element.style.setProperty("--cg-sq-light", light);
     element.style.setProperty("--cg-sq-dark", dark);
   }, [elementRef, light, dark]);
+
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!element) return;
+    // None yet (custom squares while the rule loads): board.css's default tints, not the last board's.
+    for (const name of HIGHLIGHT_VARIABLES) {
+      const value = highlights?.[name];
+      if (value) element.style.setProperty(name, value);
+      else element.style.removeProperty(name);
+    }
+  }, [elementRef, highlights]);
 
   useEffect(() => {
     const element = elementRef.current;

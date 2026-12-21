@@ -219,8 +219,8 @@ function SizePill({ bytes }: { bytes: number }) {
 
 function ReadyStatus() {
   return (
-    <span role="status" className="inline-flex items-center gap-[5px] text-accent-fg">
-      <Check className="onb-pop size-[14px] text-accent" aria-hidden />
+    <span role="status" className="inline-flex items-center gap-[5px] text-success">
+      <Check className="onb-pop size-[14px] text-success" aria-hidden />
       Ready
     </span>
   );

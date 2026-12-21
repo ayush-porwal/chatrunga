@@ -468,7 +468,7 @@ function ChipAutocomplete({
 
   return (
     <div className="grid gap-2">
-      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-sunken px-2 py-1 transition-[border-color,box-shadow] focus-within:border-accent/60 focus-within:ring-[3px] focus-within:ring-accent/15">
+      <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-line bg-surface-sunken px-2 py-1 transition-[border-color,box-shadow] focus-within:border-accent-line focus-within:ring-[3px] focus-within:ring-accent-soft">
         {selected.map((item) => (
           <Badge
             key={item}

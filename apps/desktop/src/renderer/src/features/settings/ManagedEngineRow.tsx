@@ -343,15 +343,15 @@ function BusyProgress({ downloading, percent }: { downloading: boolean; percent:
   return (
     <span
       aria-hidden="true"
-      className="absolute inset-x-0 bottom-0 h-0.5 animate-fade-in overflow-hidden bg-accent/10"
+      className="absolute inset-x-0 bottom-0 h-0.5 animate-fade-in overflow-hidden bg-accent-soft"
     >
       {downloading ? (
         <span
-          className="block h-full origin-left bg-accent transition-transform duration-standard ease-standard"
+          className="block h-full origin-left bg-accent-solid transition-transform duration-standard ease-standard"
           style={{ transform: `scaleX(${percent / 100})` }}
         />
       ) : (
-        <span className="block h-full w-1/3 animate-indeterminate bg-accent/70" />
+        <span className="block h-full w-1/3 animate-indeterminate bg-accent-solid" />
       )}
     </span>
   );
@@ -384,9 +384,9 @@ function InstallCommand({
 
 const statusBadges: Record<
   EngineAssetStatus["state"] | "manual",
-  { tone: "neutral" | "accent" | "info"; label: string }
+  { tone: "neutral" | "accent" | "success" | "info"; label: string }
 > = {
-  installed: { tone: "accent", label: "Installed" },
+  installed: { tone: "success", label: "Installed" },
   custom: { tone: "info", label: "Custom" },
   missing: { tone: "neutral", label: "Not installed" },
   manual: { tone: "neutral", label: "Manual install" }

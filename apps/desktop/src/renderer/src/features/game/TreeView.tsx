@@ -281,7 +281,7 @@ export function TreeView({
             <button
               type="button"
               aria-pressed={folds.showAll}
-              className="shrink-0 cursor-pointer rounded-sm text-2xs whitespace-nowrap text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+              className="shrink-0 cursor-pointer rounded-sm text-2xs whitespace-nowrap text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
               onClick={() => setAllFolds(!folds.showAll)}
             >
               {folds.showAll ? "Hide all lines" : "Show all lines"}
@@ -374,12 +374,14 @@ function OpeningRow({ opening, gridClassName }: { opening: GameOpening; gridClas
   return (
     <div className={cn("grid", gridClassName)}>
       <p
-        className="col-[2/-1] mb-1.5 flex min-w-0 items-center gap-2 rounded-md bg-mark-book/10 px-2.5 py-1.5 text-[0.8125rem] leading-[1.3] text-fg-secondary"
+        className="col-[2/-1] mb-1.5 flex min-w-0 items-center gap-2 rounded-md bg-mark-neutral/30 px-2.5 py-1.5 text-[0.8125rem] leading-[1.3] text-fg-secondary"
         aria-label={`${opening.eco} ${opening.name}: book ends`}
       >
         <MoveMarkDisc annotation="book" decorative />
         <span className="min-w-0 truncate" title={`${opening.eco} ${opening.name}`}>
-          <b className="mr-1 font-mono text-xs font-semibold text-mark-book-text">{opening.eco}</b>
+          <b className="mr-1 font-mono text-xs font-semibold text-mark-neutral-text">
+            {opening.eco}
+          </b>
           {opening.name}
         </span>
         <span className="ml-auto shrink-0 font-mono text-[0.6875rem] whitespace-nowrap text-fg-subtle">
@@ -439,7 +441,7 @@ function BookPageChip({
       type="button"
       title={title}
       aria-label={`Show ${text} of the book`}
-      className="mr-1.5 inline-flex h-4.5 cursor-pointer items-center rounded-full border border-line px-1.5 align-[1px] font-mono text-2xs text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:border-line-strong hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+      className="mr-1.5 inline-flex h-4.5 cursor-pointer items-center rounded-full border border-line px-1.5 align-[1px] font-mono text-2xs text-fg-subtle outline-none transition-colors duration-micro ease-standard hover:border-line-strong hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
       onClick={() => links.onOpen(nodeId, page)}
     >
       {text}
@@ -520,7 +522,7 @@ const MoveCell = memo(function MoveCell({
         aria-label={node.san ?? "–"}
         className={cn(
           "flex h-8 w-full min-w-0 items-center gap-[0.4375rem] rounded-[0.3125rem] px-1.5 text-left text-[0.90625rem] font-medium tracking-[0.01em] outline-none",
-          "focus-visible:ring-2 focus-visible:ring-accent/50",
+          "focus-visible:ring-2 focus-visible:ring-accent",
           moveTextClass(annotation, selected, tone),
           actions ? "pr-8" : null
         )}
@@ -687,7 +689,7 @@ function MoveCellMark({
           aria-controls={lineUnfolded ? lineId : undefined}
           aria-label={`${annotationLabel(annotation)}: ${lineUnfolded ? "hide" : "show"} the best line`}
           title={`${annotationLabel(annotation)} · ${lineUnfolded ? "hide" : "show"} the best line`}
-          className="pointer-events-auto flex cursor-pointer rounded-full outline-none transition-transform duration-micro ease-standard hover:scale-110 focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="pointer-events-auto flex cursor-pointer rounded-full outline-none transition-transform duration-micro ease-standard hover:scale-110 focus-visible:ring-2 focus-visible:ring-accent"
           onMouseDown={keepFocusOnPress}
           onClick={() => onToggleLine?.(nodeId)}
         >

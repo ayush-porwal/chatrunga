@@ -107,7 +107,7 @@ export function PredictionPlot({
         onFocus={() => setActive((current) => current ?? markedIndex)}
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
-        className="h-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        className="h-full rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         {chart ? (
           <PlotSvg

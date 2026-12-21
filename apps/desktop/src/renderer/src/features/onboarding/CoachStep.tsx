@@ -76,7 +76,7 @@ export function CoachStep({
               <span className="sr-only">(opens openrouter.ai in your browser)</span>
             </a>
           </div>
-          <div className="flex h-[50px] items-center gap-[8px] rounded-[10px] border border-line-strong bg-surface-sunken px-[12px] text-fg-subtle transition-[border-color,box-shadow] duration-[180ms] focus-within:border-accent-strong focus-within:text-fg focus-within:shadow-[0_0_0_3px_rgb(143_182_111/0.15)]">
+          <div className="flex h-[50px] items-center gap-[8px] rounded-[10px] border border-line-strong bg-surface-sunken px-[12px] text-fg-subtle transition-[border-color,box-shadow] duration-[180ms] focus-within:border-accent focus-within:text-fg focus-within:shadow-[0_0_0_3px_var(--color-accent-soft)]">
             <KeyRound className="size-[16px] shrink-0 text-fg-subtle" aria-hidden />
             <input
               id="onboarding-openrouter-key"

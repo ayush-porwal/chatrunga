@@ -328,7 +328,7 @@ function PuzzleSource({
           href={puzzle.gameUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex w-fit items-center gap-1.5 rounded text-xs text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent/50"
+          className="inline-flex w-fit items-center gap-1.5 rounded text-xs text-fg-muted outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ExternalLink className="size-3.5" aria-hidden="true" />
           Source game

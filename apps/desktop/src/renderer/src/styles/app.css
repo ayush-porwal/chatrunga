@@ -1,4 +1,14 @@
 @import "tailwindcss";
+/*
+ * Colour tokens and themes, generated from packages/tokens/tokens.json — the one source the app, the
+ * marketing site and the Doop canvas share; never declare a colour token here. Ashwamat Dark is the
+ * default; `data-theme="<id>"` on <html> switches theme (themes.json lists them). The file also
+ * carries the glass chrome overrides for `html.glass [data-chrome]`.
+ * `bg-canvas`, `bg-surface`, `border-line`, `text-fg-muted`, `text-accent`, `bg-accent-solid`, ...
+ * Tinted states use the `-soft`, `-line` and `-solid` steps, never an opacity modifier on a coloured
+ * token (`bg-accent-soft`, not `bg-accent/15`). See design/colour-system.md for which token to use.
+ */
+@import "@chaturanga/tokens/theme.css";
 
 /*
  * `glass:` — applies while the window is translucent (macOS vibrancy; `html.glass`, set from
@@ -16,83 +26,9 @@
 }
 
 /*
- * Design tokens (dark theme only). Every colour used by the renderer should come from
- * this block: `bg-canvas`, `bg-surface`, `border-line`, `text-fg-muted`, `text-accent`, ...
- * Opacity modifiers work on all of them (`bg-accent/15`, `border-danger/30`).
- * See the UI style guide for when to use which token.
+ * Type and elevation tokens. The colour tokens come from @chaturanga/tokens (imported above).
  */
 @theme {
-  /* Surfaces — darkest to lightest. */
-  --color-chrome: #1b1c1f; /* window chrome: the titlebar and the sidebar share it */
-  /* Glass window chrome: the same colour as a smoke tint over the macOS sidebar material. */
-  --color-chrome-glass: rgb(27 28 31 / 0.94);
-  --color-canvas: #111315; /* the inset content panel every view sits in (page background) */
-  --color-surface-sunken: #141619; /* inputs, wells, code blocks, scroll lists inside a card */
-  --color-surface: #181a1d; /* cards, panels, list rows */
-  --color-surface-raised: #1e2125; /* modals, popovers, menus, tooltips */
-  --color-control: #25282d; /* neutral filled control (default button, selected-neutral) */
-  --color-control-hover: #2d3238; /* hover state of neutral filled controls */
-
-  /* Lines. */
-  --color-line-subtle: #23262a; /* dividers inside a card, table rows */
-  --color-line: #2d3238; /* default border for cards, inputs, buttons */
-  --color-line-strong: #3a3f45; /* emphasised border, variation rails, dashed empties */
-
-  /* Text. */
-  --color-fg: #f4f1ea; /* primary text, headings, values */
-  --color-fg-secondary: #d8dbe0; /* body text inside panels, list-row titles */
-  --color-fg-muted: #a9adb4; /* descriptions, secondary metadata */
-  --color-fg-subtle: #7d838d; /* captions, eyebrows, placeholders, disabled */
-
-  /* Brand accent (green). */
-  --color-accent: #8fb66f; /* focus rings, selected borders, chart lines, accent icons/text */
-  --color-accent-strong: #5a7d42; /* solid accent fill (selected move) */
-  --color-accent-soft: #263527; /* tinted accent background (primary button, selected tile) */
-  --color-accent-fg: #d7e8c5; /* text/icons placed on accent-soft */
-
-  /* Status. */
-  --color-info: #60a5fa;
-  --color-info-soft: #1f2731;
-  --color-warn: #d8ad5a;
-  --color-warn-soft: #2b2418;
-  --color-caution: #f0a868; /* between warn and danger */
-  --color-danger: #ff9a8d;
-  --color-danger-soft: #3a201d;
-
-  /* Review marks (Lichess's glyph palette): the board badge's circle, the move list's and review
-     headers' chips (white text), the graph's dots and the summary counts. `mark-fg` is the glyph
-     or text drawn on a mark's fill. Book (opening theory) has a lighter tone for its SAN text,
-     `mark-book-text`, as its fill is too dark to read as text. */
-  --color-mark-book: #a88865;
-  --color-mark-book-text: #c9a27e;
-  --color-mark-brilliant: #168226;
-  --color-mark-great: #22ac38;
-  --color-mark-excellent: #5fae4b;
-  --color-mark-good: #22ac38;
-  --color-mark-inaccuracy: #56b4e9;
-  --color-mark-mistake: #e69f00;
-  --color-mark-blunder: #df5353;
-  --color-mark-miss: #df5353;
-  --color-mark-fg: #fff;
-
-  /* Squares the AI commentary names ("the pawn on e6"): warm sand, beside the accent green of its
-     moves; resting on one paints the square on the board in the same tone (board.css). */
-  --color-square-ref: #dcc28e;
-
-  /* Chess piece swatches (side-to-move dots, player badges). */
-  --color-piece-white: #efe7d2;
-  --color-piece-black: #2b3036;
-
-  /* The eval bar's fills, as chess.com draws them: White's share in white over Black's warm dark
-     grey. The review charts use the same two. */
-  --color-eval-white: #fff;
-  --color-eval-black: #403d39;
-
-  /* Side boxes (the board's clocks): a light box for White and a dark one for Black. */
-  --color-side-white: #e9e4d8;
-  --color-side-white-fg: #15171a;
-  --color-side-black: #0c0d0f;
-
   /* 11px caption size — the only addition to Tailwind's type scale. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -395,25 +331,15 @@ body {
   }
 
   /*
-   * Glass chrome regions (titlebar, sidebar — `data-chrome`): neutral fills and lines become
-   * translucent white so hover/selected states read as "lit glass" instead of grey slabs, and the
-   * quieter text steps brighten a little to hold contrast over a blurred, possibly bright desktop.
-   * Tokens only: every component inside picks these up without glass-specific classes.
+   * Glass chrome regions (titlebar, sidebar — `data-chrome`): neutral fills and lines become the
+   * text colour at a low alpha, so hover/selected states read as "lit glass" instead of grey slabs.
+   * Tokens only: every component inside picks these up without glass-specific classes. The
+   * overrides are generated per theme into @chaturanga/tokens/theme.css.
    */
-  html.glass [data-chrome] {
-    --color-control: rgb(255 255 255 / 0.09);
-    --color-control-hover: rgb(255 255 255 / 0.13);
-    --color-line-subtle: rgb(255 255 255 / 0.07);
-    --color-line: rgb(255 255 255 / 0.1);
-    --color-line-strong: rgb(255 255 255 / 0.16);
-    --color-danger-soft: rgb(255 154 141 / 0.14);
-    --color-fg-muted: #bcc0c7;
-    --color-fg-subtle: #8f959e;
-  }
 }
 
 ::selection {
-  background-color: rgb(143 182 111 / 0.35);
+  background-color: color-mix(in srgb, var(--color-accent-solid) 35%, transparent);
 }
 
 @layer components {
@@ -743,8 +669,9 @@ html[data-view-transition="fade"]::view-transition-new(app-content) {
     animation: ui-fade-in 500ms ease backwards;
   }
 
+  /* The last move: the tint worked out for the user's squares (Stage sets --cg-last-move). */
   .onb-highlight {
-    background: rgb(155 199 0 / 0.38);
+    background: var(--cg-last-move);
     animation: ui-fade-in 400ms ease both;
   }
 
@@ -752,8 +679,8 @@ html[data-view-transition="fade"]::view-transition-new(app-content) {
   .onb-mate {
     background: radial-gradient(
       circle,
-      rgb(240 96 77 / 0.75),
-      rgb(240 96 77 / 0.25) 60%,
+      color-mix(in srgb, var(--color-board-check) 75%, transparent),
+      color-mix(in srgb, var(--color-board-check) 25%, transparent) 60%,
       transparent 72%
     );
     animation: onb-mate-in 500ms ease both;

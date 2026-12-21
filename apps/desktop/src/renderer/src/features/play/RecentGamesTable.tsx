@@ -404,7 +404,7 @@ function GameRow({
         type="button"
         onClick={() => onOpen(game.id)}
         aria-label={`${white} vs ${black}`}
-        className="grid min-w-0 content-center gap-1 text-left text-[0.84375rem] outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent/50"
+        className="grid min-w-0 content-center gap-1 text-left text-[0.84375rem] outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
       >
         {player("white", white)}
         {player("black", black)}
@@ -431,7 +431,7 @@ function GameRow({
           <IconButton
             label={saved ? `Open review · ${reviewSummary(saved)}` : "Open review"}
             icon={<ChessboardIcon />}
-            className="bg-accent/10 text-accent hover:bg-accent/20 hover:text-accent"
+            className="bg-accent-soft text-accent hover:bg-accent-soft-hover hover:text-accent"
             onClick={() => onReview(game.id)}
           />
         ) : (
@@ -440,12 +440,12 @@ function GameRow({
             icon={
               <>
                 <EmptyBoardIcon />
-                <span className="absolute -bottom-1.25 -right-1.25 grid size-4 place-items-center rounded-full bg-control-hover text-fg-secondary ring-2 ring-canvas transition-colors duration-micro group-hover/row:ring-control group-hover/review:bg-accent-strong group-hover/review:text-white group-focus-within/row:ring-control [&>svg]:size-2.5! [&>svg]:stroke-3">
+                <span className="absolute -bottom-1.25 -right-1.25 grid size-4 place-items-center rounded-full bg-control-hover text-fg-secondary ring-2 ring-canvas transition-colors duration-micro group-hover/row:ring-control group-hover/review:bg-accent-solid group-hover/review:text-solid-fg group-focus-within/row:ring-control [&>svg]:size-2.5! [&>svg]:stroke-3">
                   <Plus />
                 </span>
               </>
             }
-            className="group/review relative text-fg-subtle inset-ring inset-ring-line hover:bg-accent/8 hover:text-accent hover:inset-ring-accent/40"
+            className="group/review relative text-fg-subtle inset-ring inset-ring-line hover:bg-accent-soft hover:text-accent hover:inset-ring-accent-line"
             onClick={() => onReview(game.id)}
           />
         )}

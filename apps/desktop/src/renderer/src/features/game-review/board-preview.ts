@@ -24,7 +24,7 @@ export type BoardPreview =
    * `label` is the move as the text wrote it ("35. Ra5").
    */
   | { kind: "played"; fen: string; uci: string; fenBefore: string; label: string }
-  /** A square: the position the text is about, with a circle on the square. */
+  /** A square: the position the text is about, with a ring on the square. */
   | { kind: "square"; fen: string; square: Square }
   /** Files ("the open d-file", "the a- and b-files"): the position, with an arrow along each. */
   | { kind: "file"; fen: string; files: readonly BoardFile[] };
@@ -37,6 +37,11 @@ export function previewLastMove(preview: BoardPreview | null): [Square, Square] 
   if (preview?.kind !== "played") return null;
   const move = uciSquares(preview.uci);
   return move ? [move[0], move[1]] : null;
+}
+
+/** The square a preview rings (a square preview only; BoardView's `cg-square-ref` highlight). */
+export function previewSquare(preview: BoardPreview | null): Square | null {
+  return preview?.kind === "square" ? preview.square : null;
 }
 
 /**
@@ -88,10 +93,11 @@ function pointsAtPin(hovered: BoardPreview, pinned: BoardPreview): boolean {
 
 /**
  * What the board draws on the previewed position: the move's arrow (none for a move that isn't
- * one), Chessground's circle on a square, or an arrow along each file, from rank 1 to rank 8.
+ * one), or an arrow along each file, from rank 1 to rank 8. A square is no shape: the board rings
+ * it (BoardView's `cg-square-ref` highlight, board.css).
  */
 export function previewShapes(preview: BoardPreview): DrawShape[] {
-  if (preview.kind === "square") return [{ orig: preview.square, brush: "green" }];
+  if (preview.kind === "square") return [];
   if (preview.kind === "file")
     return preview.files.map((file) => ({ orig: `${file}1`, dest: `${file}8`, brush: "green" }));
   const move = uciSquares(preview.uci);

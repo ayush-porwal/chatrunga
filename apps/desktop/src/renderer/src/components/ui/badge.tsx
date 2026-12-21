@@ -13,10 +13,11 @@ const badgeVariants = cva(
     variants: {
       tone: {
         neutral: "border border-line text-fg-muted",
-        accent: "bg-accent/15 text-accent-fg",
-        info: "bg-info/15 text-info",
-        warn: "bg-warn/15 text-warn",
-        danger: "bg-danger/15 text-danger"
+        accent: "bg-accent-soft text-accent-fg",
+        success: "bg-success-soft text-success",
+        info: "bg-info-soft text-info",
+        warn: "bg-warn-soft text-warn",
+        danger: "bg-danger-soft text-danger"
       },
       size: {
         sm: "h-5 px-1.5 text-2xs",
@@ -60,7 +61,7 @@ function Badge({
       {onRemove ? (
         <button
           type="button"
-          className="grid size-4 place-items-center rounded-full opacity-70 outline-none transition-[opacity,background-color] hover:bg-white/10 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/70"
+          className="grid size-4 place-items-center rounded-full opacity-70 outline-none transition-[opacity,background-color] hover:bg-white/10 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-accent"
           onClick={onRemove}
           aria-label={removeLabel ?? "Remove"}
         >
@@ -86,9 +87,9 @@ function ChipButton({
       type="button"
       aria-pressed={selected}
       className={cn(
-        "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-micro ease-standard focus-visible:ring-2 focus-visible:ring-accent/70 active:scale-[0.96] disabled:opacity-50 motion-reduce:active:scale-100 [&_svg]:size-3.5",
+        "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium outline-none transition-[color,background-color,border-color,box-shadow,scale] duration-micro ease-standard focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.96] disabled:opacity-50 motion-reduce:active:scale-100 [&_svg]:size-3.5",
         selected
-          ? "border-accent/45 bg-accent-soft text-accent-fg"
+          ? "border-accent-line bg-accent-soft text-accent-fg"
           : "border-line text-fg-muted hover:bg-control hover:text-fg",
         className
       )}

@@ -147,6 +147,7 @@
   },
   "devDependencies": {
     "@chaturanga/shared": "workspace:*",
+    "@chaturanga/tokens": "workspace:*",
     "@lichess-org/chessground": "^10.1.1",
     "@playwright/test": "1.63.0",
     "@radix-ui/react-separator": "^1.1.8",

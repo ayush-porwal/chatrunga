@@ -26,9 +26,9 @@ export function YouTile({ color }: { color: Color | "random" }) {
         className={cn(
           "play-tile-dot",
           color === "white"
-            ? "bg-piece-white"
+            ? "bg-side-white"
             : color === "black"
-              ? "bg-piece-black"
+              ? "bg-side-black"
               : "play-tile-dot-split"
         )}
         aria-hidden="true"
@@ -85,7 +85,7 @@ export function OpponentTile({
       {kind === "engine" ? <EngineAvatar engine={engine} size="fill" /> : icon}
       {side ? (
         <i
-          className={cn("play-tile-dot", side === "white" ? "bg-piece-white" : "bg-piece-black")}
+          className={cn("play-tile-dot", side === "white" ? "bg-side-white" : "bg-side-black")}
           aria-hidden="true"
         />
       ) : null}
@@ -296,7 +296,7 @@ export function LiveGameNote() {
   return (
     <div
       role="status"
-      className="flex min-h-8.5 items-center gap-2.5 rounded-lg border border-info/20 bg-info-soft px-3 py-1.5"
+      className="flex min-h-8.5 items-center gap-2.5 rounded-lg border border-info-line bg-info-soft px-3 py-1.5"
     >
       <Info className="size-4 shrink-0 text-info" aria-hidden="true" />
       <span className="grid min-w-0 flex-1 leading-[1.3]">
@@ -322,4 +322,4 @@ export const playSegClass =
 
 /** The accent variant (the Lichess AI's level). */
 export const playSegAccentClass =
-  "[&>span]:bg-accent-soft [&>span]:shadow-[inset_0_0_0_1px_rgb(143_182_111/0.35)] [&_[aria-checked=true]]:text-accent-fg";
+  "[&>span]:bg-accent-soft [&>span]:shadow-[inset_0_0_0_1px_var(--color-accent-line)] [&_[aria-checked=true]]:text-accent-fg";

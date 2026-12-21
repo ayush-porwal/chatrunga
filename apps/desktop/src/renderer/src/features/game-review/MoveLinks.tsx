@@ -66,7 +66,7 @@ export function MoveLink({
         // prose never shifts on hover.
         "-mx-[2px] cursor-pointer rounded-[3px] px-[2px] text-accent underline decoration-transparent decoration-1 underline-offset-[3px] outline-none",
         "transition-[background-color,text-decoration-color,color] duration-micro ease-standard",
-        "hover:bg-accent/12 hover:decoration-current aria-pressed:bg-accent/12 aria-pressed:decoration-current focus-visible:bg-accent/12 focus-visible:decoration-current focus-visible:ring-2 focus-visible:ring-accent/50",
+        "hover:bg-accent-soft hover:decoration-current aria-pressed:bg-accent-soft aria-pressed:decoration-current focus-visible:bg-accent-soft focus-visible:decoration-current focus-visible:ring-2 focus-visible:ring-accent",
         className
       )}
     >

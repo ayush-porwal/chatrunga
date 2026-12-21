@@ -8,7 +8,7 @@
 // box for White and a dark one for Black, and no clocks for a game without them. How to run them:
 // playwright.config.ts.
 import type { Page } from "@playwright/test";
-import { closeApp, expect, importPgnFile, sidebar, skipWelcome, test } from "./app";
+import { closeApp, expect, importPgnFile, sidebar, skipWelcome, test, tokenColour } from "./app";
 import { RUY_LOPEZ_PGN, writePgn } from "./fixtures";
 
 const CLOCKED_PGN = `[Event "Clocks e2e"]
@@ -302,8 +302,14 @@ test("the review board shows each side's clock at the move from [%clk], and none
   await expect(clock(page, "Black")).toHaveText("02:50");
 
   // White is to move: its clock is lit (the light side box), Black's stays a sunken box.
-  await expect(clock(page, "White")).toHaveCSS("background-color", "rgb(233, 228, 216)");
-  await expect(clock(page, "Black")).toHaveCSS("background-color", "rgb(20, 22, 25)");
+  await expect(clock(page, "White")).toHaveCSS(
+    "background-color",
+    await tokenColour(page, "side-white")
+  );
+  await expect(clock(page, "Black")).toHaveCSS(
+    "background-color",
+    await tokenColour(page, "surface-sunken")
+  );
 
   // A game whose moves record no clock shows no clocks at all.
   await importPgnFile(app, page, writePgn(profile, "plain.pgn", RUY_LOPEZ_PGN));
