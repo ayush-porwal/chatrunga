@@ -1,0 +1,85 @@
+/* Coach chat: one component used in the Home banner and docked beside a board. */
+.chat{--face:40px;position:relative;display:flex;flex-direction:column;min-height:0;color:var(--color-fg)}
+.chat button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.chat :focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.chat-top{display:flex;align-items:flex-start;gap:12px}
+.chat-top h1{flex:1;font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.02em}
+.chat-top .title{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.chat-top .title b{font-weight:600;font-size:15px}
+.chat-top .title small{display:block;color:var(--color-fg-subtle);font-size:12px;line-height:16px}
+.icon-btn{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;color:var(--color-fg-muted)}
+.icon-btn:hover{background:var(--color-control-hover);color:var(--color-fg)}
+.chat svg{flex:none}
+.thread{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:18px;padding:16px 2px 14px;scrollbar-width:thin;-webkit-mask:linear-gradient(transparent,#000 18px);mask:linear-gradient(transparent,#000 18px)}
+.thread>:first-child{margin-top:auto}
+.msg{display:grid;grid-template-columns:var(--face) 1fr;gap:12px;align-items:start}
+.msg .name{font-size:13px;line-height:18px;font-weight:500;color:var(--color-fg-muted);margin-bottom:2px}
+.msg .text{font-size:15px;line-height:22px;max-width:62ch}
+/* moves in the coach's text are notation, not buttons: mono type, no chip */
+.msg .text .mv{font-family:var(--font-mono,"Geist Mono",monospace);font-size:14px;font-weight:500;color:var(--color-fg);white-space:nowrap}
+.msg .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+/* scoped to the chat: screens have .acts rows of their own */
+.chat .acts button{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--color-line);background:color-mix(in oklch,var(--color-surface) 80%,transparent);font-size:13px}
+.chat .acts button:hover{border-color:var(--color-fg-subtle)}
+.chat .acts button:active{background:var(--color-control-hover)}
+.icon-btn:active{background:var(--color-control)}
+.pop button:active{background:var(--color-control)}
+/* screen-reader lines: the finished reply, "Thinking…" */
+.chat-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* "… isn't in the prototype yet", on the lab page where there is no shell toast */
+.chat-note{margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--color-surface-raised);border:1px solid var(--color-line);font-size:13px;line-height:18px;color:var(--color-fg-secondary,var(--color-fg))}
+.chat-note[hidden]{display:none}
+/* waiting for the reply: the coach dots (patterns.js) and what the coach is looking at */
+.coach-wait{display:inline-flex;align-items:center;gap:8px;height:22px;font-size:13px;color:var(--color-fg-muted)}
+.mine{align-self:flex-end;max-width:min(80%,420px);display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.mine .text{padding:8px 12px;border-radius:14px 14px 4px 14px;background:var(--color-surface-raised);border:1px solid var(--color-line-subtle);font-size:15px;line-height:22px}
+.composer{border:1px solid var(--color-line);border-radius:14px;background:color-mix(in oklch,var(--color-surface) 92%,transparent);padding:8px 8px 8px 14px;display:flex;flex-direction:column;gap:8px;transition:border-color var(--dur-base,160ms) var(--ease-out,ease-out)}
+.composer:focus-within{border-color:var(--color-fg-subtle)}
+.composer textarea{width:100%;resize:none;background:none;border:0;outline:0;color:var(--color-fg);font:15px/22px Geist,system-ui,sans-serif;max-height:110px;padding-top:4px}
+.composer textarea::placeholder{color:var(--color-fg-subtle)}
+.composer .bar{display:flex;align-items:center;gap:6px;margin-left:-6px}
+.composer .bar .grow{flex:1}
+.send{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--color-accent-solid);color:var(--color-solid-fg)}
+.send:not(:disabled):hover,.send:not(:disabled):active{background:var(--color-accent-solid-hover)}
+/* an accent fill takes the two-tone ring, inside its edge */
+.chat .send:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--color-fg),inset 0 0 0 4px var(--color-canvas)}
+.send:disabled{background:var(--color-surface-raised);color:var(--color-fg-subtle);cursor:default}
+.hint{font-size:12px;line-height:16px;color:var(--color-fg-subtle);margin-top:8px}
+.atts{display:flex;flex-direction:column;gap:8px;margin:0 -2px 0 -8px}
+.att{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px;padding:8px;border-radius:10px;background:var(--color-surface-raised);border:1px solid var(--color-line-subtle)}
+.att .thumb{width:56px;height:56px;border-radius:6px;object-fit:cover;flex:none}
+.att .thumb.ph{display:grid;place-items:center;background:var(--color-canvas);color:var(--color-fg-muted)}
+.att .meta{min-width:0;display:flex;flex-direction:column;font-size:13px;line-height:18px;padding-top:1px}
+.att .meta b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att .meta>span{font-size:12px;line-height:16px;color:var(--color-fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att .tools{display:flex;gap:2px;margin:-2px -2px 0 0}
+.att .tools .icon-btn{width:28px;height:28px;border-radius:7px}
+.att.pos{row-gap:6px}
+.att.pos>.mini{grid-row:1/3}
+.stm{grid-column:2/4;display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:var(--color-fg-muted);white-space:nowrap}
+.stm .seg{display:inline-flex;padding:2px;border-radius:8px;background:var(--color-canvas);border:1px solid var(--color-line-subtle)}
+.stm .seg button{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--color-fg-subtle)}
+.stm .seg button:hover{color:var(--color-fg)}
+.stm .seg [aria-checked=true]{background:var(--color-control-hover);color:var(--color-fg);font-weight:500;box-shadow:inset 0 0 0 1px var(--color-selected-line)}
+.stm .sd{width:8px;height:8px;border-radius:50%;flex:none}
+.stm .sd.w{background:var(--color-side-white);box-shadow:inset 0 0 0 1px var(--color-fg-subtle)}.stm .sd.b{background:var(--color-side-black);box-shadow:inset 0 0 0 1px var(--color-fg-subtle)}
+.reading{display:inline-flex;align-items:center;gap:6px}
+.reading::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid var(--color-line);border-top-color:var(--color-accent-solid);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+.mini{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:4px;overflow:hidden;flex:none}
+.mini i{background:var(--color-board-light);background-size:1200% 100%;background-repeat:no-repeat}
+.mini i.d{background-color:var(--color-board-dark)}
+.chat .drop-over{position:absolute;inset:-8px;border:1.5px dashed var(--color-accent-solid);border-radius:14px;background:color-mix(in oklch,var(--color-canvas) 88%,transparent);display:none;place-items:center;color:var(--color-fg);font-size:15px;z-index:3;pointer-events:none}
+.chat.over .drop-over{display:grid}
+.pop{position:absolute;right:0;top:40px;z-index:4;width:260px;padding:6px;border-radius:10px;background:var(--color-surface-raised);border:1px solid var(--color-line);box-shadow:var(--shadow-3)}
+.pop button{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:7px;font-size:13px;line-height:18px}
+.pop button:hover{background:var(--color-control-hover)}
+.pop button span{display:block;color:var(--color-fg-subtle);font-size:12px}
+/* banner placement */
+.banner .chat{z-index:1;height:100%;max-width:min(640px,58%);padding:28px 40px 22px}
+/* docked placement */
+.dock{height:600px;max-width:400px;padding:12px 14px 14px;background:var(--color-surface);border:1px solid var(--color-line-subtle);border-radius:var(--radius-xl)}
+.dock .chat{height:100%;--face:32px}
+.dock .msg{gap:10px}
+.dock .msg .text,.dock .mine .text,.dock .composer textarea{font-size:14px;line-height:20px}
+@media (prefers-reduced-motion:reduce){.reading::before{animation:none}}

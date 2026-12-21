@@ -1,0 +1,193 @@
+/* App shell shared by every screen prototype: tokens, sidebar, the per-column top bar,
+   the coach column, resize handles, buttons and the prototype-controls bar. */
+:root{--color-canvas:oklch(0.17 0.005 277);--color-surface-sunken:oklch(0.17 0.005 277);--color-surface:oklch(0.2 0.006 277);--color-surface-raised:oklch(0.235 0.007 277);--color-chrome:oklch(0.2 0.006 277);--color-control:oklch(0.27 0.008 277);--color-control-hover:oklch(0.3 0.008 277);--color-line-subtle:oklch(0.335 0.009 277);--color-line:oklch(0.395 0.01 277);--color-fg:oklch(0.965 0.004 277);--color-fg-secondary:oklch(0.89 0.006 277);--color-fg-muted:oklch(0.78 0.009 277);--color-fg-subtle:oklch(0.68 0.011 277);--color-solid-fg:oklch(0.17 0.005 277);--color-success:oklch(0.81 0.105 160);--color-success-soft:oklch(0.285 0.05 160);--color-success-line:oklch(0.48 0.1 160);--color-danger:oklch(0.72 0.105 25);--color-danger-soft:oklch(0.285 0.05 25);--color-danger-line:oklch(0.48 0.1 25);--color-warn:oklch(0.88 0.105 80);--color-line-strong:oklch(0.54 0.011 277);--color-accent-solid-hover:oklch(0.73 0.135 277);--color-accent:oklch(0.79 0.103 277);--color-accent-solid:oklch(0.68 0.164 277);--color-accent-soft:oklch(0.285 0.05 277);--color-accent-soft-hover:oklch(0.325 0.062 277);--color-accent-line:oklch(0.48 0.1 277);--color-accent-fg:oklch(0.92 0.037 277);--color-danger-solid:oklch(0.61 0.15 25);--color-side-white:oklch(0.965 0.004 277);--color-side-black:oklch(0.3 0.008 277);--color-side-white-fg:oklch(0.17 0.005 277);--color-side-black-fg:oklch(0.965 0.004 277);--color-board-coord-l:oklch(0.29 0.043 60);--color-board-coord-d:oklch(0.29 0.043 60);--color-on-image:oklch(0.965 0.004 277);--color-on-image-muted:oklch(0.88 0.006 277);--color-on-image-subtle:oklch(0.8 0.009 277);--color-board-light:#f0d9b5;--color-board-dark:#b58863;--color-image-ground:oklch(0.2 0.05 285);--color-image-scrim:oklch(0.16 0.03 285);
+--font-sans:"Geist",sans-serif;--font-mono:"Geist Mono",monospace;--text-2xs:11px;--leading-2xs:16px;--text-xs:12px;--leading-xs:16px;--text-sm:13px;--leading-sm:20px;--text-base:14px;--leading-base:20px;--text-lg:15px;--leading-lg:24px;--font-weight-regular:400;--font-weight-medium:500;--font-weight-semibold:600;
+--radius-xs:2px;--radius-sm:4px;--radius-md:6px;--radius-lg:8px;--radius-xl:12px;--radius-full:9999px;--spacing-4:4px;--spacing-6:6px;--spacing-8:8px;--spacing-12:12px;--spacing-16:16px;--spacing-24:24px;--spacing-row-data:32px}
+*{margin:0;padding:0;box-sizing:border-box}
+/* native controls (scrollbars, selects, checkboxes) follow the theme; theme-bridge.js sets light */
+:root{color-scheme:dark}
+html,body{height:100%;overflow:hidden}
+/* Reflow fallback (1.4.4, 1.4.10): the app needs 960×600. Below that — 200 % or 400 % zoom, or a tiny
+   window — the document scrolls instead of clipping the right-hand side. At 960 px and up nothing
+   scrolls sideways; this scroll exists only as the zoom fallback (the desktop app's window can't get
+   smaller than the minimum). */
+@media (max-width:959.98px),(max-height:599.98px){html,body{overflow:visible}}
+/* Scrollbars: thin, no track, a thumb that still reads at 3:1 against the panels (WCAG 1.4.11), wider on hover.
+   Nothing ever scrolls sideways: every scroll area is vertical only and its content wraps or truncates. */
+*{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
+:root{--scroll-thumb:oklch(0.52 0 0)}
+.sb,.nlist,.thread{overflow-x:hidden}
+:where(p,li,dd,.txt,.cm,.text,.source){overflow-wrap:anywhere}
+body{background:var(--color-canvas);color:var(--color-fg);font-family:var(--font-sans);font-size:var(--text-sm);line-height:var(--leading-sm);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button{all:unset;box-sizing:border-box;cursor:default}
+:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
+/* On an accent fill the accent ring is under 3:1, so filled controls take the two-tone ring drawn inside
+   their edge (fg band against the surface, canvas band against the fill); it can't be clipped by a scroller. */
+.btn.pri:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--color-fg),inset 0 0 0 4px var(--color-canvas)}
+/* Shared state tokens (design audit W1–W6). Selection needs a second channel at 3:1: a 2px bar or border in
+   --color-selected-line (follows the theme's accent). Control edges that are the control's only boundary use
+   --color-line-strong. Board squares and accent-filled controls use the two-tone ring so it holds 3:1 on any fill. */
+:root{--shadow-tint:oklch(0.1 0.02 277);--shadow-1:0 1px 2px color-mix(in oklch,var(--shadow-tint) 40%,transparent);--shadow-2:0 8px 24px -8px color-mix(in oklch,var(--shadow-tint) 55%,transparent);--shadow-3:0 16px 48px -12px color-mix(in oklch,var(--shadow-tint) 60%,transparent);--shadow-4:0 24px 64px color-mix(in oklch,var(--shadow-tint) 55%,transparent);
+  --ease-out:cubic-bezier(.2,0,0,1);--ease-in-out:cubic-bezier(.4,0,.2,1);--ease-linear:linear;--dur-fast:120ms;--dur-base:160ms;--dur-slow:240ms}
+:root{--color-selected-line:var(--color-accent);--ring-two-tone:0 0 0 2px var(--color-canvas),0 0 0 4px var(--color-fg)}
+.grow{flex:1}
+.i{flex:none}
+
+/* shell */
+.app{--sbw:var(--sbw-open,220px);position:relative;width:100%;height:100dvh;min-width:960px;min-height:600px;overflow:hidden;display:grid;grid-template-columns:var(--sbw) minmax(0,1fr) var(--cw,0px);grid-template-rows:40px minmax(0,1fr);background:var(--color-chrome)}
+.app.coach-open{--cw:var(--coachw,380px)}
+.sb{grid-column:1;grid-row:2}
+.mw{grid-column:2;grid-row:2}
+.app.ready{transition:grid-template-columns var(--dur-base) var(--ease-out)}
+.app.col{--sbw:0px}
+.app.col .mw{margin-left:8px}
+.app.col .sb{display:none}
+.mw{min-width:0;min-height:0;display:grid;margin:0 8px 8px 0;background:var(--color-canvas);border:1px solid var(--color-line-subtle);border-radius:var(--radius-lg);overflow:hidden}
+.lights{display:flex;gap:8px;padding-left:14px}
+.lights i{width:12px;height:12px;border-radius:50%;background:var(--color-control)}
+.ib{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-md);color:var(--color-fg-muted)}
+.ib:hover{background:var(--color-control);color:var(--color-fg)}
+.ib:active,.lnk:active,.job:active,.ni:active{background:var(--color-control-hover)}
+.ib.dim{color:var(--color-fg-subtle)}
+.ib:disabled{color:var(--color-fg-subtle);background:none}
+.sb{overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;min-height:0;min-width:0}
+.sbtop{display:flex;align-items:center;justify-content:space-between;height:40px;padding-right:8px;flex:none}
+.brand{display:flex;align-items:center;gap:var(--spacing-8);height:40px;padding:0 8px 0 16px;flex:none}
+.mark{width:20px;height:20px;background:var(--color-fg);-webkit-mask:url(knight-mark.svg) center/contain no-repeat;mask:url(knight-mark.svg) center/contain no-repeat}
+.bn{flex:1;font-size:var(--text-lg);line-height:var(--leading-lg);font-weight:var(--font-weight-semibold);letter-spacing:-0.01em}
+.ng{display:flex;flex-direction:column;gap:2px;padding:0 8px;margin-top:var(--spacing-12)}
+.gl{padding:4px 8px;font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+.ni{text-decoration:none;display:flex;align-items:center;gap:var(--spacing-12);height:32px;padding:0 8px;border-radius:var(--radius-md);color:var(--color-fg-secondary)}
+.ni .i{color:var(--color-fg-muted)}
+.ni:hover,.ni.on{background:var(--color-control);color:var(--color-fg)}
+/* the current screen: the fill plus a 3:1 bar, so it doesn't rest on a 1.2:1 fill alone (W1) */
+.ni.on{box-shadow:inset 2px 0 0 var(--color-selected-line)}
+.ni:hover .i,.ni.on .i{color:var(--color-fg)}
+.ni span{flex:1}
+.ni .n{flex:none;font-family:var(--font-mono);font-size:var(--text-2xs);line-height:var(--leading-2xs);color:var(--color-accent-fg);background:var(--color-accent-soft);padding:0 6px;border-radius:var(--radius-full)}
+.acct{display:flex;align-items:center;gap:var(--spacing-8);height:56px;padding:0 8px 0 16px;flex:none}
+.av2{width:28px;height:28px;flex:none;border-radius:var(--radius-full);display:inline-flex;align-items:center;justify-content:center;background:var(--color-accent-soft);color:var(--color-accent-fg);font-weight:var(--font-weight-semibold)}
+.an{flex:1;display:flex;flex-direction:column;min-width:0}
+.an b{font-weight:var(--font-weight-medium)}
+.an span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+/* Top bar, per column. Window controls sit over the sidebar; the content's own bar (back, forward,
+   the screen's name, background work, coach) starts where the content does, so the back arrow lines
+   up with the content's left edge. With the sidebar folded away the window controls lead the bar. */
+.tb{grid-column:1/4;grid-row:1;display:grid;grid-template-columns:var(--sbw) minmax(0,1fr);align-items:center;-webkit-app-region:drag}
+.app.col .tb{grid-template-columns:auto minmax(0,1fr)}
+.wc{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-right:8px;min-width:0}
+.app.col .wc{justify-content:flex-start;padding-right:4px}
+.app.col .sb-rz{display:none}
+.nav{display:flex;align-items:center;gap:var(--spacing-4);min-width:0;padding:0 8px 0 19px}
+.app.col .nav{padding-left:4px}
+.rg{display:flex;flex-direction:column;gap:var(--spacing-4);margin-top:var(--spacing-12)}
+.place{margin-left:8px;font-size:var(--text-base);line-height:var(--leading-base);font-weight:var(--font-weight-semibold);white-space:nowrap}
+.job{display:inline-flex;align-items:center;gap:var(--spacing-8);height:28px;padding:0 8px;border-radius:var(--radius-md);font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted);white-space:nowrap}
+.job:hover{background:var(--color-control)}
+.dots{display:inline-flex;width:48px;height:8px;align-items:center}
+.dots i{width:4px;height:4px;margin:0 2px;border-radius:50%;background:var(--color-line);animation:dot 1.4s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.1s}.dots i:nth-child(3){animation-delay:.2s}.dots i:nth-child(4){animation-delay:.3s}.dots i:nth-child(5){animation-delay:.4s}.dots i:nth-child(6){animation-delay:.5s}
+@keyframes dot{0%,100%{background:var(--color-line)}40%{background:var(--color-accent)}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none}.dots i:nth-child(-n+3){background:var(--color-accent)}}
+.lnk{display:inline-flex;align-items:center;gap:var(--spacing-4);height:28px;padding:0 8px;border-radius:var(--radius-md);color:var(--color-fg-muted);font-weight:var(--font-weight-medium);white-space:nowrap}
+.lnk:hover{background:var(--color-control);color:var(--color-fg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--spacing-6);height:28px;padding:0 10px;border-radius:var(--radius-md);border:1px solid var(--color-line);color:var(--color-fg);font-weight:var(--font-weight-medium);white-space:nowrap;flex:none}
+.btn:hover{background:var(--color-control)}
+.btn:active{background:var(--color-control-hover)}
+.btn.pri{background:var(--color-accent-solid);border-color:transparent;color:var(--color-solid-fg)}
+.btn.pri:hover,.btn.pri:active{background:var(--color-accent-solid-hover)}
+.btn.lg{height:36px;padding:0 16px}
+.btn.ghost{border-color:transparent;color:var(--color-fg-muted)}
+.btn.ghost:hover{color:var(--color-fg)}
+/* prototype-only switch, outside the design */
+.proto{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9;display:flex;gap:2px;padding:3px;border-radius:var(--radius-full);border:1px dashed var(--color-line-strong);background:var(--color-canvas);font-size:var(--text-xs)}
+.proto button{padding:2px 10px;border-radius:var(--radius-full);color:var(--color-fg-muted)}
+.proto button[aria-pressed=true]{background:var(--color-control);color:var(--color-fg)}
+.proto{gap:8px;padding:3px 4px}
+.proto .grp{display:flex;gap:2px}
+.proto .sep{width:1px;background:var(--color-line-subtle)}
+@media (prefers-reduced-motion:reduce){.app.ready{transition:none}}
+/* Coach column: a second card beside the content (like Slack's thread panel), under the same top bar,
+   with the chat's own header (figure, name, role) at its top. The bar's coach button stays, pressed. */
+.coachcol{grid-column:3;grid-row:2;min-width:0;min-height:0;overflow:hidden;padding:0 8px 8px 0}
+/* closed, the column is out of sight and out of the Tab order (shell.js also sets inert); it hides once
+   the fold has finished so the column doesn't vanish mid-animation (W26) */
+.app:not(.coach-open) .coachcol{visibility:hidden;transition:visibility 0s linear var(--dur-base)}
+.coachcol>div{width:calc(var(--coachw,380px) - 8px);height:100%;display:flex;flex-direction:column;background:var(--color-canvas);border:1px solid var(--color-line-subtle);border-radius:var(--radius-lg);overflow:hidden}
+.coachcol .dock{height:100%;max-width:none;border:0;border-radius:0;background:none;padding:10px 10px 10px 14px}
+.coachcol .chat-top{align-items:center}
+.tb .ib[aria-expanded=true]{background:var(--color-control);color:var(--color-fg)}
+.proto .conds{position:absolute;bottom:calc(100% + 6px);right:0;display:grid;gap:2px;padding:6px;min-width:200px;border-radius:var(--radius-md);background:var(--color-surface-raised);border:1px solid var(--color-line);box-shadow:var(--shadow-3)}
+.proto .conds[hidden]{display:none}
+.proto .conds label{display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:var(--radius-sm);color:var(--color-fg-secondary);cursor:pointer}
+.proto .conds label:hover{background:var(--color-control)}
+.proto .conds input{accent-color:var(--color-accent-solid)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tb .job[hidden]{display:none}
+/* Drag handles on the sidebar and coach column edges. Keyboard: arrows move 16 px, Home/End go to
+   the limits, Enter or a double-click resets. The line shows on hover, focus and while dragging. */
+.rz{position:absolute;top:40px;bottom:0;width:9px;z-index:5;cursor:col-resize;touch-action:none;outline:0}
+.rz::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:3px;border-radius:2px;background:var(--color-accent-solid);opacity:0;transition:opacity var(--dur-fast) var(--ease-out)}
+.rz:hover::after,.rz.on::after{opacity:1}
+.rz:focus-visible::after{opacity:1;background:var(--color-fg)}
+.rz.sb-rz{left:calc(var(--sbw) - 5px)}
+.rz.rz-split{top:0;bottom:0}
+.rz.co{right:calc(var(--cw) - 1px)}
+.app:not(.coach-open) .rz.co{display:none}
+.app.col .sb-rz{display:none}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing .app{transition:none}
+.mw{position:relative}
+
+/* Notifications: the bell in the content bar (before the coach), its list, and toasts in the
+   content's bottom-right corner for urgent ones. Unread is marked in white, not the accent: the
+   accent stays for selection and the primary action. */
+.bell{position:relative}
+.bell .ndot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--color-fg);box-shadow:0 0 0 2px var(--color-chrome)}
+.bell .ndot[hidden]{display:none}
+.tb .bell[aria-expanded=true]{background:var(--color-control);color:var(--color-fg)}
+.npop{position:fixed;z-index:20;width:380px;max-height:min(560px,calc(100dvh - 64px));display:flex;flex-direction:column;border-radius:var(--radius-xl);background:var(--color-surface-raised);border:1px solid var(--color-line);box-shadow:var(--shadow-3)}
+.npop[hidden]{display:none}
+.nhead{display:flex;align-items:center;gap:4px;height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--color-line-subtle);flex:none}
+.nhead h2{font-size:var(--text-base);line-height:var(--leading-base);font-weight:var(--font-weight-semibold)}
+.nlist{overflow-y:auto;overflow-x:hidden;padding:4px 0 8px}
+.nlist h3{font-size:var(--text-xs);line-height:var(--leading-xs);font-weight:var(--font-weight-regular);color:var(--color-fg-subtle);padding:10px 16px 4px}
+.nlist ul{list-style:none}
+.nitem,.toast{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 16px}
+.nitem{cursor:default}
+.nitem:hover,.nitem:has(.nopen:focus-visible){background:color-mix(in oklch,var(--color-fg) 4%,transparent)}
+/* the item is a real button (mark read) stretched over the row; its action buttons sit above it */
+.nopen{display:flex;flex-direction:column;min-width:0;text-align:left}
+.nopen::after{content:"";position:absolute;inset:0}
+.nopen:focus-visible{outline:none}
+.nopen:focus-visible::after{outline:2px solid var(--color-accent);outline-offset:-2px}
+.nacts{position:relative;z-index:1}
+.nic{width:32px;height:32px;display:grid;place-items:center;border-radius:var(--radius-md);background:var(--color-control);color:var(--color-fg-muted)}
+.ntx{min-width:0;display:flex;flex-direction:column}
+.ntx b{font-weight:var(--font-weight-medium);color:var(--color-fg-secondary)}
+.unread .ntx b,.toast .ntx b{color:var(--color-fg)}
+.nopen b{font-weight:var(--font-weight-medium)}
+.ntx>span,.nopen>span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+.nacts{display:flex;gap:6px;margin-top:8px}
+.nitem time{font-size:var(--text-xs);line-height:20px;color:var(--color-fg-subtle);white-space:nowrap}
+.nu{position:absolute;left:6px;top:24px;width:6px;height:6px;border-radius:50%;background:var(--color-fg)}
+.nempty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:32px 32px 36px;text-align:center;color:var(--color-fg-subtle)}
+.nempty b{color:var(--color-fg);font-weight:var(--font-weight-medium);margin-top:4px}
+.nempty span{font-size:var(--text-xs);line-height:var(--leading-xs)}
+.toasts{position:absolute;right:16px;bottom:16px;z-index:8;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100% - 32px));pointer-events:none}
+.toast{pointer-events:auto;padding:12px 8px 12px 14px;border-radius:var(--radius-xl);background:var(--color-surface-raised);border:1px solid var(--color-line);box-shadow:var(--shadow-3);animation:toast-in var(--dur-slow) var(--ease-out)}
+.toast .ib{margin-top:-2px}
+@keyframes toast-in{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+
+/* prototype bar: never wraps; folds to a pill so it doesn't cover the design */
+.proto button{white-space:nowrap}
+.proto.min>:not(.pmin){display:none}
+.proto .pmin{color:var(--color-fg-subtle)}
+
+/* coach over the content when the window is too narrow for both */
+.app.coach-open.coach-over{--cw:0px}
+.app.coach-over:not(.coach-open) .coachcol{display:none}
+.app.coach-open.coach-over .coachcol{position:absolute;top:40px;right:0;bottom:0;z-index:15;width:var(--coachw,380px)}
+.app.coach-open.coach-over .coachcol>div{box-shadow:var(--shadow-4);border-color:var(--color-line)}
+.app.coach-open.coach-over .rz.co{right:calc(var(--coachw,380px) - 5px);z-index:16}

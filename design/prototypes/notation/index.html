@@ -1,0 +1,222 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Notation tree</title>
+<style>
+:root{--font-sans:"Geist",system-ui,sans-serif;--font-mono:"Geist Mono",ui-monospace,monospace;--canvas:#0f0f12;--surface:#151619;--sunken:#0f0f12;--raised:#1d1e21;--control:#25262a;--control-hover:#2c2d31;--line-subtle:#35363b;--line:#45464c;--fg:#f3f3f6;--fg2:#d9dadf;--muted:#b6b7bd;--subtle:#96989f;--accent:#aab5fc;--accent-soft:#272b45;--accent-fg:#e3e6ff;--accent-line:#4b5390;--good:#4cc38a;--dubious:#e8b84a;--poor:#e0925a;--bad:#e06a6a;--board-l:#f0d9b5;--board-d:#b58863;--arrow-coach:oklch(0.3846 0.1702 276.81);--arrow-you:oklch(0.3591 0.0782 159.71);--row:32px}
+*{margin:0;box-sizing:border-box}
+body{font-family:var(--font-sans);background:var(--canvas);color:var(--fg);-webkit-font-smoothing:antialiased;padding:48px clamp(16px,5vw,64px);font-variant-numeric:tabular-nums;font-size:13px;line-height:20px}
+h1{font-size:32px;line-height:40px;letter-spacing:-0.025em;font-weight:600}
+.note{color:var(--muted);margin-top:4px;max-width:80ch}
+/* reflows: the three columns wrap under each other on a narrow window or at high zoom (1.4.10) */
+.app{display:flex;flex-wrap:wrap;gap:24px;margin-top:32px;align-items:flex-start}
+.mainb{width:min(384px,100%);flex:none}
+.mainb .board{max-width:100%}
+.cap{font-size:12px;line-height:16px;color:var(--muted);margin-top:8px}
+.board{position:relative;display:grid;grid-template-columns:repeat(8,1fr);border-radius:4px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.sq{aspect-ratio:1;position:relative}
+.sq.l{background:var(--board-l)}.sq.d{background:var(--board-d)}
+.sq img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.panel{width:min(420px,100%);flex:none;background:var(--surface);border:1px solid var(--line-subtle);border-radius:8px;display:flex;flex-direction:column;height:720px}
+.ph{display:flex;align-items:center;gap:4px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line-subtle)}
+.ph .t{font-weight:600;margin-right:auto}
+.ib{all:unset;box-sizing:border-box;flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;background:var(--control);color:var(--fg);cursor:pointer}
+.ib:hover{background:var(--control-hover)}
+.ib[aria-pressed=false]{background:transparent;color:var(--subtle)}
+.ib[aria-pressed=false]:hover{background:var(--control);color:var(--fg)}
+.ib:focus-visible,.mv:focus-visible,.bx:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.list{overflow:auto;flex:1;padding:4px 0 16px}
+.row{display:grid;grid-template-columns:40px 1fr 1fr;height:var(--row);align-items:center;padding-right:8px}
+.num{font-family:var(--font-mono);font-size:12px;color:var(--subtle);padding-left:16px}
+.mv{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;font-weight:500;font-size:14px;cursor:pointer;white-space:nowrap;vertical-align:middle}
+.row .mv{display:flex;width:calc(100% - 4px)}
+.mv:hover{background:var(--control)}
+.mv.sel{background:var(--accent-soft);color:var(--accent-fg)}
+.mv.peeking{box-shadow:inset 0 0 0 1px var(--accent)}
+.san{display:inline-flex;align-items:center}
+.fig{width:1.35em;height:1.35em;margin:0 -0.14em 0 -0.06em}
+.ell{color:var(--subtle);padding-left:6px}
+.nag{font-weight:600;margin-left:-4px}.nag.special{color:#7fd3e6}.nag.good{color:var(--good)}.nag.dub{color:var(--dubious)}.nag.poor{color:var(--poor)}.nag.bad{color:var(--bad)}.nag.neutral{color:var(--muted)}
+.clk{margin-left:auto;font:400 11px/16px var(--font-mono);color:var(--subtle)}
+.ev{font:600 11px/16px var(--font-mono);padding:0 4px;border-radius:4px;background:var(--control);color:var(--fg2)}
+.hide-clk .clk,.hide-ev .ev,.hide-coach .cm.coach{display:none!important}
+.cm{padding:4px 16px 8px 56px;color:var(--fg2)}
+.cm .by{font-weight:500;color:var(--subtle)}
+.cm.coach .by{color:var(--accent)}
+.var{margin:2px 8px 6px 48px;border-left:1px solid var(--line);padding-left:8px}
+.var.coachv{border-left-color:var(--accent-line)}
+.vline{display:flex;align-items:flex-start;gap:2px}
+.fold{all:unset;flex:none;width:24px;height:24px;display:flex;align-items:center;justify-content:center;color:var(--subtle);cursor:pointer;border-radius:4px}
+.fold:hover{background:var(--control)}
+.fold svg{transition:transform 120ms}
+.var.folded>.vline>.fold svg{transform:rotate(-90deg)}
+.vp{line-height:26px;color:var(--fg2)}
+.vp .mv{font-size:13px;font-weight:400;padding:0 4px;gap:4px;height:24px}
+.vlabel{font-weight:500;color:var(--subtle);margin-right:4px}
+.source{display:block;margin:2px 0 4px 26px;font-size:12px;line-height:16px;color:var(--accent);text-underline-offset:2px}
+.var.folded .vp .mv:not(:first-of-type),.var.folded>.var,.var.folded>.cm,.var.folded>.bx,.var.folded>.source,.var.folded>.vline:not(:first-of-type){display:none}
+.more{display:none;font:400 11px/16px var(--font-mono);color:var(--subtle);margin-left:4px}
+.var.folded .more{display:inline}
+.var .var{margin-left:20px}
+.bx{padding:8px 16px 12px 56px;display:flex;gap:12px;align-items:flex-start;outline:none}
+.var .bx{padding:8px 0 12px 22px}
+.bx .board{width:192px;flex:none}
+.bx.pinned .board{cursor:pointer}
+.meta{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:12px;line-height:16px;color:var(--muted);white-space:nowrap}
+.meta b{color:var(--fg);font-weight:500}
+.meta .by{color:var(--muted)}.bx.coach .meta .by{color:var(--accent)}
+.nav,.acts{display:flex;align-items:center;gap:4px;margin-top:4px}
+.step{margin-left:4px;font:400 11px/16px var(--font-mono);color:var(--subtle)}
+.bx.peek{background:var(--sunken)}
+.bx.unpinned{align-items:center;gap:8px;padding-top:4px;padding-bottom:4px;color:var(--muted)}
+.menu{position:fixed;z-index:9;min-width:180px;padding:4px;background:var(--raised);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 32px -8px rgba(0,0,0,.6)}
+.menu button{all:unset;display:flex;width:100%;box-sizing:border-box;height:32px;align-items:center;padding:0 8px;border-radius:4px;cursor:pointer}
+.menu button:hover{background:var(--control)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:8px 12px;color:var(--fg2);opacity:0;transition:opacity 150ms;pointer-events:none}
+.toast.on{opacity:1}
+.how{width:min(300px,100%);flex:none;color:var(--muted)}
+.how h2{font-size:15px;line-height:24px;font-weight:600;color:var(--fg);margin-bottom:8px}
+.how dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px}
+.how dt{font:500 11px/20px var(--font-mono);color:var(--fg2);white-space:nowrap}
+.how dt kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.how p{margin-top:16px}
+.seg{display:inline-flex;padding:2px;gap:2px;border-radius:6px;background:var(--sunken);border:1px solid var(--line-subtle);margin-top:8px}
+.seg button{all:unset;display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:4px;font-weight:500;cursor:pointer;color:var(--subtle)}
+.seg button[aria-pressed=true]{background:var(--control);color:var(--fg)}
+.seg .fig{width:18px;height:18px}
+</style>
+<body>
+<main>
+<h1>Notation tree</h1>
+<p class="note">Throwaway prototype. Two-column main line, foldable variations, comments, coach notes, games played before, and boards inside the notation that play their own line.</p>
+<div class="app">
+ <div class="mainb"><div id="main"></div><div class="cap" id="maincap"></div></div>
+ <div class="panel" id="panel"><div class="ph"><span class="t">Moves</span><span id="toggles"></span></div>
+  <div class="list" id="list"></div></div>
+ <div class="how"><h2>Try it</h2><dl>
+  <dt>Click</dt><dd>Go to that move. The big board follows.</dd>
+  <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Step the main board through the line you are in. It never asks which variation to follow.</dd>
+  <dt>Press and hold</dt><dd>Peek: a small board opens under the move. Let go to close. Hold <kbd>Space</kbd> on a focused move does the same.</dd>
+  <dt><kbd>P</kbd></dt><dd>Pin or unpin a board at the focused move. Right-click a move for the same.</dd>
+  <dt>Pinned board</dt><dd>‹ › (or <kbd>←</kbd> <kbd>→</kbd> while it has focus) plays its line on its own. Click it, or the expand icon, to show that position on the main board.</dd>
+  <dt>Right-drag</dt><dd>On any board: draw an arrow. Same square: a circle. Saved with the move shown.</dd>
+  <dt><kbd>⌘Z</kbd></dt><dd>Undo the last unpin, also from the note it leaves.</dd>
+ </dl>
+ <p>Move notation (an app setting):<br><span class="seg" id="notation"></span></p>
+ <p>The coach's pin is on 13. d5 in its 12…♘c6 line, with its arrows. 15… ♗d7 is a game played before.</p></div>
+</div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const TREE=[{"id":"n1","san":"e4","clk":"10:00","ply":1,"fen":"rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1","vars":[]},{"id":"n2","san":"e5","clk":"10:00","ply":2,"fen":"rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2","vars":[]},{"id":"n3","san":"Nf3","clk":"9:58","ply":3,"fen":"rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2","vars":[]},{"id":"n4","san":"Nc6","clk":"9:57","ply":4,"fen":"r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3","vars":[]},{"id":"n5","san":"Bb5","clk":"9:55","ply":5,"fen":"r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3","vars":[]},{"id":"n6","san":"a6","clk":"9:51","ply":6,"fen":"r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4","vars":[]},{"id":"n7","san":"Ba4","clk":"9:53","ply":7,"fen":"r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4","vars":[]},{"id":"n8","san":"Nf6","clk":"9:47","ply":8,"fen":"r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 5","vars":[]},{"id":"n9","san":"O-O","clk":"9:50","ply":9,"fen":"r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5","vars":[]},{"id":"n10","san":"Be7","clk":"9:42","ply":10,"fen":"r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 4 6","vars":[]},{"id":"n11","san":"Re1","clk":"9:46","ply":11,"fen":"r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 5 6","vars":[]},{"id":"n12","san":"b5","clk":"9:38","ply":12,"fen":"r1bqk2r/2ppbppp/p1n2n2/1p2p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 w kq - 0 7","vars":[]},{"id":"n13","san":"Bb3","clk":"9:41","ply":13,"fen":"r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 1 7","vars":[]},{"id":"n14","san":"d6","clk":"9:31","ply":14,"fen":"r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 w kq - 0 8","vars":[]},{"id":"n15","san":"c3","clk":"9:37","ply":15,"fen":"r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 b kq - 0 8","vars":[]},{"id":"n16","san":"O-O","clk":"9:22","ply":16,"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 w - - 1 9","vars":[]},{"id":"n17","san":"h3","clk":"9:30","ply":17,"fen":"r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9","vars":[]},{"id":"n27","san":"Na5","clk":"9:02","comment":{"by":"you","text":"Chigorin. I always forget which way the knight goes."},"ply":18,"fen":"r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - - 1 10","vars":[[{"id":"n18","san":"Bb7","coachVar":true,"ply":18,"fen":"r2q1rk1/1bp1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - - 1 10","vars":[]},{"id":"n19","san":"d4","ply":19,"fen":"r2q1rk1/1bp1bppp/p1np1n2/1p2p3/3PP3/1BP2N1P/PP3PP1/RNBQR1K1 b - - 0 10","vars":[]},{"id":"n23","san":"Re8","ply":20,"fen":"r2qr1k1/1bp1bppp/p1np1n2/1p2p3/3PP3/1BP2N1P/PP3PP1/RNBQR1K1 w - - 1 11","vars":[[{"id":"n20","san":"exd4","ply":20,"fen":"r2q1rk1/1bp1bppp/p1np1n2/1p6/3pP3/1BP2N1P/PP3PP1/RNBQR1K1 w - - 0 11","vars":[]},{"id":"n21","san":"cxd4","ply":21,"fen":"r2q1rk1/1bp1bppp/p1np1n2/1p6/3PP3/1B3N1P/PP3PP1/RNBQR1K1 b - - 0 11","vars":[]},{"id":"n22","san":"d5","nag":"!?","ply":22,"fen":"r2q1rk1/1bp1bppp/p1n2n2/1p1p4/3PP3/1B3N1P/PP3PP1/RNBQR1K1 w - - 0 12","vars":[]}]]},{"id":"n24","san":"Nbd2","ply":21,"fen":"r2qr1k1/1bp1bppp/p1np1n2/1p2p3/3PP3/1BP2N1P/PP1N1PP1/R1BQR1K1 b - - 2 11","vars":[]},{"id":"n25","san":"Bf8","nag":"=","ply":22,"fen":"r2qrbk1/1bp2ppp/p1np1n2/1p2p3/3PP3/1BP2N1P/PP1N1PP1/R1BQR1K1 w - - 3 12","vars":[]}],[{"id":"n26","san":"h6","ply":18,"fen":"r1bq1rk1/2p1bpp1/p1np1n1p/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 w - - 0 10","vars":[]}]]},{"id":"n28","san":"Bc2","clk":"9:21","ply":19,"fen":"r1bq1rk1/2p1bppp/p2p1n2/np2p3/4P3/2P2N1P/PPBP1PP1/RNBQR1K1 b - - 2 10","vars":[]},{"id":"n29","san":"c5","clk":"8:40","ply":20,"fen":"r1bq1rk1/4bppp/p2p1n2/npp1p3/4P3/2P2N1P/PPBP1PP1/RNBQR1K1 w - - 0 11","vars":[]},{"id":"n30","san":"d4","clk":"9:12","ply":21,"fen":"r1bq1rk1/4bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 b - - 0 11","vars":[]},{"id":"n31","san":"Qc7","clk":"8:31","ply":22,"fen":"r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPB2PP1/RNBQR1K1 w - - 1 12","vars":[]},{"id":"n32","san":"Nbd2","clk":"8:58","ply":23,"fen":"r1b2rk1/2q1bppp/p2p1n2/npp1p3/3PP3/2P2N1P/PPBN1PP1/R1BQR1K1 b - - 2 12","vars":[]},{"id":"n38","san":"cxd4","clk":"7:55","eval":"+0.62","comment":{"by":"coach","text":"Releasing the centre this early hands White a free hand on the queenside. Keeping the tension with 12…Nc6 was the book move."},"ply":24,"fen":"r1b2rk1/2q1bppp/p2p1n2/np2p3/3pP3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 0 13","vars":[[{"id":"n33","san":"Nc6","nag":"!","ply":24,"fen":"r1b2rk1/2q1bppp/p1np1n2/1pp1p3/3PP3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 3 13","vars":[],"coachVar":true},{"id":"n34","san":"d5","ply":25,"fen":"r1b2rk1/2q1bppp/p1np1n2/1ppPp3/4P3/2P2N1P/PPBN1PP1/R1BQR1K1 b - - 0 13","vars":[],"pin":true,"pinBy":"coach","pinStep":"n34","arrows":[["c6","d8","coach"],["f6","e8","coach"]]},{"id":"n35","san":"Nd8","ply":26,"fen":"r1bn1rk1/2q1bppp/p2p1n2/1ppPp3/4P3/2P2N1P/PPBN1PP1/R1BQR1K1 w - - 1 14","vars":[]},{"id":"n36","san":"Nf1","ply":27,"fen":"r1bn1rk1/2q1bppp/p2p1n2/1ppPp3/4P3/2P2N1P/PPB2PP1/R1BQRNK1 b - - 2 14","vars":[]},{"id":"n37","san":"Ne8","ply":28,"fen":"r1bnnrk1/2q1bppp/p2p4/1ppPp3/4P3/2P2N1P/PPB2PP1/R1BQRNK1 w - - 3 15","vars":[]}]]},{"id":"n39","san":"cxd4","clk":"8:50","ply":25,"fen":"r1b2rk1/2q1bppp/p2p1n2/np2p3/3PP3/5N1P/PPBN1PP1/R1BQR1K1 b - - 0 13","vars":[]},{"id":"n40","san":"Nc6","clk":"7:48","ply":26,"fen":"r1b2rk1/2q1bppp/p1np1n2/1p2p3/3PP3/5N1P/PPBN1PP1/R1BQR1K1 w - - 1 14","vars":[]},{"id":"n41","san":"Nb3","clk":"8:31","ply":27,"fen":"r1b2rk1/2q1bppp/p1np1n2/1p2p3/3PP3/1N3N1P/PPB2PP1/R1BQR1K1 b - - 2 14","vars":[]},{"id":"n42","san":"a5","clk":"7:20","ply":28,"fen":"r1b2rk1/2q1bppp/2np1n2/pp2p3/3PP3/1N3N1P/PPB2PP1/R1BQR1K1 w - - 0 15","vars":[]},{"id":"n43","san":"Be3","clk":"8:10","ply":29,"fen":"r1b2rk1/2q1bppp/2np1n2/pp2p3/3PP3/1N2BN1P/PPB2PP1/R2QR1K1 b - - 1 15","vars":[]},{"id":"n45","san":"a4","clk":"6:58","nag":"?!","eval":"+1.35","comment":{"by":"coach","text":"Pushing again lets the knight come back via d2 with tempo."},"ply":30,"fen":"r1b2rk1/2q1bppp/2np1n2/1p2p3/p2PP3/1N2BN1P/PPB2PP1/R2QR1K1 w - - 0 16","vars":[[{"id":"n44","san":"Bd7","ply":30,"fen":"r4rk1/2qbbppp/2np1n2/pp2p3/3PP3/1N2BN1P/PPB2PP1/R2QR1K1 w - - 2 16","vars":[],"ref":{"label":"Played before:","source":"Rao – Mehta, Pune Open 2019, ½–½"}},{"id":"x900","san":"Nbd2","ply":31,"fen":"r4rk1/2qbbppp/2np1n2/pp2p3/3PP3/4BN1P/PPBN1PP1/R2QR1K1 b - - 3 16","vars":[]},{"id":"x901","san":"Rfc8","ply":32,"fen":"r1r3k1/2qbbppp/2np1n2/pp2p3/3PP3/4BN1P/PPBN1PP1/R2QR1K1 w - - 4 17","vars":[]},{"id":"x902","san":"Bd3","ply":33,"fen":"r1r3k1/2qbbppp/2np1n2/pp2p3/3PP3/3BBN1P/PP1N1PP1/R2QR1K1 b - - 5 17","vars":[]},{"id":"x903","san":"Qb7","ply":34,"fen":"r1r3k1/1q1bbppp/2np1n2/pp2p3/3PP3/3BBN1P/PP1N1PP1/R2QR1K1 w - - 6 18","vars":[]}]]},{"id":"n46","san":"Nbd2","clk":"7:44","ply":31,"fen":"r1b2rk1/2q1bppp/2np1n2/1p2p3/p2PP3/4BN1P/PPBN1PP1/R2QR1K1 b - - 1 16","vars":[]},{"id":"n47","san":"Bd7","clk":"6:30","ply":32,"fen":"r4rk1/2qbbppp/2np1n2/1p2p3/p2PP3/4BN1P/PPBN1PP1/R2QR1K1 w - - 2 17","vars":[]},{"id":"n48","san":"Rc1","clk":"7:20","ply":33,"fen":"r4rk1/2qbbppp/2np1n2/1p2p3/p2PP3/4BN1P/PPBN1PP1/2RQR1K1 b - - 3 17","vars":[]}];
+const byId={},parent={},lineOf={},ALL=[];
+(function idx(line,par){line.forEach((n,i)=>{byId[n.id]=n;ALL.push(n);parent[n.id]=par;lineOf[n.id]={line,i};n.vars.forEach(v=>idx(v,i?line[i-1].id:par))})})(TREE,null);
+const START="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+const SVG=p=>`<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I={clock:SVG('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),eval:SVG('<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'),coach:SVG('<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>'),prev:SVG('<path d="m15 18-6-6 6-6"/>'),next:SVG('<path d="m9 18 6-6-6-6"/>'),show:SVG('<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>'),unpin:SVG('<path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/>'),undo:SVG('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>'),chev:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'};
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let notation=store.get("notation","figurines");
+const FILES="abcdefgh";
+const sqXY=s=>[FILES.indexOf(s[0])+.5,8-(+s[1])+.5];
+function arrowSVG(a,b,col){const[x1,y1]=sqXY(a),[x2,y2]=sqXY(b);const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;const tx=x2-ux*.1,ty=y2-uy*.1,hl=.42,hw=.23,bx=tx-ux*hl,by=ty-uy*hl,px=-uy,py=ux;
+ return `<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width=".17" stroke-linecap="round"/><polygon points="${tx},${ty} ${bx+px*hw},${by+py*hw} ${bx-px*hw},${by-py*hw}" fill="${col}"/>`}
+const markCol=by=>by==="coach"?"var(--arrow-coach)":"var(--arrow-you)";
+function marksSVG(n){if(!n)return"";const a=(n.arrows||[]).map(([f,t,by])=>arrowSVG(f,t,markCol(by))).join("");const c=(n.circles||[]).map(([s,by])=>{const[x,y]=sqXY(s);return `<circle cx="${x}" cy="${y}" r=".44" fill="none" stroke="${markCol(by)}" stroke-width=".09"/>`}).join("");
+ return `<svg class="marks" viewBox="0 0 8 8" aria-hidden="true"><g opacity=".85">${a}${c}</g></svg>`}
+function boardHTML(n,size){const fen=n?n.fen:START,rows=fen.split(" ")[0].split("/");let h="";
+ rows.forEach((r,ri)=>{let f=0;for(const ch of r){if(/\d/.test(ch)){for(let k=0;k<+ch;k++,f++)h+=`<div class="sq ${(ri+f)%2?"d":"l"}" data-sq="${FILES[f]}${8-ri}"></div>`}else{const w=ch===ch.toUpperCase();h+=`<div class="sq ${(ri+f)%2?"d":"l"}" data-sq="${FILES[f]}${8-ri}"><img src="pieces/${w?"w":"b"}${ch.toUpperCase()}.svg" alt=""></div>`;f++}}});
+ return `<div class="board" data-node="${n?n.id:""}" style="width:${size}px">${h}${marksSVG(n)}</div>`}
+const label=n=>{const num=Math.ceil(n.ply/2);return n.ply%2?`${num}. ${n.san}`:`${num}… ${n.san}`};
+const nagCls=g=>g==="!!"?"special":g==="!"?"good":g==="?!"||g==="!?"?"dub":g==="?"?"poor":g==="??"?"bad":"neutral";
+const fig=c=>`<img class="fig" src="pieces/w${c}.svg" alt="">`;
+function sanHTML(san){if(notation!=="figurines")return san;let s=san;let lead="";if(/^[KQRBN]/.test(s)){lead=fig(s[0]);s=s.slice(1)}s=s.replace(/=([QRBN])/,(_,p)=>"="+fig(p));return lead+s}
+let sel=null;
+function mvBtn(n,prefix){const b=document.createElement("button");b.className="mv";b.dataset.id=n.id;b.setAttribute("aria-label",(prefix?prefix+" ":"")+n.san);
+ b.innerHTML=`${prefix?`<span>${prefix}</span>`:""}<span class="san">${sanHTML(n.san)}</span>${n.nag?`<span class="nag ${nagCls(n.nag)}">${n.nag}</span>`:""}${n.eval?`<span class="ev">${n.eval}</span>`:""}${n.clk?`<span class="clk">${n.clk}</span>`:""}`;return b}
+function extras(n,into){
+ if(n.comment){const c=document.createElement("div");c.className="cm"+(n.comment.by==="coach"?" coach":"");c.innerHTML=`<span class="by">${n.comment.by==="coach"?"Coach":"You"}:</span> ${n.comment.text}`;into.append(c)}
+ n.vars.forEach(v=>into.append(varBlock(v,0)));
+ if(n.pin)into.append(pinBox(n));else if(n.unpinned)into.append(undoRow(n));
+}
+function varBlock(line,depth){const v=document.createElement("div");v.className="var"+(line[0].coachVar?" coachv coach":"");if(depth>=2)v.classList.add("folded");
+ const ref=line[0].ref;
+ const newLine=()=>{const vl=document.createElement("div");vl.className="vline";const p=document.createElement("div");p.className="vp";return{vl,p}};
+ let {vl,p}=newLine();const f=document.createElement("button");f.className="fold";f.setAttribute("aria-label","Fold variation");f.innerHTML=I.chev;f.onclick=()=>v.classList.toggle("folded");vl.append(f,p);v.append(vl);
+ if(ref)p.insertAdjacentHTML("afterbegin",`<span class="vlabel">${ref.label}</span>`);
+ let count=0,forceNum=true;
+ line.forEach((n,i)=>{const pre=(n.ply%2)?`${Math.ceil(n.ply/2)}.`:(forceNum?`${Math.ceil(n.ply/2)}…`:"");p.append(mvBtn(n,pre));count++;forceNum=false;
+  if(n.comment||n.vars.length||n.pin||n.unpinned){extras(n,v);if(i<line.length-1){({vl,p}=newLine());vl.insertAdjacentHTML("afterbegin",'<span style="width:20px;flex:none"></span>');vl.append(p);v.append(vl);forceNum=true}}});
+ const more=document.createElement("span");more.className="more";more.textContent=count>1?`+${count-1}`:"";v.querySelector(".vp").append(more);
+ if(ref){const a=document.createElement("a");a.className="source";a.href="#";a.textContent=ref.source;a.onclick=e=>{e.preventDefault();toast(`Opens ${ref.source.split(",")[0]} in a new tab.`)};v.querySelector(".vline").after(a)}
+ if(depth===0)v.querySelectorAll(":scope > .var").forEach(s=>{if(s.querySelectorAll(".var").length)s.querySelectorAll(".var").forEach(ss=>ss.classList.add("folded"))});
+ return v}
+function pinBox(n){const shown=byId[n.pinStep]||n;const {line}=lineOf[n.id];const i=lineOf[shown.id].i;
+ const d=document.createElement("div");d.className="bx pinned"+(n.pinBy==="coach"?" coach":"");d.tabIndex=0;d.dataset.pin=n.id;
+ d.innerHTML=`${boardHTML(shown,192)}<div class="meta"><span class="by">${n.pinBy==="coach"?"Pinned by the coach":"Pinned by you"}</span><b>After ${label(shown)}</b>
+  <span class="nav"><button class="ib" data-a="prev" title="Previous move (←)" aria-label="Previous move">${I.prev}</button><button class="ib" data-a="next" title="Next move (→)" aria-label="Next move">${I.next}</button><span class="step">${i+1} of ${line.length}</span></span>
+  <span class="acts"><button class="ib" data-a="show" title="Show on board" aria-label="Show on board">${I.show}</button><button class="ib" data-a="unpin" title="Unpin (P)" aria-label="Unpin">${I.unpin}</button></span></div>`;
+ d.querySelector(".board").addEventListener("click",()=>select(shown.id));
+ d.querySelectorAll(".ib").forEach(b=>b.onclick=()=>{const a=b.dataset.a;if(a==="prev")stepPin(n,-1);if(a==="next")stepPin(n,1);if(a==="show")select(shown.id);if(a==="unpin")unpin(n)});
+ return d}
+function undoRow(n){const d=document.createElement("div");d.className="bx unpinned"+(n.unpinned.pinBy==="coach"?" coach":"");
+ d.innerHTML=`<span>${n.unpinned.pinBy==="coach"?"Unpinned the coach’s board.":"Board unpinned."}</span><button class="ib" title="Undo (⌘Z)" aria-label="Undo">${I.undo}</button>`;
+ d.querySelector(".ib").onclick=()=>undoUnpin(n);return d}
+function peekBox(n){const d=document.createElement("div");d.className="bx peek";d.innerHTML=`${boardHTML(n,192)}<div class="meta"><b>After ${label(n)}</b><span>Let go to close.</span><span>P pins it.</span></div>`;return d}
+function stepPin(n,dir){const {line}=lineOf[n.id];const shown=byId[n.pinStep]||n;const j=lineOf[shown.id].i+dir;if(j<0||j>=line.length)return;n.pinStep=line[j].id;render();document.querySelector(`.bx[data-pin="${n.id}"]`)?.focus()}
+const clearNotes=()=>ALL.forEach(x=>delete x.unpinned);
+function unpin(n){clearNotes();n.unpinned={pinBy:n.pinBy,pinStep:n.pinStep};n.pin=false;render()}
+function undoUnpin(n){if(!n?.unpinned)return;Object.assign(n,{pin:true,pinBy:n.unpinned.pinBy,pinStep:n.unpinned.pinStep});delete n.unpinned;render();toast("Board back.")}
+function togglePin(id){const n=byId[id];if(n.pin){unpin(n)}else{clearNotes();Object.assign(n,{pin:true,pinBy:"you",pinStep:n.id})}closePeek();const f=document.activeElement?.dataset?.id;render();if(f)document.querySelector(`.mv[data-id="${f}"]`)?.focus()}
+function render(){const L=document.getElementById("list");const st=L.scrollTop;L.innerHTML="";const M=TREE;let i=0;
+ const brk=n=>n.comment||n.vars.length||n.pin||n.unpinned;
+ while(i<M.length){const n=M[i],row=document.createElement("div");row.className="row";row.innerHTML=`<span class="num">${Math.ceil(n.ply/2)}.</span>`;
+  if(n.ply%2){row.append(wrap(mvBtn(n)));if(brk(n)||!M[i+1]){row.append(ell(M[i+1]));L.append(row);extras(n,L);i++;continue}
+   const b=M[i+1];row.append(wrap(mvBtn(b)));L.append(row);extras(b,L);i+=2}
+  else{row.append(ell(n));row.append(wrap(mvBtn(n)));L.append(row);extras(n,L);i++}}
+ L.scrollTop=st;markSel()}
+const wrap=b=>{const s=document.createElement("span");s.append(b);return s};
+const ell=x=>{const s=document.createElement("span");s.className="ell";s.textContent=x?"…":"";return s};
+function markSel(){document.querySelectorAll(".mv").forEach(b=>b.classList.toggle("sel",b.dataset.id===sel))}
+function renderMain(){const n=byId[sel];document.getElementById("main").innerHTML=boardHTML(n,384);document.getElementById("maincap").textContent=(n?`After ${label(n)}`:"Start")+" · Right-drag to draw. It is saved with this move."}
+function select(id){sel=id;renderMain();markSel()}
+// drawing
+let draw=null;
+addEventListener("pointerdown",e=>{if(e.button!==2)return;const sq=e.target.closest(".sq"),bd=e.target.closest(".board");if(!sq||!bd||!bd.dataset.node)return;draw={node:bd.dataset.node,from:sq.dataset.sq,board:bd}},true);
+addEventListener("pointerup",e=>{if(e.button!==2||!draw)return;const el=document.elementFromPoint(e.clientX,e.clientY);const sq=el?.closest?.(".sq");const d=draw;draw=null;if(!sq||!d.board.contains(sq))return;
+ const n=byId[d.node],to=sq.dataset.sq;if(d.from===to){n.circles=n.circles||[];const k=n.circles.findIndex(c=>c[0]===to);k>=0?n.circles.splice(k,1):n.circles.push([to,"you"])}
+ else{n.arrows=n.arrows||[];const k=n.arrows.findIndex(a=>a[0]===d.from&&a[1]===to);k>=0?n.arrows.splice(k,1):n.arrows.push([d.from,to,"you"])}
+ render();renderMain()},true);
+addEventListener("contextmenu",e=>{if(e.target.closest(".board"))e.preventDefault()});
+// peek
+let peekEl=null,peekBtn=null,pressT=null,suppress=false;
+function peek(btn){closePeek();const n=byId[btn.dataset.id];if(n.pin)return;peekBtn=btn;btn.classList.add("peeking");peekEl=peekBox(n);btn.closest(".row,.vline").after(peekEl)}
+function closePeek(){if(peekEl){peekEl.remove();peekEl=null}if(peekBtn){peekBtn.classList.remove("peeking");peekBtn=null}}
+const list=document.getElementById("list");
+list.addEventListener("pointerdown",e=>{const b=e.target.closest(".mv");if(!b||e.button!==0)return;pressT=setTimeout(()=>{peek(b);suppress=true},350)});
+addEventListener("pointerup",()=>{clearTimeout(pressT);if(peekEl&&suppress)closePeek()});
+list.addEventListener("click",e=>{const b=e.target.closest(".mv");if(!b)return;if(suppress){suppress=false;return}select(b.dataset.id)});
+let menu=null;
+list.addEventListener("contextmenu",e=>{const b=e.target.closest(".mv");if(!b)return;e.preventDefault();menu?.remove();const n=byId[b.dataset.id];
+ menu=document.createElement("div");menu.className="menu";menu.style.left=e.clientX+"px";menu.style.top=e.clientY+"px";
+ menu.innerHTML=`<button data-a="go">Go to move</button><button data-a="pin">${n.pin?"Unpin board":"Pin board here"}</button>`;
+ menu.onclick=ev=>{const a=ev.target.dataset.a;if(a==="go")select(n.id);if(a==="pin")togglePin(n.id);menu.remove();menu=null};document.body.append(menu)});
+addEventListener("pointerdown",e=>{if(menu&&!menu.contains(e.target)){menu.remove();menu=null}},true);
+addEventListener("keydown",e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="z"){const n=ALL.find(x=>x.unpinned);if(n){e.preventDefault();undoUnpin(n)}return}
+ const box=document.activeElement?.closest?.(".bx.pinned");
+ if(box&&(e.key==="ArrowRight"||e.key==="ArrowLeft")){e.preventDefault();stepPin(byId[box.dataset.pin],e.key==="ArrowRight"?1:-1);return}
+ const f=document.activeElement?.closest?.(".mv");
+ if(e.code==="Space"&&f){e.preventDefault();if(!e.repeat)peek(f)}
+ if(e.key.toLowerCase()==="p"&&!e.metaKey){const t=f?f.dataset.id:box?.dataset.pin;if(t)togglePin(t)}
+ if((e.key==="ArrowRight"||e.key==="ArrowLeft")&&sel){e.preventDefault();const {line,i}=lineOf[sel];const j=e.key==="ArrowRight"?i+1:i-1;if(j>=0&&j<line.length)select(line[j].id);else if(j<0)select(parent[sel]||null)}
+ if(e.key==="Enter"&&f)select(f.dataset.id)});
+addEventListener("keyup",e=>{if(e.code==="Space")closePeek()});
+// header toggles
+const T=document.getElementById("toggles");T.style.display="flex";T.style.gap="4px";
+[["clk","clock","Clocks"],["ev","eval","Evals"],["coach","coach","Coach notes"]].forEach(([k,ic,name])=>{const b=document.createElement("button");b.className="ib";b.setAttribute("aria-pressed","true");b.setAttribute("aria-label",name);b.title=name;b.innerHTML=I[ic];
+ b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);document.getElementById("panel").classList.toggle("hide-"+k,!on)};T.append(b)});
+// notation setting
+const N=document.getElementById("notation");
+[["letters","Nf3"],["figurines",fig("N")+"f3"]].forEach(([k,html])=>{const b=document.createElement("button");b.innerHTML=html;b.dataset.k=k;b.setAttribute("aria-label",k==="letters"?"Letters":"Figurines");b.onclick=()=>{notation=k;store.set("notation",k);N.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.k===notation));render()};N.append(b)});
+N.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.k===notation));
+let toastT;function toast(t){const el=document.getElementById("toast");el.textContent=t;el.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("on"),1800)}
+render();select(TREE.find(n=>n.ply===24).id);
+</script></body>

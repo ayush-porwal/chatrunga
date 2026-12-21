@@ -1,0 +1,22 @@
+/* Patterns and loaders (patterns.js). The canvases are drawn from tokens; this only places them. */
+.pt-c{display:block;flex:none;pointer-events:none}
+/* loaders: the dots, then an optional caption */
+[data-loader]{display:inline-flex;align-items:center;gap:var(--spacing-8,8px);vertical-align:middle;min-width:0}
+[data-loader=knight],[data-loader=fingerprint]{flex-direction:column;gap:var(--spacing-12,12px)}
+.pt-label{font-size:var(--text-xs,12px);line-height:var(--leading-xs,16px);color:var(--color-fg-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+[data-loader=knight]>.pt-label,[data-loader=fingerprint]>.pt-label{font-size:var(--text-sm,13px);line-height:var(--leading-sm,20px)}
+/* legacy hosts (the shell's .dots, data-dot-loader): the canvas replaces the CSS dots; switched off, they return */
+.pt-legacy.pt-on>i{display:none}
+.pt-legacy.pt-off>.pt-c{display:none}
+/* patterns fill their host; give the host a size (these are the defaults) */
+[data-pattern]>.pt-c{width:100%;height:100%}
+[data-pattern=dither]{display:block;height:120px;min-width:0}
+[data-pattern=contours]{display:block;height:160px;min-width:0}
+[data-pattern=fingerprint]{display:inline-block;width:64px;height:64px;flex:none}
+[data-pattern=fingerprint]>.pt-c{width:auto;height:auto;margin:auto}
+[data-pattern=engraving]{display:block;width:160px;height:192px;flex:none}
+[data-pattern=knight]{display:block;width:136px;height:160px;flex:none}
+/* moving contours: behind the host's own content, which stays on top */
+.pt-back{isolation:isolate;overflow:hidden}
+.pt-back>.pt-c{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.pt-off>.pt-c{display:none}

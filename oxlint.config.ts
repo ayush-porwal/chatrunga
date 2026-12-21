@@ -31,6 +31,9 @@ export default defineConfig({
     // CSSLab's Maia 3 code, vendored byte for byte (apps/desktop/vendor/csslab-maia/PROVENANCE.md):
     // it runs as published, so it isn't held to (or edited for) this repo's rules.
     "apps/desktop/vendor/**",
+    // Design prototypes (design/prototypes, see design/LICENSE.md): static throwaway labs served
+    // from disk, never built or shipped, so they are not held to the app's rules.
+    "design/prototypes/**",
     ".claude/**",
     ".worktrees/**"
   ],

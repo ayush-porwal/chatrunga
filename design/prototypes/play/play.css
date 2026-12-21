@@ -1,0 +1,244 @@
+/* Play: setup, game, game over. Board column on the left (player rows above and below the board,
+   clocks at their right ends), one docked panel on the right: the setup form, then the game's moves
+   and actions, then the result. The board's size is computed (--bs) so the board column never scrolls,
+   and it is the same size in every state. */
+.playscr{--rw:clamp(340px,26vw,420px);--play-lm:oklch(0.86 0.15 100/.42);--play-sel:oklch(0.86 0.15 100/.55);--play-dot:oklch(0.25 0.02 60/.32);--play-check:oklch(0.62 0.19 25/.75);--play-threat:oklch(0.68 0.19 35/.85);
+  position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) var(--rw);grid-template-rows:minmax(0,1fr);overflow:hidden}
+.playscr *{min-width:0}
+
+/* ---------- board column ---------- */
+.playscr .bcol{min-height:0;overflow:hidden;display:grid;place-items:center;padding:12px 20px}
+.playscr .stage{width:var(--bs,480px);display:flex;flex-direction:column}
+.playscr .prow{height:48px;display:flex;align-items:center;gap:8px;transition:opacity var(--dur-base) var(--ease-out)}
+.playscr .prow.top{align-items:flex-end;padding-bottom:8px}
+.playscr .prow.bot{align-items:flex-start;padding-top:8px}
+.playscr.is-setup .prow{opacity:0;visibility:hidden}
+.playscr .pname{font-weight:var(--font-weight-semibold);font-size:var(--text-base);line-height:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playscr .prt{flex:none;line-height:28px;color:var(--color-fg-muted)}
+.playscr .badge{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:var(--radius-full);font-size:var(--text-xs);line-height:var(--leading-xs);font-weight:var(--font-weight-medium);border:1px solid var(--color-line);color:var(--color-fg-secondary);white-space:nowrap;align-self:center}
+.playscr .prow.top .badge{align-self:flex-end;margin-bottom:3px}
+.playscr .prow.bot .badge{align-self:flex-start;margin-top:3px}
+.playscr .badge.warn{border-color:transparent;background:color-mix(in oklch,var(--color-warn) 16%,var(--color-surface));color:color-mix(in oklch,var(--color-warn) 65%,var(--color-fg))}
+.playscr .badge.turn{border-color:transparent;background:var(--color-control);color:var(--color-fg-secondary)}
+.playscr .clock{margin-left:auto;flex:none;min-width:84px;height:32px;padding:0 10px;display:inline-flex;align-items:center;justify-content:flex-end;border-radius:var(--radius-md);font:500 18px/1 var(--font-mono);font-variant-numeric:tabular-nums;background:var(--color-surface);border:1px solid var(--color-line-subtle);color:var(--color-fg-muted)}
+.playscr .clock.run{background:var(--color-fg);border-color:transparent;color:var(--color-solid-fg)}
+.playscr .clock.low{color:var(--color-danger)}
+.playscr .clock.run.low{background:var(--color-danger-solid);color:var(--color-solid-fg)}
+.playscr .clock.none{display:none}
+
+/* player pictures: an engine's logo, else an initial on a colour from the name; the side on the corner */
+.playscr .pav{position:relative;width:28px;height:28px;flex:none;border-radius:var(--radius-sm);display:grid;place-items:center;font:600 12px/1 var(--font-sans);background:oklch(0.36 0.05 var(--h,277));color:oklch(0.93 0.03 var(--h,277))}
+.playscr .pav.me{background:var(--color-accent-soft);color:var(--color-accent-fg)}
+.playscr .pav.tile{background:var(--color-control);color:var(--color-fg)}
+.playscr .pav img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.playscr .pav .sd{position:absolute;right:-3px;bottom:-3px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px var(--color-canvas),inset 0 0 0 1px var(--color-fg-subtle)}
+.playscr .sd.w{background:var(--color-side-white)}.playscr .sd.b{background:var(--color-side-black)}
+.playscr .sd.r{background:linear-gradient(90deg,var(--color-side-white) 50%,var(--color-side-black) 50%)}
+
+/* the board: 64 buttons, one of them in the tab order (arrow keys move between squares) */
+.playscr .bd{position:relative;width:var(--bs,480px);display:grid;grid-template-columns:repeat(8,1fr);border-radius:var(--radius-sm);overflow:hidden;user-select:none;-webkit-user-select:none}
+.playscr .q{aspect-ratio:1;position:relative;display:block}
+.playscr .q.l{background:var(--color-board-light)}.playscr .q.d{background:var(--color-board-dark)}
+.playscr .q.lm::before,.playscr .q.sel::before,.playscr .q.chk::before{content:"";position:absolute;inset:0}
+.playscr .q.lm::before{background:var(--play-lm)}
+.playscr .q.sel::before{background:var(--play-sel)}
+.playscr .q.chk::before{background:radial-gradient(circle,var(--play-check) 0,transparent 72%)}
+.playscr .q img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.playscr .q.to::after{content:"";position:absolute;left:50%;top:50%;width:30%;height:30%;margin:-15% 0 0 -15%;border-radius:50%;background:var(--play-dot)}
+.playscr .q.to.cap::after{width:100%;height:100%;margin:0;left:0;top:0;border-radius:0;background:radial-gradient(circle,transparent 62%,var(--play-dot) 63%)}
+/* focus on a square: two tones, the fg ring at the edge and a canvas ring inside it drawn over the piece and the
+   last-move tint, so one of them holds 3:1 against the light and the dark square in either theme */
+.playscr .q:focus-visible{outline:2px solid var(--color-canvas);outline-offset:-4px;box-shadow:inset 0 0 0 2px var(--color-fg);z-index:1}
+.playscr .q .cr,.playscr .q .cf{position:absolute;font:600 10px/1 var(--font-sans);pointer-events:none;color:var(--color-board-coord-l)}.playscr .q.d .cr,.playscr .q.d .cf{color:var(--color-board-coord-d)}
+.playscr .q .cr{top:3px;left:3px}.playscr .q .cf{bottom:3px;right:3px}
+.playscr .bd.past{filter:saturate(.7)}
+
+/* ---------- the panel ---------- */
+.playscr .side{position:relative;min-height:0;display:flex;flex-direction:column;background:var(--color-surface);border-left:1px solid var(--color-line-subtle)}
+.playscr .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+.playscr .sec{border-bottom:1px solid var(--color-line-subtle);padding:0 16px 16px}
+.playscr .sec:last-child{border-bottom:0}
+.playscr .sh{display:flex;align-items:center;gap:8px;height:44px}
+.playscr .sh h2{font-size:var(--text-base);line-height:var(--leading-base);font-weight:var(--font-weight-semibold);white-space:nowrap}
+.playscr .sh .note{margin-left:auto;font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playscr .stack{display:flex;flex-direction:column;gap:12px}
+.playscr .muted{color:var(--color-fg-muted)}
+
+/* opponent picker */
+.playscr .opp{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 10px;border-radius:var(--radius-md);border:1px solid var(--color-line-strong);background:var(--color-canvas)}
+.playscr .opp:hover{background:var(--color-surface)}
+.playscr .opp:active{background:var(--color-control)}
+.playscr .opp[aria-expanded=true]{border-color:var(--color-selected-line)}
+.playscr .opp .pav{width:32px;height:32px}
+.playscr .opp .t{flex:1;display:flex;flex-direction:column;text-align:left}
+.playscr .opp .t b{font-weight:var(--font-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playscr .opp .t span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playscr .opp>.i{color:var(--color-fg-subtle)}
+
+/* a labelled control row: the label left, the control right */
+.playscr .field{display:flex;align-items:center;gap:12px;min-height:32px}
+.playscr .field>label,.playscr .field>.lb{flex:1;color:var(--color-fg-secondary)}
+.playscr .fieldcol{display:flex;flex-direction:column;gap:8px}
+.playscr .fieldcol>.lb{color:var(--color-fg-secondary)}
+.playscr .selw{position:relative;display:inline-flex;align-items:center}
+.playscr select{appearance:none;-webkit-appearance:none;height:32px;padding:0 30px 0 10px;border-radius:var(--radius-md);border:1px solid var(--color-line);background:var(--color-canvas);color:var(--color-fg);font:500 var(--text-sm)/1 var(--font-sans);font-variant-numeric:tabular-nums}
+/* the native list follows the theme (the theme bridge sets data-mode; the shell's default is dark) */
+:root:not([data-mode=light]) .playscr select{color-scheme:dark}
+.playscr select{border-color:var(--color-line-strong)}
+.playscr select:hover{background:var(--color-surface)}
+.playscr .selw .i{position:absolute;right:8px;pointer-events:none;color:var(--color-fg-subtle)}
+.playscr input[type=text]{width:100%;height:32px;padding:0 10px;border-radius:var(--radius-md);border:1px solid var(--color-line-strong);background:var(--color-canvas);color:var(--color-fg);font:500 var(--text-sm)/1 var(--font-sans)}
+.playscr input[type=text]::placeholder{color:var(--color-fg-subtle);font-weight:400}
+.playscr input[type=text]:focus-visible,.playscr select:focus-visible{outline:2px solid var(--color-accent);outline-offset:-1px}
+
+/* segmented choice (a radio group) */
+.playscr .seg{display:flex;gap:2px;padding:2px;border-radius:var(--radius-md);border:1px solid var(--color-line-strong);background:var(--color-canvas)}
+.playscr .seg button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 8px;border-radius:var(--radius-sm);color:var(--color-fg-muted);font-weight:var(--font-weight-medium);white-space:nowrap}
+.playscr .seg button:hover{color:var(--color-fg);background:var(--color-control)}
+.playscr .seg button:active{background:var(--color-control-hover)}
+/* selected: the tint plus a 3:1 edge (WCAG 1.4.11) */
+.playscr .seg button[aria-checked=true]{background:var(--color-control-hover);color:var(--color-fg);box-shadow:inset 0 0 0 1px var(--color-selected-line)}
+.playscr .seg button:disabled{opacity:.45}
+.playscr .seg.num button{font-family:var(--font-mono);padding:0}
+.playscr .seg .sd{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px var(--color-fg-subtle)}
+.playscr .hint{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted)}
+
+/* time chips */
+.playscr .chips{display:flex;flex-wrap:wrap;gap:6px}
+.playscr .chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:52px;padding:0 12px;border-radius:var(--radius-full);border:1px solid var(--color-line-strong);font:500 var(--text-sm)/1 var(--font-mono);color:var(--color-fg-muted)}
+.playscr .chip:hover{background:var(--color-control);color:var(--color-fg)}
+.playscr .chip:active{background:var(--color-control-hover)}
+.playscr .chip[aria-checked=true]{background:var(--color-control-hover);border-color:var(--color-selected-line);box-shadow:inset 0 0 0 1px var(--color-selected-line);color:var(--color-fg)}
+.playscr .chip.word{font-family:var(--font-sans)}
+.playscr .steppers{display:grid;gap:8px;margin-top:12px}
+.playscr .stepper{display:inline-flex;align-items:center;border:1px solid var(--color-line-strong);border-radius:var(--radius-md);background:var(--color-canvas)}
+.playscr .stepper button{width:32px;height:30px;display:grid;place-items:center;color:var(--color-fg-muted)}
+.playscr .stepper button:hover{color:var(--color-fg);background:var(--color-control)}
+.playscr .stepper button:active{background:var(--color-control-hover)}
+.playscr .stepper button:disabled{opacity:.4}
+.playscr .stepper output{min-width:56px;text-align:center;font:500 var(--text-sm)/1 var(--font-mono)}
+
+/* blocks that replace the controls: connect Lichess, download Maia */
+.playscr .way{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:var(--radius-md);background:var(--color-canvas);border:1px solid var(--color-line-subtle)}
+.playscr .way p{color:var(--color-fg-secondary)}
+.playscr .way .row{display:flex;align-items:center;gap:10px}
+.playscr .way .row .t{flex:1;display:flex;flex-direction:column}
+.playscr .way .row b{font-weight:var(--font-weight-medium)}
+.playscr .way .dl{align-self:flex-start}
+/* Connect Lichess and offline: the moving contours (patterns.js backdrop) behind a card */
+.playscr .gate{position:relative;min-height:184px;display:grid;place-items:center;padding:20px 16px;border-radius:var(--radius-md);border:1px solid var(--color-line-subtle);background:var(--color-surface-sunken)}
+.playscr .gcard{width:100%;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:var(--radius-lg);background:var(--color-surface);border:1px solid var(--color-line-subtle);box-shadow:var(--shadow-2)}
+.playscr .gcard p{color:var(--color-fg-secondary)}
+.playscr .gcard .gt{display:flex;align-items:center;gap:8px;color:var(--color-fg)}
+.playscr .gcard .gt b{font-weight:var(--font-weight-semibold)}
+.playscr .gcard .gt .i{color:var(--color-fg-muted)}
+.playscr .gl{display:flex;align-items:center;gap:8px;height:32px;color:var(--color-fg-secondary)}
+
+/* the docked foot: the one primary action, or the wait */
+.playscr .foot{flex:none;border-top:1px solid var(--color-line-subtle);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.playscr .foot .btn.lg{width:100%}
+.playscr a.btn{text-decoration:none}
+.playscr .btn:disabled,.playscr .btn[aria-disabled=true]{opacity:.45}
+.playscr .btn[aria-disabled=true]:hover,.playscr .btn[aria-disabled=true]:active{background:none}
+.playscr .btn .i{flex:none}
+.playscr .wait{display:flex;align-items:center;gap:10px;height:36px}
+.playscr .wait b{flex:1;font-weight:var(--font-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playscr .wait time{font-family:var(--font-mono);color:var(--color-fg-muted)}
+
+/* ---------- game ---------- */
+.playscr .gbar{flex:none;display:flex;align-items:center;gap:4px;height:44px;padding:0 8px 0 16px;border-bottom:1px solid var(--color-line-subtle)}
+.playscr .gbar .meta{flex:1;color:var(--color-fg-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playscr .notice{flex:none;display:flex;gap:10px;padding:10px 16px;border-bottom:1px solid var(--color-line-subtle);color:var(--color-fg-secondary);font-size:var(--text-xs);line-height:var(--leading-xs)}
+.playscr .notice .i{margin-top:0;color:var(--color-fg-muted)}
+.playscr .nt{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 0 12px}
+.playscr .nt .mrow{display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1fr);height:32px;align-items:center;padding-right:12px}
+.playscr .nt .num{font:400 var(--text-xs)/1 var(--font-mono);color:var(--color-fg-subtle);padding-left:16px}
+.playscr .nt .mv{display:flex;align-items:center;width:calc(100% - 4px);height:26px;padding:0 8px;border-radius:var(--radius-sm);font-weight:var(--font-weight-medium);font-size:var(--text-base);white-space:nowrap}
+.playscr .nt .mv:hover{background:var(--color-control)}
+.playscr .nt .mv:active{background:var(--color-control-hover)}
+.playscr .nt .mv.sel{background:var(--color-accent-soft);color:var(--color-accent-fg);box-shadow:inset 2px 0 0 var(--color-selected-line)}
+.playscr .nt .fig{width:1.35em;height:1.35em;margin:0 -.14em 0 -.06em}
+.playscr .nt .endrow{padding:8px 16px 0;font:600 var(--text-sm)/20px var(--font-mono);color:var(--color-fg)}
+.playscr .nt .empty{padding:12px 16px;color:var(--color-fg-muted)}
+.playscr .fb{flex:none;padding:0 16px;font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-secondary);min-height:0}
+.playscr .fb:not(:empty){padding:10px 16px}
+.playscr .acts{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--color-line-subtle)}
+.playscr .acts .grow{flex:1}
+.playscr .btn.danger{color:var(--color-danger);border-color:var(--color-danger-line)}
+.playscr .btn.danger:hover{background:var(--color-danger-soft)}
+.playscr .btn.danger:active{background:color-mix(in oklch,var(--color-danger) 24%,var(--color-surface))}
+.playscr .btn.danger.confirm{background:var(--color-danger-solid);border-color:transparent;color:var(--color-solid-fg)}
+/* filled controls: the two-tone ring outside the fill, so it holds 3:1 on the fill and on the panel */
+.playscr .btn.pri:focus-visible,.playscr .btn.danger.confirm:focus-visible{outline:none;box-shadow:var(--ring-two-tone)}
+.playscr .btn:active{background:var(--color-control-hover)}
+.playscr .btn.pri:active{background:var(--color-accent-solid-hover)}
+
+/* the coach stopped the game: said in the panel too, with the same choices, so the game never waits on a
+   closed coach column */
+.playscr .pause{flex:none;display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-top:1px solid var(--color-line-subtle);background:color-mix(in oklch,var(--color-warn) 10%,var(--color-surface))}
+.playscr .pause p{display:flex;gap:8px;color:var(--color-fg)}
+.playscr .pause p .i{flex:none;margin-top:2px;color:var(--color-fg-muted)}
+.playscr .pause .pa{display:flex;flex-wrap:wrap;gap:8px}
+
+/* game over */
+.playscr .result{flex:none;display:flex;flex-direction:column;gap:4px;padding:16px;border-bottom:1px solid var(--color-line-subtle)}
+.playscr .result .rl{display:flex;align-items:baseline;gap:10px}
+.playscr .result h2{flex:1;font-size:20px;line-height:28px;font-weight:var(--font-weight-semibold);letter-spacing:-.01em}
+.playscr .result .score{font:600 var(--text-base)/var(--leading-base) var(--font-mono);color:var(--color-fg-secondary)}
+.playscr .result .why{color:var(--color-fg-secondary)}
+.playscr .result .meta{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted)}
+/* the game's evaluation: ordered dither (patterns.js), or the dot bar while it is checked */
+.playscr .evx:not(:empty){margin-top:12px}
+.playscr .evg{height:88px;cursor:pointer}
+.playscr .evw{height:88px;display:grid;place-items:center}
+.playscr .evc{margin-top:6px;font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted)}
+.playscr .waitln{flex:1 1 100%;display:flex;align-items:center;gap:8px;color:var(--color-fg-secondary)}
+.playscr .result .ra{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.playscr .result .ra .pri{flex:1 1 100%}
+
+/* menus (the opponent list) */
+.play-menu{position:fixed;z-index:30;width:var(--mw,320px);overflow-y:auto;overflow-x:hidden;padding:6px;border-radius:var(--radius-lg);background:var(--color-surface-raised);border:1px solid var(--color-line);box-shadow:var(--shadow-3)}
+.play-menu .mg{padding:8px 8px 4px;font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle);display:flex;gap:6px}
+.play-menu .mi{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;border-radius:var(--radius-sm);color:var(--color-fg)}
+.play-menu .mi:hover,.play-menu .mi:focus-visible{background:var(--color-control)}
+.play-menu .mi:active{background:var(--color-control-hover)}
+.play-menu .mi:focus-visible{outline:2px solid var(--color-accent);outline-offset:-2px}
+.play-menu .mi .t{flex:1;display:flex;flex-direction:column;min-width:0}
+.play-menu .mi .t b{font-weight:var(--font-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.play-menu .mi .t span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted)}
+.play-menu .mi .ck{color:var(--color-accent);visibility:hidden}
+.play-menu .mi[aria-checked=true] .ck{visibility:visible}
+.play-menu .mi.add{min-height:36px;color:var(--color-fg-muted)}
+.play-menu .pav{position:relative;width:28px;height:28px;flex:none;border-radius:var(--radius-sm);display:grid;place-items:center;background:var(--color-control);color:var(--color-fg)}
+.play-menu .pav img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.play-menu .sepl{height:1px;margin:6px 4px;background:var(--color-line-subtle)}
+
+/* starting a game: the player rows come in and the panel turns into the game, once */
+.playscr.starting .prow{animation:play-in var(--dur-slow) var(--ease-out) both}
+.playscr.starting .prow.top{animation-name:play-in-top}
+.playscr.starting .side>*{animation:play-fade var(--dur-slow) var(--ease-out) both}
+@keyframes play-in{from{opacity:0;transform:translateY(-6px)}}
+@keyframes play-in-top{from{opacity:0;transform:translateY(6px)}}
+@keyframes play-fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.playscr .prow{transition:none}.playscr.starting .prow,.playscr.starting .side>*{animation:none}}
+
+/* ---------- the coach as the opponent ---------- */
+.playscr .pav.coachav{background:var(--color-control);overflow:hidden;align-items:end}
+.playscr .pav.coachav .fig{width:26px!important;height:26px!important}
+.playscr .opp .pav.coachav .fig{width:30px!important;height:30px!important}
+.play-menu .pav.coachav{overflow:hidden;align-items:end}
+.play-menu .pav.coachav .fig{width:26px!important;height:26px!important}
+.playscr .bd .arw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.playscr .racts{display:none;gap:2px;margin-left:auto}
+.playscr .racts+.clock{margin-left:4px}
+.playscr .racts .ib:disabled{opacity:.45;cursor:default}
+.playscr .racts .ib:disabled:hover{background:none;color:var(--color-fg-muted)}
+/* the coach floats over a small window: the board moves out from under it and the panel steps aside */
+.playscr.narrow{grid-template-columns:minmax(0,1fr) 0;padding-right:var(--coachw,380px)}
+.playscr.narrow .side{visibility:hidden}
+.playscr.narrow .racts{display:inline-flex}
+.msg[data-pc] .text .mv{cursor:default}
+.tb [data-act="coach"][aria-disabled=true]{opacity:.45;cursor:default}
+.tb [data-act="coach"][aria-disabled=true]:hover{background:none;color:var(--color-fg-muted)}
+/* the coach column takes the room a game's panel would: the panel narrows so the board keeps its size */
+.playscr.vs-coach{--rw:clamp(256px,19vw,320px)}

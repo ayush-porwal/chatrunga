@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Ashwamat pieces</title>
+<style>
+*{margin:0;box-sizing:border-box}
+body{font-family:"Geist",system-ui,sans-serif;background:#0f0f12;color:#f3f3f6;-webkit-font-smoothing:antialiased;padding:48px 64px;font-size:13px;line-height:20px}
+h1{font-size:32px;line-height:40px;letter-spacing:-0.025em;font-weight:600}
+h2{font-size:15px;line-height:24px;font-weight:600;margin:32px 0 12px}
+.note{color:#b6b7bd;margin-top:4px;max-width:80ch}
+.set{display:flex;gap:0;border-radius:8px;overflow:hidden;width:max-content}
+.set div{width:120px;height:120px;display:flex;align-items:center;justify-content:center}
+.set img{width:112px;height:112px}
+.close div{width:240px;height:240px}.close img{width:240px;height:240px}
+.paper div{background:#efe9dc}.dark div{background:#1d1e21}
+.boards{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.bd{display:grid;grid-template-columns:repeat(8,var(--s));border-radius:4px;overflow:hidden}
+.bd div{width:var(--s);height:var(--s);display:flex;align-items:center;justify-content:center}
+.bd img{width:100%;height:100%}
+.l{background:#f0d9b5}.d{background:#b58863}
+.tgl{display:flex;gap:4px;margin-top:16px}.tgl button{font:inherit;font-size:13px;line-height:20px;height:32px;padding:0 12px;border-radius:6px;border:1px solid #35363b;background:#1b1c20;color:#d9dadf;cursor:pointer}.tgl button[aria-pressed=true]{background:#2c2f4a;border-color:#5b63b0;color:#f3f3f6}
+.cap{font-size:12px;line-height:16px;color:#b6b7bd;margin-top:8px}
+</style>
+<body>
+<h1>Ashwamat pieces, draft 3</h1>
+<p class="note">Turned Staunton profiles, engraved. Each hatch line is shaded like a ring lit from the front left, bows with the form, and thins at the right rim. Black pieces carry paper highlights and a rim light. Sizes use the app's own fit: Ladder (king 80% of the square down to pawn 70%) or Uniform (all 80%).</p>
+<div class="tgl"><button data-m="ladder" aria-pressed="true">Ladder</button><button data-m="uniform" aria-pressed="false">Uniform</button></div>
+<h2>The set at 112 px</h2>
+<div class="set paper" id="s1"></div><div style="height:12px"></div><div class="set dark" id="s2"></div>
+<h2>Close up, 240 px squares</h2>
+<div class="set paper close" id="close"></div>
+<h2>On a board</h2>
+<div class="boards" id="boards"></div>
+<script>
+const order=["K","Q","R","B","N","P"];
+for(const [id,cols] of [["s1",["w","b"]],["s2",["w","b"]]]){const el=document.getElementById(id);for(const c of cols)for(const p of order)el.insertAdjacentHTML("beforeend",`<div><img data-f="${c}${p}" src="ashwamat/ladder/${c}${p}.svg" alt="${c}${p}"></div>`)}
+for(const f of ["wN","bN","wK","bQ","wB"])document.getElementById("close").insertAdjacentHTML("beforeend",`<div><img data-f="${f}" src="ashwamat/ladder/${f}.svg"></div>`);
+const BASE=document.querySelector("#s1 img").src.replace(/ashwamat\/ladder\/wK\.svg$/,"");let MODE="ladder";
+const fen="r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R";
+function board(s,plain){let h=`<div class="bd" style="--s:${s}px">`;fen.split("/").forEach((r,ri)=>{let f=0;for(const ch of r){if(/\d/.test(ch)){for(let k=0;k<+ch;k++,f++)h+=`<div class="${(ri+f)%2?"d":"l"}"></div>`}else{const c=ch===ch.toUpperCase()?"w":"b";h+=`<div class="${(ri+f)%2?"d":"l"}"><img data-f="${c}${ch.toUpperCase()}" data-plain="${plain?1:""}" src="${BASE}ashwamat/${plain?"plain/":""}${MODE}/${c}${ch.toUpperCase()}.svg"></div>`;f++}}});return h+"</div>"}
+const B=document.getElementById("boards");
+[[72,false,"72 px squares"],[48,false,"48 px squares"],[32,false,"32 px, engraved"],[32,true,"32 px, plain"]].forEach(([s,pl,t])=>B.insertAdjacentHTML("beforeend",`<div>${board(s,pl)}<div class="cap">${t}</div></div>`));
+document.querySelectorAll(".tgl button").forEach(b=>b.onclick=()=>{MODE=b.dataset.m;document.querySelectorAll(".tgl button").forEach(x=>x.setAttribute("aria-pressed",x===b));document.querySelectorAll("img[data-f]").forEach(i=>{i.src=`${BASE}ashwamat/${i.dataset.plain?"plain/":""}${MODE}/${i.dataset.f}.svg`})});
+</script></body>

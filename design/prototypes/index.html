@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ashwamat prototypes</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --color-canvas:oklch(0.17 0.005 277);--color-line-subtle:oklch(0.335 0.009 277);
+  --color-fg:oklch(0.965 0.004 277);--color-fg-muted:oklch(0.78 0.009 277);--color-fg-subtle:oklch(0.68 0.011 277);
+  --color-accent-solid:oklch(0.68 0.164 277);--color-accent-soft:oklch(0.285 0.05 277);
+}
+*{margin:0;box-sizing:border-box}
+body{background:var(--color-canvas);color:var(--color-fg);font:14px/20px Geist,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:48px 24px}
+h1{font-size:22px;line-height:28px;font-weight:600}
+.sub{color:var(--color-fg-muted);margin:4px 0 32px}
+h2{font-size:13px;line-height:18px;font-weight:500;color:var(--color-fg-subtle);margin:28px 0 6px}
+ul{list-style:none;padding:0}
+li a{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 12px;margin:0 -12px;border-radius:10px;color:inherit;text-decoration:none}
+li a:hover{background:oklch(0.22 0.008 277)}
+li a:focus-visible{outline:2px solid var(--color-accent-solid);outline-offset:0}
+li b{font-weight:500}
+li small{grid-column:1;color:var(--color-fg-muted);font-size:13px;line-height:19px}
+li time{grid-row:1;grid-column:2;color:var(--color-fg-subtle);font-size:12px;font-variant-numeric:tabular-nums}
+.new b::after{content:"New";margin-left:8px;padding:1px 6px;border-radius:5px;background:var(--color-accent-soft);color:var(--color-fg);font-size:11px;font-weight:500;vertical-align:1px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ashwamat prototypes</h1>
+  <p class="sub">Latest work first. Each page is live: click through, resize the window.</p>
+
+  <h2>Screens</h2>
+  <ul>
+    <li class="new"><a href="play/"><b>Play</b><time>20 Dec</time><small>Patterns and loaders by default: engine starting and Lichess connecting show the dot-bar sweep, the Maia download a dot bar, offline and not-connected sit on the contour backdrop, the game-over chart is the dither graph and the coach waits with coach dots. Setup with a quiet opponent picker (Maia by rating, Stockfish strength, Lc0, Lichess pairing, a friend, Lichess AI), real time presets as chips and one start button; a playable game with ticking clocks, draw, resign and abort; game over leads to review or analysis.</small></a></li>
+    <li class="new"><a href="review/"><b>Game review</b><time>20 Dec</time><small>Patterns and loaders by default: the winning-chances chart is the dither graph, a running review and the Maia download are dot bars, the coach's key-moment commentary waits with coach dots and an empty key-moments card shows the engraving. Pick your side, then the review runs move by move. Summary with accuracy, the move marks, key moments with the coach's commentary, opening, phases and practice themes; move list with best lines; linked charts of winning chances, difficulty and move times; settings, stale review and coach-off states.</small></a></li>
+    <li class="new"><a href="openings/"><b>Opening explorer</b><time>20 Dec</time><small>Looking up an opponent plays their games through the fingerprint loader; their summary is a fingerprint; loading uses the dot-bar sweep; offline and no-games states sit on the contour backdrop. Board and the explorer for its position: opening name, the line so far, Masters, Lichess, your games or an opponent's, filters, a move table with results, ratings and performance, and the top games. Opens in Analysis, adds to a repertoire, or prepares against an opponent.</small></a></li>
+    <li class="new"><a href="repertoire/"><b>Repertoire</b><time>20 Dec</time><small>Patterns and loaders by default: the health check and imports run as dot bars, loading uses the dot-bar sweep, first run and offline sit on the contour backdrop, nothing due shows the engraving and chapters carry a game fingerprint. Your repertoires by colour with due counts and health; study with chapters, choices, notes, your games, Maia's likely moves and a health check; practice sets, learn new, rehearse and weak spots, with a session on the board.</small></a></li>
+    <li class="new"><a href="prep/"><b>Prep</b><time>20 Dec</time><small>Patterns and loaders by default: syncing is a dot bar, an opponent lookup reads their games through the fingerprint loader and summarises them as a fingerprint, no games sits on the contour backdrop and calm states show the engraving. Your games replayed against your repertoire: moves you forgot, replies you haven't prepared, lines you stayed in and openings outside it, ranked by games, each with its fix. Opponent lookup by Lichess or Chess.com username.</small></a></li>
+    <li class="new"><a href="insights/"><b>Insights</b><time>20 Dec</time><small>Patterns and loaders by default: the rating trend is the dither graph, openings carry a game fingerprint, analysing runs as a dot bar, no games sits on the contour backdrop and too-few or nothing-matches states show the engraving. Patterns across your recent games: openings that cost you, accuracy by phase, time trouble and mistakes that repeat. Each finding shows its position and the games, and leads to its fix.</small></a></li>
+    <li class="new"><a href="training/"><b>Training</b><time>20 Dec</time><small>Patterns and loaders by default: grandmaster scoring and the daily test chart are dither graphs, the engine starting shows the dot-bar sweep, a session's progress is a dot bar and offline sits on the contour backdrop. Trainers from the Lucas Chess audit: guess the move, endgames, measure progress, openings and board vision, each with its settings and history. Play like a grandmaster runs end to end on the Opera Game, scored by Stockfish.</small></a></li>
+    <li class="new"><a href="analysis/"><b>Analysis</b><time>20 Dec</time><small>The eval graph is the dither graph (click to jump to a move); a starting engine shows the dot-bar sweep. Opens the move, position or game other screens link to. Board with real Stockfish and Lc0 lines, the move tree, book, Top games at this position (with source, rating, speed, year and order filters) and an annotation bar. Two layouts to compare: the engine under the board, or one right panel for engine, moves and book. Two engines side by side or compared in one table, threat, lock, pause and up to 5 lines. Open boards are tabs in the top bar after the screen name, with New board always there. Game rows on Home open here; the sidebar links both screens. Every conditional part has a switch. Engines sit under the board or in the side panel, the user's choice from the engine header; remembered.</small></a></li>
+    <li class="new"><a href="home/"><b>Home</b><time>20 Dec</time><small>Patterns and loaders by default: the top bar's background job is a dot bar (“Reviewing 2 of 5 games”); first run shows moving contours behind the empty card, and a new First sync preset (also reached by Connect Lichess) shows the halftone knight loader while the first import runs, with its count in the top bar; the coach waits with coach dots saying what it is looking at. Lake banner with the quick game on top; your games on the left; today, ratings, findings, live broadcasts and news on the right. The coach opens as a card beside the content from the top bar (⌘J), and floats over the content when the window is narrow. The bell holds notifications; “Push a notification” shows how one arrives from the server. Every section that only shows when it has something can be switched on and off, with presets for everything, nothing waiting and first run. Design audit fixes: Play opens the Play screen with your picks; every row and button either works or says it isn't built yet; buttons that repeat name their row; a shorter banner so Last games shows at 960×600. Shell, on every screen: the place name is the screen's heading, the sidebar is a labelled navigation with a 3:1 current-screen bar, the closed coach column is out of the Tab order, notifications are keyboard-operable, Back/Forward disable, the page scrolls instead of clipping at 200–400% zoom, and the prototype bar starts folded.</small></a></li>
+    <li><a href="notation/"><b>Notation tree</b><small>Move list with variations. Design audit fixes: language set, columns wrap on narrow windows, 24 px move and fold targets.</small></a></li>
+  </ul>
+
+  <h2>Coach</h2>
+  <ul>
+    <li class="new"><a href="coach-lab/"><b>Coach lab</b><time>20 Dec</time><small>The reply waits with the coach dots and what the coach is looking at (“Looking at move 17”) until the first words arrive. Lake banner with the quick game: one sentence for who plays whom, a glass Play button carrying the clock, opponent and clock menus that keep their size, checked against WCAG 2.2 AA. Coach chat beside its settings; Tusky and Lissa figures that breathe, blink, think and talk. Design audit fixes: one accent (selected chips use the selected state, no gold rim), a deeper glass and an eased scrim so text over the lake holds 4.5:1 with margin, replies announced once when complete, radios with arrow keys, a keyboard Past chats menu, chips that never loop.</small></a></li>
+  </ul>
+
+  <h2>Foundations</h2>
+  <ul>
+    <li class="new"><a href="theme-lab/"><b>Theme lab</b><time>20 Dec</time><small>Colour families, dark and light, brand colour, board, pieces, fonts, density and corners. Shows the whole app by default (click around in it, or pick the review mock and Decisions); every change restyles each app screen open in this browser, and Reset to app defaults brings back their built-in look. Check contrast lists every WCAG 2.2 AA failure on the screen or across all screens and presets, and outlines it on the preview.</small></a></li>
+    <li class="new"><a href="background-lab/"><b>Background lab</b><time>20 Dec</time><small>Window material (solid, vibrancy, Mica) and wallpaper, photo background and system board colour, shown on the whole app and applied to it, along with the halftone picture (Home banner, empty screens), the dot field and move ripple (Analysis), the dot-matrix loader and the photo avatar. Reset to app defaults brings back the built-in look. Check contrast works as in the theme lab.</small></a></li>
+    <li><a href="pieces/"><b>Pieces</b><small>Piece set studies and board looks.</small></a></li>
+    <li class="new"><a href="patterns/"><b>Patterns</b><time>20 Dec</time><small>Ordered dither eval graph, engraving, game fingerprints and their loader, contour lines and moving contours, fine grain. Now drawn by the screens' shared renderer (shell/patterns.js), so the board and the screens are one implementation; every screen uses them by default.</small></a></li>
+    <li class="new"><a href="loaders/"><b>Loaders</b><time>20 Dec</time><small>Dot bar (known length), sweep (unknown), done, coach dots and the halftone knight, each with its reduced-motion form; appear after 300 ms, hold at least 400 ms. Drawn by shell/patterns.js, the same code the screens use.</small></a></li>
+  </ul>
+</main>
+</body>
+</html>

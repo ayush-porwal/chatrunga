@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Background lab</title>
+    <link rel="stylesheet" href="../theme-lab/vendor/chessground/chessground.base.css" />
+    <link rel="stylesheet" href="../theme-lab/pieces/pieces.css" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <!-- Icon sprite (Lucide-style strokes, as the app uses lucide-react). -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18" /></symbol>
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></symbol>
+        <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><circle cx="11" cy="14" r="2.5" /><path d="m13 16 2 2" /></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18" /><path d="M8 17V11M13 17V7M18 17v-4" /></symbol>
+        <symbol id="i-swords" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2" /><path d="M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l-2 2 2 2 2-2M7 17l-3 3" /></symbol>
+        <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M19.4 14.6a2 2 0 1 1-2.8 2.8L15 19l-3-3-3 3-2-2 1.5-1.6a2 2 0 1 0-2.8-2.8L4 14l-2-2 3-3-3-3 2-2 3 3 1.6-1.5a2 2 0 1 1 2.8 2.8L10 9l2 2 3-3 3 3-1.5 1.6a2 2 0 1 1 2.9 2z" /></symbol>
+        <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" /></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.8l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.8v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></symbol>
+        <symbol id="i-first" viewBox="0 0 24 24"><path d="M17 18 11 12l6-6M7 6v12" /></symbol>
+        <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+        <symbol id="i-last" viewBox="0 0 24 24"><path d="m7 18 6-6-6-6M17 6v12" /></symbol>
+        <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /><path d="M9 9h6v6H9zM9 1v4M15 1v4M9 19v4M15 19v4M1 9h4M1 15h4M19 9h4M19 15h4" /></symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z" /><path d="m2 17 10 5 10-5M2 12l10 5 10-5" /></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></symbol>
+        <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol>
+      </defs>
+    </svg>
+
+    <div class="stage" id="stage">
+      <canvas class="desk" id="desk" aria-hidden="true"></canvas>
+
+      <div class="win" id="win">
+        <img class="win-photo" id="winPhoto" alt="" hidden />
+        <div class="win-overlay" id="winOverlay" hidden></div>
+        <div class="chrome-bg" id="chromeBg" aria-hidden="true"><canvas id="micaCanvas"></canvas></div>
+
+        <div class="app">
+          <header class="titlebar">
+            <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+            <button class="icon-btn" aria-label="Toggle sidebar"><svg class="ic"><use href="#i-sidebar" /></svg></button>
+            <div class="title"><span class="name" id="sceneTitle">Home</span><span class="meta" id="sceneMeta"></span></div>
+          </header>
+
+          <nav class="sidebar" aria-label="App">
+            <div class="nav-group">
+              <a class="nav-item" data-go="home"><svg class="ic"><use href="#i-home" /></svg>Home</a>
+              <div class="group-label">Game</div>
+              <a class="nav-item"><svg class="ic"><use href="#i-rotate" /></svg>New game</a>
+              <a class="nav-item" data-go="analyze"><svg class="ic"><use href="#i-file" /></svg>Analyze</a>
+              <a class="nav-item"><svg class="ic"><use href="#i-chart" /></svg>Game review</a>
+              <a class="nav-item"><svg class="ic"><use href="#i-swords" /></svg>Engine game</a>
+              <a class="nav-item"><svg class="ic"><use href="#i-puzzle" /></svg>Puzzles</a>
+              <a class="nav-item"><svg class="ic"><use href="#i-book" /></svg>Repertoire</a>
+              <a class="nav-item" data-go="empty"><svg class="ic"><use href="#i-db" /></svg>Databases</a>
+            </div>
+            <div class="nav-group">
+              <a class="nav-item" data-go="player"><canvas class="nav-avatar" id="navAvatar" aria-hidden="true"></canvas>You</a>
+              <a class="nav-item"><svg class="ic"><use href="#i-settings" /></svg>Settings</a>
+            </div>
+          </nav>
+
+          <main class="panel" id="panel">
+            <canvas class="layer layer-halftone" id="halftone" aria-hidden="true"></canvas>
+            <canvas class="layer layer-field" id="field" aria-hidden="true"></canvas>
+
+            <!-- ============================== Home -->
+            <section class="scene scene-home" data-scene="home">
+              <div class="home-copy">
+                <h1>Good evening</h1>
+                <p class="lede">Pick up where you left off.</p>
+                <div class="resume">
+                  <a class="resume-row">
+                    <span class="resume-ic"><svg class="ic"><use href="#i-chart" /></svg></span>
+                    <span><b>Morphy vs Duke Karl</b><small>Game review, move 13 of 17</small></span>
+                  </a>
+                  <a class="resume-row">
+                    <span class="resume-ic"><svg class="ic"><use href="#i-book" /></svg></span>
+                    <span><b>Tarrasch Defence</b><small>Repertoire, 12 lines due today</small></span>
+                  </a>
+                  <a class="resume-row">
+                    <span class="resume-ic"><svg class="ic"><use href="#i-puzzle" /></svg></span>
+                    <span><b>Daily puzzle</b><small>Mate in 3, rated 1840</small></span>
+                  </a>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-primary"><svg class="ic"><use href="#i-plus" /></svg>New game</button>
+                  <button class="btn btn-outline"><svg class="ic"><use href="#i-upload" /></svg>Import PGN</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============================== Empty state -->
+            <section class="scene scene-empty" data-scene="empty">
+              <div class="empty-copy">
+                <h1>No games in this database</h1>
+                <p>Import a PGN file or save a game you played, and it shows up here.</p>
+                <div class="btn-row">
+                  <button class="btn btn-primary"><svg class="ic"><use href="#i-upload" /></svg>Import PGN</button>
+                  <button class="btn btn-outline"><svg class="ic"><use href="#i-plus" /></svg>New game</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- ============================== Analyze -->
+            <section class="scene scene-analyze" data-scene="analyze">
+              <div class="board-col" id="boardCol">
+                <div class="player"><span class="side-dot black"></span><b>Duke Karl / Count Isouard</b></div>
+                <div class="board-row" id="boardRow">
+                  <div class="evalbar" aria-label="Evaluation"><div class="evalbar-fill" id="evalFill"></div><span class="evalbar-label" id="evalLabel">0.0</span></div>
+                  <div class="board-frame" id="boardFrame"><div id="board" class="cg-wrap piece-set-cburnett"></div></div>
+                </div>
+                <div class="player"><span class="side-dot white"></span><b>Paul Morphy</b><small>Paris 1858</small></div>
+              </div>
+
+              <aside class="analysis">
+                <div class="card engine">
+                  <div class="engine-head">
+                    <svg class="ic"><use href="#i-cpu" /></svg>
+                    <b>Stockfish 17</b>
+                    <span class="engine-depth mono" id="engineDepth">depth 22</span>
+                  </div>
+                  <div class="engine-status">
+                    <canvas class="loader" id="loader" aria-hidden="true"></canvas>
+                    <span id="loaderText" role="status">Engine starting</span>
+                  </div>
+                  <ol class="lines" id="lines"></ol>
+                </div>
+                <div class="card moves-card">
+                  <div class="moves-head"><b>Moves</b><span>C41 · Philidor Defence</span></div>
+                  <div class="moves" id="moves"></div>
+                </div>
+                <div class="nav-row">
+                  <button class="btn btn-outline icon-sq" aria-label="First move" id="navFirst"><svg class="ic"><use href="#i-first" /></svg></button>
+                  <button class="btn btn-outline icon-sq" aria-label="Previous move" disabled><svg class="ic"><use href="#i-prev" /></svg></button>
+                  <span class="ply mono" id="plyLabel">0 / 33</span>
+                  <button class="btn btn-outline icon-sq" aria-label="Next move" id="navNext"><svg class="ic"><use href="#i-next" /></svg></button>
+                  <button class="btn btn-outline icon-sq" aria-label="Last move" disabled><svg class="ic"><use href="#i-last" /></svg></button>
+                </div>
+              </aside>
+            </section>
+
+            <!-- ============================== Player card -->
+            <section class="scene scene-player" data-scene="player">
+              <div class="player-card card">
+                <canvas class="avatar avatar-xl" id="avatarXl" aria-label="Your picture"></canvas>
+                <h1>You</h1>
+                <p class="handle">Rapid 1840 · Blitz 1765</p>
+                <dl class="stats">
+                  <div><dt>Games</dt><dd>312</dd></div>
+                  <div><dt>Score</dt><dd>54%</dd></div>
+                  <div><dt>Puzzles</dt><dd>2015</dd></div>
+                </dl>
+              </div>
+              <div class="recent card">
+                <h2>Recent games</h2>
+                <div class="recent-row">
+                  <canvas class="avatar avatar-sm" data-avatar aria-hidden="true"></canvas>
+                  <span><b>You vs Maia 1500</b><small>Won by checkmate, 34 moves</small></span>
+                  <span class="result is-win">1-0</span>
+                </div>
+                <div class="recent-row">
+                  <span class="avatar avatar-sm avatar-letter">S</span>
+                  <span><b>Stockfish level 6 vs You</b><small>Lost on time, 51 moves</small></span>
+                  <span class="result is-loss">1-0</span>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============================== lab controls (docked; neutral styling, never themed) -->
+    <button type="button" class="lab-show" id="labShow" aria-controls="lab" hidden>Show lab controls</button>
+    <aside class="lab" id="lab" aria-label="Background lab controls">
+      <header class="lab-top">
+        <div class="lab-title"><h1><svg class="ic"><use href="#i-layers" /></svg>Background lab</h1><button type="button" class="lab-link" id="labHide" aria-controls="lab" aria-expanded="true">Hide controls</button></div>
+        <p>Try backgrounds, dot effects, a system board colour and window materials. What you change here applies to every app screen open in this browser.</p>
+        <div class="lab-applied">
+          <p class="lab-note" id="appStatus" role="status"></p>
+          <button type="button" class="lab-link" id="appReset">Reset to app defaults</button>
+        </div>
+      </header>
+
+      <section class="lab-sec" id="contrastSec" aria-labelledby="secContrast"></section>
+
+      <section class="lab-sec" aria-labelledby="secView">
+        <h2 id="secView">Screen</h2>
+        <p class="lab-hint">The real app screens, or the lab's mock with the halftone picture, dot field, loader and photo avatar.</p>
+        <div class="lab-seg" role="radiogroup" aria-label="Preview" id="previewSeg">
+          <button type="button" role="radio" data-value="app">App screens</button>
+          <button type="button" role="radio" data-value="mock">Lab mock</button>
+        </div>
+        <div class="lab-app" id="appPick">
+          <label class="lab-field">Screen<select id="appScreen"></select></label>
+          <a class="lab-btn lab-open" id="appOpen" href="../home/" target="_blank" rel="noopener">Open in app<svg class="ic" aria-hidden="true"><use href="#i-external" /></svg><span class="sr-only"> (opens a new tab)</span></a>
+          <p class="lab-note">Colours and dark or light come from the theme lab. Click around in the preview: the sidebar and links move between screens, and the prototype bar at the bottom switches states.</p>
+        </div>
+        <div class="lab-mock" id="mockPick">
+        <div class="lab-seg four" role="radiogroup" aria-label="Screen" id="sceneSeg">
+          <button type="button" role="radio" data-value="home">Home</button>
+          <button type="button" role="radio" data-value="empty">Empty</button>
+          <button type="button" role="radio" data-value="analyze">Analyze</button>
+          <button type="button" role="radio" data-value="player">Player</button>
+        </div>
+        <div class="lab-seg" role="radiogroup" aria-label="Mode" id="modeSeg">
+          <button type="button" role="radio" data-value="dark">Dark</button>
+          <button type="button" role="radio" data-value="light">Light</button>
+        </div>
+        <p class="lab-note">Dark and Light switch the lab mock only; app screens follow the theme lab.</p>
+        </div>
+        <label class="lab-field">Motion
+          <select id="motionSelect">
+            <option value="system">Follow system setting</option>
+            <option value="reduce">Reduce motion</option>
+            <option value="full">Full motion</option>
+          </select>
+        </label>
+        <p class="lab-note" id="motionNote"></p>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secHalftone">
+        <div class="lab-sec-head"><h2 id="secHalftone">Halftone picture</h2><label class="lab-check"><input type="checkbox" id="htOn" /> On</label></div>
+        <p class="lab-hint">A quiet picture made of dots on Home's banner and on empty screens (Home's first run, Openings, Prep, Insights). Static, so it costs nothing after the first draw.</p>
+        <div class="lab-seg" role="radiogroup" aria-label="Picture" id="htSubjectSeg">
+          <button type="button" role="radio" data-value="knight">Knight mark</button>
+          <button type="button" role="radio" data-value="opera">Opera Game</button>
+        </div>
+        <label class="lab-field" id="htPiecesField">Pieces in the position<select id="htPieces"></select></label>
+        <label class="lab-slider"><span>Dot spacing <output id="htSpacingOut"></output></span><input type="range" id="htSpacing" min="4" max="24" step="1" /></label>
+        <label class="lab-slider"><span>Smallest dot <output id="htMinOut"></output></span><input type="range" id="htMin" min="0" max="0.5" step="0.01" /></label>
+        <label class="lab-slider"><span>Largest dot <output id="htMaxOut"></output></span><input type="range" id="htMax" min="0.3" max="1.3" step="0.01" /></label>
+        <label class="lab-slider"><span>Screen angle <output id="htAngleOut"></output></span><input type="range" id="htAngle" min="0" max="90" step="1" /></label>
+        <label class="lab-slider"><span>Colour strength <output id="htStrengthOut"></output></span><input type="range" id="htStrength" min="0.2" max="1.6" step="0.05" /></label>
+        <p class="lab-note">Dots run from <code>line-subtle</code> to <code>line</code> at 100%, and toward <code>line-strong</code> above it.</p>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secField">
+        <div class="lab-sec-head"><h2 id="secField">Evaluation dot field</h2><label class="lab-check"><input type="checkbox" id="fieldOn" /> On</label></div>
+        <p class="lab-hint">A dot grid behind the Analysis panels that leans toward the side that is better. Never under the board.</p>
+        <label class="lab-slider"><span>Evaluation <output id="evalOut"></output></span><input type="range" id="evalSlider" min="-5" max="5" step="0.1" /></label>
+        <p class="lab-note">On Analysis the evaluation comes from the position; this slider and the Opera Game move the lab mock only.</p>
+        <label class="lab-slider"><span>Strength <output id="fieldStrengthOut"></output></span><input type="range" id="fieldStrength" min="0" max="1" step="0.05" /></label>
+        <div class="lab-row">
+          <button type="button" class="lab-btn primary" id="playGame">Play the Opera Game</button>
+          <button type="button" class="lab-btn" id="resetGame">Start again</button>
+        </div>
+        <p class="lab-note">Plays Morphy's game move by move, with the board and evaluation following.</p>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secRipple">
+        <div class="lab-sec-head"><h2 id="secRipple">Move ripple</h2><label class="lab-check"><input type="checkbox" id="rippleOn" /> On</label></div>
+        <p class="lab-hint">Dots pulse out from the board once when you move. Opponent moves stay quiet. On Analysis it plays when you step forward to one of your own moves; You play below sets the side on the lab mock.</p>
+        <div class="lab-seg" role="radiogroup" aria-label="You play" id="youSeg">
+          <button type="button" role="radio" data-value="white">You play White</button>
+          <button type="button" role="radio" data-value="black">You play Black</button>
+        </div>
+        <div class="lab-row">
+          <button type="button" class="lab-btn" id="playMove">Play next move</button>
+          <span class="lab-note" id="nextMoveNote"></span>
+        </div>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secLoader">
+        <div class="lab-sec-head"><h2 id="secLoader">Dot-matrix loader</h2><label class="lab-check"><input type="checkbox" id="loaderOn" /> On</label></div>
+        <p class="lab-hint">Replaces the dots while the engine starts and while a review runs: Analysis's engine panel (Engine starting), Openings while loading, and the review count in the top bar.</p>
+        <div class="lab-seg" role="radiogroup" aria-label="Loader state" id="loaderSeg">
+          <button type="button" role="radio" data-value="starting">Engine starting</button>
+          <button type="button" role="radio" data-value="analysing">Analysing</button>
+        </div>
+        <label class="lab-slider"><span>Progress <output id="progressOut"></output></span><input type="range" id="progress" min="0" max="100" step="1" /></label>
+        <div class="lab-row"><button type="button" class="lab-btn" id="runLoader">Run start to finish</button></div>
+        <p class="lab-note">On app screens the state and progress come from the screen; these two controls move the lab mock only.</p>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secAvatar">
+        <div class="lab-sec-head"><h2 id="secAvatar">Halftone player photo</h2><button type="button" class="lab-link" id="avatarClear">Remove photo</button></div>
+        <p class="lab-hint">Your picture as dots in the sidebar, on Analysis's game header and on Home. The photo stays in this browser; nothing is uploaded.</p>
+        <label class="lab-check"><input type="checkbox" id="avatarOn" /> Show on app screens</label>
+        <label class="lab-file"><input type="file" id="avatarFile" accept="image/*" /><span>Choose a photo</span></label>
+        <div class="lab-seg" role="radiogroup" aria-label="Dot colour" id="avatarColorSeg">
+          <button type="button" role="radio" data-value="brand">Brand colour</button>
+          <button type="button" role="radio" data-value="neutral">Neutral</button>
+        </div>
+        <label class="lab-slider"><span>Dots across <output id="avatarDotsOut"></output></span><input type="range" id="avatarDots" min="14" max="60" step="1" /></label>
+        <label class="lab-slider"><span>Contrast <output id="avatarContrastOut"></output></span><input type="range" id="avatarContrast" min="0.6" max="2.4" step="0.05" /></label>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secBoard">
+        <div class="lab-sec-head"><h2 id="secBoard">System board colour</h2><label class="lab-check"><input type="checkbox" id="sysBoardOn" /> On</label></div>
+        <p class="lab-hint">A board theme that takes only the hue of the computer's accent colour. Lightness is fixed so every accent gives the same contrast. Off shows the Brown board.</p>
+        <div class="accent-row">
+          <input type="color" id="accentInput" aria-label="Accent colour" />
+          <code id="accentValue"></code>
+          <button type="button" class="lab-link" id="accentSystem">Use system accent</button>
+        </div>
+        <div class="accent-presets" id="accentPresets" role="group" aria-label="macOS accent colours"></div>
+        <div class="squares">
+          <div class="square-sw"><i id="sqLight"></i><span>Light square</span><code id="sqLightVal"></code></div>
+          <div class="square-sw"><i id="sqDark"></i><span>Dark square</span><code id="sqDarkVal"></code></div>
+        </div>
+        <dl class="lab-facts">
+          <div><dt>Lightness gap (ΔL)</dt><dd id="deltaL"></dd></div>
+          <div><dt>Contrast</dt><dd id="contrast"></dd></div>
+        </dl>
+        <p class="lab-note" id="boardNote"></p>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secWindow">
+        <h2 id="secWindow">Window material</h2>
+        <p class="lab-hint">How the title bar and sidebar show the desktop behind the window. The content panel and the board stay solid.</p>
+        <div class="wallpapers" id="wallpapers" role="radiogroup" aria-label="Desktop wallpaper"></div>
+        <label class="lab-file"><input type="file" id="wallpaperFile" accept="image/*" /><span>Use my own wallpaper</span></label>
+        <div class="lab-seg three" role="radiogroup" aria-label="Material" id="materialSeg">
+          <button type="button" role="radio" data-value="solid">Solid</button>
+          <button type="button" role="radio" data-value="vibrancy">Vibrancy</button>
+          <button type="button" role="radio" data-value="mica">Mica</button>
+        </div>
+        <p class="lab-note" id="materialNote"></p>
+        <label class="lab-slider" id="tintField"><span>Tint <output id="tintOut"></output></span><input type="range" id="tint" min="0.2" max="0.95" step="0.01" /></label>
+      </section>
+
+      <section class="lab-sec" aria-labelledby="secPhoto">
+        <div class="lab-sec-head"><h2 id="secPhoto">Photo background</h2><label class="lab-check"><input type="checkbox" id="photoOn" /> On</label></div>
+        <p class="lab-hint">A photo behind the whole window, as Lichess offers. Panels turn see-through and a dimming layer keeps text readable.</p>
+        <label class="lab-file"><input type="file" id="photoFile" accept="image/*" /><span>Choose a photo</span></label>
+        <div class="photo-swatches" id="photoSwatches"></div>
+        <p class="lab-note" id="photoNote">No photo yet.</p>
+        <label class="lab-slider"><span>Blur <output id="photoBlurOut"></output></span><input type="range" id="photoBlur" min="0" max="24" step="1" /></label>
+        <label class="lab-field">Dimming
+          <select id="overlaySelect">
+            <option value="auto">Automatic, from the photo's brightness</option>
+            <option value="0">None</option>
+            <option value="0.25">25%</option>
+            <option value="0.5">50%</option>
+            <option value="0.8">80%</option>
+          </select>
+        </label>
+      </section>
+
+      <footer class="lab-foot">
+        <button type="button" class="lab-link" id="resetAll">Reset every control</button>
+      </footer>
+    </aside>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

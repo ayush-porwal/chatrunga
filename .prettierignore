@@ -13,3 +13,5 @@ scripts/piece-svg-sources
 **/playwright-report/
 # CSSLab's Maia 3 code, vendored byte for byte (see its PROVENANCE.md): formatting would edit it.
 apps/desktop/vendor/
+# Design prototypes: static throwaway labs, never built or shipped (design/LICENSE.md).
+design/prototypes/

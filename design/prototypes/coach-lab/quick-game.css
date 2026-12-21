@@ -1,0 +1,112 @@
+/* Quick game on the Home banner: a sentence that says who plays whom, and a Start button that
+   carries the clock. Plain type on the scene; no boxes. Uses the canvas tokens. */
+.qg{display:flex;flex-direction:column;gap:14px}
+:where(.qg) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+/* WCAG 2.2 AA. One accent: a selected chip is the app's selected state (accent-soft tint, fg text, a 3:1
+   selected-line edge), not a second, darker accent fill. Focus: a near-white ring, 3:1 or more on the
+   popover; on the glass it is two-tone (a dark band, then the light ring) so it holds over any sky. */
+.qg :focus-visible,.qg-pop :focus-visible{outline:2px solid var(--color-fg);outline-offset:2px}
+.qg-split>button:focus-visible{outline:none;position:relative;z-index:2;box-shadow:var(--ring-two-tone)}
+.qg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.qg-greet{font-size:32px;line-height:40px;font-weight:600;letter-spacing:-.02em;margin:0 0 6px}
+
+/* the sentence: each choice is an underlined word */
+.qg-line{margin:0;font-size:18px;line-height:32px;color:var(--color-fg-muted)}
+.qg-word{display:inline;padding:4px 5px;margin:0 -2px;border-radius:7px;color:var(--color-fg);font-weight:500;white-space:nowrap}
+.qg-word u{text-decoration:none;border-bottom:1.5px dotted color-mix(in oklch,var(--color-fg-muted) 80%,transparent);padding-bottom:1px}
+.qg-word:hover,.qg-word[aria-expanded=true]{background:color-mix(in oklch,var(--color-fg) 12%,transparent)}
+.qg-word:active{background:color-mix(in oklch,var(--color-fg) 18%,transparent)}
+.qg-word:hover u,.qg-word[aria-expanded=true] u{border-color:transparent}
+.qg-word .qg-dot{vertical-align:1px;margin-right:7px}
+.qg-word .qg-ico{display:inline-grid;place-items:center;width:20px;height:20px;vertical-align:-4px;margin-right:7px;color:var(--color-fg-muted)}
+.qg-word .qg-ico img{width:20px;height:20px}
+.qg-word>svg{vertical-align:-2px;margin-left:4px;color:var(--color-fg-subtle)}
+.qg-dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+/* the ring keeps either dot at 3:1 on the picture, the halftone surface and the popover (1.4.11) */
+.qg-dot.w{background:var(--color-side-white);box-shadow:inset 0 0 0 1.5px var(--color-fg-subtle)}.qg-dot.b{background:var(--color-side-black);box-shadow:inset 0 0 0 1.5px var(--color-fg-subtle)}
+
+/* Start: one lit slab, a white play disc, the clock half reads its speed over the time.
+   Glass: the scene shows through a blurred pane of the accent, deepened toward the image scrim so the
+   on-image type holds 4.5:1 with margin over the brightest sky; a sheen on top, a hairline rim, no glow. */
+.qg-split{position:relative;isolation:isolate;display:inline-flex;align-self:flex-start;height:44px;border-radius:12px;color:var(--color-on-image);
+  background:linear-gradient(180deg,color-mix(in oklch,var(--color-on-image) 12%,transparent),transparent 55%),color-mix(in oklch,color-mix(in oklch,var(--color-accent-solid) 56%,var(--color-image-scrim)) 86%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
+  box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--color-on-image) 16%,transparent),inset 0 1px 0 color-mix(in oklch,var(--color-on-image) 26%,transparent),var(--shadow-2)}
+.qg-split>button{display:inline-flex;align-items:center;white-space:nowrap;transition:background-color var(--dur-fast) var(--ease-out)}
+.qg-split>button:hover{background:color-mix(in oklch,var(--color-on-image) 8%,transparent)}
+.qg-split>button:active{background:color-mix(in oklch,var(--color-image-scrim) 22%,transparent)}
+.qg-start{gap:9px;padding:0 18px 0 10px;border-radius:12px 0 0 12px;font-size:15px;font-weight:600;letter-spacing:-.005em}
+.qg-go{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--color-on-image);color:color-mix(in oklch,var(--color-accent-solid),var(--color-image-scrim) 25%);box-shadow:var(--shadow-1)}
+/* while starting, the play disc turns into a spinner; the label stays "Play" */
+.qg-spin{width:12px;height:12px;border-radius:50%;border:2px solid color-mix(in oklch,currentColor 25%,transparent);border-top-color:currentColor;animation:qg-spin .7s linear infinite}
+@keyframes qg-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.qg-spin{animation:none;border-color:currentColor}}
+.qg-go svg{fill:currentColor;stroke:currentColor;margin-left:2px}
+.qg-clock{gap:8px;padding:0 10px 0 14px;border-radius:0 12px 12px 0;position:relative}
+.qg-clock::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:1px;background:color-mix(in oklch,var(--color-on-image) 24%,transparent)}
+.qg-clock[aria-expanded=true]{background:color-mix(in oklch,var(--color-image-scrim) 22%,transparent)}
+.qg-clock svg{color:var(--color-on-image-muted)}
+.qg-fix{display:inline-grid;justify-items:start}
+.qg-fix>span{grid-area:1/1}
+.qg-ghost{visibility:hidden}
+.qg-cl{display:flex;flex-direction:column;align-items:flex-start;line-height:1}
+.qg-cl small{font-size:var(--text-2xs);line-height:12px;font-weight:500;color:var(--color-on-image);margin-bottom:2px}
+.qg-cl b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.qg-note{font-size:13px;line-height:18px;color:var(--color-fg-subtle);min-height:18px;margin-top:-2px}
+
+/* popovers */
+.qg-pop{position:fixed;z-index:20;border-radius:12px;background:var(--color-surface-raised);border:1px solid var(--color-line);box-shadow:var(--shadow-3);color:var(--color-fg);font:14px/20px Geist,system-ui,sans-serif}
+:where(.qg-pop) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+.qg-pop button:disabled{cursor:default;opacity:.3}
+/* clock menu: a row per speed */
+.qg-clocks{width:372px;padding:8px}
+/* custom: the numbers are the choice, a pill like the chips, accent when it is the clock */
+.qg-cust{display:inline-flex;align-items:center;gap:6px;width:max-content;height:30px;padding:0 1px;border-radius:15px;border:1px solid transparent;color:var(--color-fg-muted);transition:background-color var(--dur-fast) var(--ease-out)}
+.qg-cust:hover{background:color-mix(in oklch,var(--color-fg) 12%,transparent)}
+.qg-cust[data-on=true]{background:var(--color-accent-soft);border-color:var(--color-selected-line);color:var(--color-fg)}
+.qg-cust [role=spinbutton]{cursor:pointer}
+.qg-cust[data-on=true] .qg-step [role=spinbutton]{cursor:default}
+.qg-cust[data-on=true] .qg-step>button{color:var(--color-fg-muted)}
+.qg-cust[data-on=true] .qg-step>button:hover:not(:disabled){color:var(--color-fg);background:color-mix(in oklch,var(--color-fg) 12%,transparent)}
+.qg-cust .qg-step:first-child{position:relative}
+.qg-cust .qg-step:first-child::after{content:"";position:absolute;right:-4px;top:8px;bottom:8px;width:1px;background:currentColor;opacity:.2}
+.qg-speed{display:grid;grid-template-columns:76px 1fr;align-items:center;min-height:36px}
+.qg-speed>span{padding-left:8px;font-size:12px;color:var(--color-fg-subtle)}
+.qg-speed>div{display:flex;flex-wrap:wrap;gap:2px}
+.qg-chip{height:30px;min-width:50px;padding:0 10px;border-radius:15px;font-size:13px;color:var(--color-fg-muted);font-variant-numeric:tabular-nums}
+.qg-chip:hover{color:var(--color-fg);background:color-mix(in oklch,var(--color-fg) 12%,transparent)}
+.qg-chip{border:1px solid transparent}
+.qg-chip:active{background:color-mix(in oklch,var(--color-fg) 18%,transparent)}
+.qg-chip[aria-checked=true]{background:color-mix(in oklch,var(--color-fg) 16%,transparent);border-color:var(--color-selected-line);color:var(--color-fg)}
+.qg-rule{height:1px;margin:6px 0;background:var(--color-line-subtle)}
+.qg-step{display:inline-flex;align-items:center}
+.qg-step>button{display:grid;place-items:center;width:28px;height:28px;border-radius:14px;color:var(--color-fg-subtle);font-size:16px}
+.qg-step>button:hover:not(:disabled){color:var(--color-fg);background:color-mix(in oklch,var(--color-fg) 8%,transparent)}
+.qg-step>button:active:not(:disabled){background:color-mix(in oklch,var(--color-fg) 14%,transparent)}
+.qg-step>button:disabled{opacity:.35}
+.qg-step [role=spinbutton]{width:64px;line-height:28px;text-align:center;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;border-radius:6px}
+.qg-step [role=spinbutton] small{color:var(--color-fg-subtle);font-size:12px;font-weight:400;margin-left:2px}
+/* opponent picker: fixed 52px rows, strength dial inline */
+.qg-opps{width:388px;padding:4px 6px 6px}
+
+.qg-gh{display:flex;align-items:center;gap:6px;padding:10px 10px 4px;font-size:12px;color:var(--color-fg-subtle)}
+.qg-gico img{width:12px;height:12px;display:block;opacity:.7}
+.qg-orow{position:relative;display:flex;align-items:center;border-radius:9px}
+.qg-orow:hover{background:color-mix(in oklch,var(--color-fg) 9%,transparent)}
+.qg-orow[data-on=true]{background:var(--color-accent-soft)}
+.qg-orow[data-on=true]::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:2px;border-radius:2px;background:var(--color-selected-line)}
+.qg-row{flex:1;display:flex;align-items:center;gap:12px;min-width:0;height:52px;padding:0 10px;border-radius:9px;text-align:left}
+.qg-row .qg-ico{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:8px;background:var(--color-control);color:var(--color-fg-muted)}
+.qg-row .qg-ico img{width:20px;height:20px}
+.qg-name{display:flex;flex-direction:column;min-width:0}
+.qg-name b{font-size:13px;line-height:18px;font-weight:500}
+.qg-name small{font-size:12px;line-height:16px;color:var(--color-fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qg-dial{flex:none;margin-right:8px}
+.qg-dial>span{min-width:60px;text-align:center;font-size:13px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--color-fg-muted)}
+.qg-orow[data-on=true] .qg-dial>span{color:var(--color-fg)}
+.qg-dial>span small{margin-right:4px;font-size:12px;font-weight:400;color:var(--color-fg-subtle)}
+.qg-mono{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;font-style:normal;font-size:12px;font-weight:600;color:oklch(0.92 0.04 var(--h));background:oklch(0.38 0.08 var(--h))}
+.qg-row .qg-ico:has(.qg-mono){background:none}
+.qg-board{display:block;width:20px;height:20px;border-radius:3px;background:repeating-conic-gradient(var(--color-board-dark) 0 25%,var(--color-board-light) 0 50%) 0 0/10px 10px}
+/* custom row is always there; dim until it is the clock */
+.qg-word .qg-ico .qg-board,.qg-word .qg-ico .qg-mono{width:20px;height:20px;font-size:var(--text-2xs);border-radius:4px;letter-spacing:-.02em}

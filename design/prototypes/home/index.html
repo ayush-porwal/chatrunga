@@ -1,0 +1,343 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shell/shell.css"><link rel="stylesheet" href="../coach-lab/quick-game.css"><link rel="stylesheet" href="../coach-lab/chat.css">
+<style>
+/* Home: the lake banner with the quick game on top, a feed and a rail below, the coach column on the right */
+.home{display:block;overflow-y:auto;overflow-x:hidden;min-height:0;padding:24px 24px 32px;scrollbar-gutter:stable}
+.feed .cols{max-width:1400px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:32px;align-items:start}
+.colA,.colB{min-width:0}
+.colA{container-type:inline-size}
+.feed-host{container-type:inline-size}
+.feed .colB .sec:first-child{margin-top:0}
+@container (max-width:1000px){.feed .cols{grid-template-columns:minmax(0,1fr)}.feed .colB{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;align-items:start;margin-top:28px}.feed .colB .sec{margin-top:0;margin-bottom:28px}}
+@container (max-width:620px){.feed .colB{grid-template-columns:minmax(0,1fr)}}
+.sec{margin-top:28px}
+.sec:first-child{margin-top:0}
+.sh{display:flex;align-items:center;gap:var(--spacing-8);height:32px;padding:0 0 0 12px}
+.sh h2{font-size:var(--text-base);line-height:var(--leading-base);font-weight:var(--font-weight-semibold)}
+.sh .src{font-size:var(--text-xs);color:var(--color-fg-subtle);padding-right:8px}
+
+/* Rows. A row's own action is a real link or button (.rmain) stretched over the row, so the whole row
+   is one target for the pointer and one Tab stop; the row's other buttons sit above it. */
+.row{display:flex;align-items:center;gap:var(--spacing-12);min-height:56px;padding:8px 8px 8px 12px;border-radius:var(--radius-md);position:relative}
+.row:has(.rmain):hover,.row:has(.rmain:focus-visible){background:var(--color-surface-raised)}
+.rmain{display:flex;flex-direction:column;min-width:0;text-align:left;color:inherit;text-decoration:none;cursor:pointer}
+.rmain::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.rmain:focus-visible{outline:none}
+.rmain:focus-visible::after{outline:2px solid var(--color-accent);outline-offset:-2px;border-radius:var(--radius-md)}
+.row .btn,.row .ib,.row button.rv{position:relative;z-index:1}
+.lead{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);background:var(--color-surface);border:1px solid var(--color-line-subtle);color:var(--color-fg-muted)}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.txt b{font-weight:var(--font-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.txt span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.txt p{color:var(--color-fg-secondary)}
+/* the side you played: white filled, black filled, each ringed at 3:1 on any surface (1.4.11); the row's
+   name says it in words too */
+.sd{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.sd.w{background:var(--color-side-white);box-shadow:inset 0 0 0 1px var(--color-line-strong)}
+.sd.b{background:var(--color-side-black);box-shadow:inset 0 0 0 1px var(--color-line-strong)}
+.rt-n{font-family:var(--font-mono);font-size:var(--text-xs);color:var(--color-fg-subtle)}
+.meta{width:132px;flex:none;font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:560px){.meta{display:none}}
+.feed .colB .meta{display:none}
+.res{width:40px;flex:none;font-size:var(--text-xs);line-height:var(--leading-xs);font-weight:var(--font-weight-medium)}
+.res.won{color:var(--color-success)}.res.lost{color:var(--color-danger)}.res.drawn{color:var(--color-fg-muted)}
+.rv{width:72px;white-space:nowrap;flex:none;display:flex;flex-direction:column;align-items:flex-end;font-family:var(--font-mono)}
+button.rv{border-radius:var(--radius-sm);padding:2px 4px;margin:-2px -4px}
+button.rv:hover{background:var(--color-control)}
+button.rv:active{background:var(--color-control-hover)}
+.rv .btn{font-family:var(--font-sans)}
+.rv b{font-weight:var(--font-weight-medium);font-size:var(--text-sm);line-height:var(--leading-sm)}
+.rv b.ing{color:var(--color-fg-muted)}
+.rv span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+.rv.low b{color:var(--color-warn)}
+.more{color:var(--color-fg-subtle)}
+/* waiting on you */
+.now .row{background:var(--color-accent-soft);border:1px solid var(--color-accent-line);margin-bottom:6px}
+.now .row:has(.rmain):hover,.now .row:has(.rmain:focus-visible){background:var(--color-accent-soft-hover)}
+.now .lead{background:var(--color-canvas);border-color:var(--color-accent-line);color:var(--color-accent)}
+/* first run: moving contours (patterns.js) behind a card; the first sync shows the halftone knight loader */
+.fr{position:relative;display:flex;align-items:center;justify-content:center;min-height:300px;padding:32px 24px;margin-top:4px;border-radius:var(--radius-xl);border:1px solid var(--color-line-subtle);background:var(--color-surface-sunken)}
+.fr .card{width:min(440px,100%);display:flex;flex-direction:column;gap:8px;padding:24px;border-radius:var(--radius-xl);background:var(--color-surface);border:1px solid var(--color-line-subtle);box-shadow:var(--shadow-2)}
+.fr h3{font-size:var(--text-lg);line-height:var(--leading-lg);font-weight:var(--font-weight-semibold)}
+.fr p{color:var(--color-fg-muted)}
+.fr .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fr .card.sync{align-items:center;text-align:center;gap:4px}
+.fr .card.sync [data-loader]{margin-bottom:12px}
+.fr .card.sync p{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+/* mini board */
+.mb{position:relative;width:40px;height:40px;flex:none;border-radius:var(--radius-sm);overflow:hidden}
+.sq{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
+.sq i{position:relative}.sq .l{background:var(--color-board-light)}.sq .d{background:var(--color-board-dark)}
+.sq i.hl::before{content:"";position:absolute;inset:0;background:oklch(0.85 0.14 95 / 0.5)}
+.sq img{position:absolute;inset:0;width:100%;height:100%}
+.arrows{position:absolute;inset:0;pointer-events:none}
+/* ratings */
+.rts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px 12px 4px}
+.rts dt{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+.rts dd{display:flex;flex-direction:column}
+.rts b{font-family:var(--font-mono);font-size:18px;line-height:26px;font-weight:var(--font-weight-semibold)}
+.rts b.none{display:flex;align-items:center;height:42px;color:var(--color-fg-subtle)}
+.rts dd>span{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-subtle)}
+.rts .up{color:var(--color-success)}.rts .down{color:var(--color-danger)}
+
+/* The banner: short enough at the 960×600 minimum that Last games starts above the fold */
+.home .banner{position:relative;max-width:1400px;margin:0 auto 28px;height:clamp(220px,28vh,320px);border-radius:var(--radius-xl);overflow:hidden;border:1px solid var(--color-line-subtle);background:var(--color-image-ground);container-type:inline-size}
+.home .banner canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+/* an eased scrim behind the hero column, so its text holds 4.5:1 over the brightest sky and the stars */
+.home .banner::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,
+  color-mix(in oklch,var(--color-image-scrim) 92%,transparent) 0%,color-mix(in oklch,var(--color-image-scrim) 90%,transparent) 30%,
+  color-mix(in oklch,var(--color-image-scrim) 78%,transparent) 42%,color-mix(in oklch,var(--color-image-scrim) 55%,transparent) 54%,
+  color-mix(in oklch,var(--color-image-scrim) 28%,transparent) 64%,color-mix(in oklch,var(--color-image-scrim) 9%,transparent) 73%,transparent 80%)}
+.home .hero{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 40px;width:min(600px,62%)}
+@container (max-width:700px){.home .hero{width:80%;padding:0 28px}.home .banner::after{background:color-mix(in oklch,var(--color-image-scrim) 80%,transparent)}}
+/* The lake is a night picture in every theme, so text on it takes the on-picture colours. With the
+   background lab's halftone picture the banner is a theme surface and the theme's text colours return. */
+.home .banner{--color-fg:var(--color-on-image);--color-fg-muted:var(--color-on-image-muted);--color-fg-subtle:var(--color-on-image-subtle);color:var(--color-fg)}
+.home .banner.ash-ht{background:var(--color-surface);--color-fg:inherit;--color-fg-muted:inherit;--color-fg-subtle:inherit}
+.home .banner.ash-ht::after{display:none}
+.home .banner.ash-ht>canvas:not(.ash-ht-c){display:none}
+.home .qg-greet{font-size:clamp(24px,4.2cqi,32px);line-height:1.15}
+@media (max-height:700px){.home .qg{gap:10px}.home .qg-greet{margin-bottom:0}}
+</style></head><body data-place="Home"><main class="home"><section class="banner" aria-label="Quick game" data-halftone="banner"><canvas aria-hidden="true"></canvas><div class="hero" data-quick-game data-greeting="Good evening, Ayush."></div></section><div class="feed-host"></div></main><div class="proto" aria-label="Prototype controls"><span class="grp"><button data-data="busy">Everything</button><button data-data="quiet">Nothing waiting</button><button data-data="first">First run</button><button data-data="sync">First sync</button></span><span class="sep"></span><span class="grp"><button data-act="conds" aria-expanded="false" aria-controls="conds">Sections</button></span><span class="sep"></span><span class="grp"><button data-push>Push a notification</button></span><div class="conds" id="conds" hidden></div></div>
+<script src="../shell/shell.js"></script><script src="../coach-lab/pieces.js"></script><script src="../coach-lab/scenes.js"></script><script src="../coach-lab/figures.js"></script><script src="../coach-lab/chat.js"></script><script src="../coach-lab/quick-game.js"></script>
+<script>(() => {
+const ICONS={"circle-help": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>", "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "swords": "<polyline points=\"14.5 17.5 3 6 3 3 6 3 17.5 14.5\"/><line x1=\"13\" x2=\"19\" y1=\"19\" y2=\"13\"/><line x1=\"16\" x2=\"20\" y1=\"16\" y2=\"20\"/><line x1=\"19\" x2=\"21\" y1=\"21\" y2=\"19\"/><polyline points=\"14.5 6.5 18 3 21 3 21 6 17.5 9.5\"/><line x1=\"5\" x2=\"9\" y1=\"14\" y2=\"18\"/><line x1=\"7\" x2=\"4\" y1=\"17\" y2=\"20\"/><line x1=\"3\" x2=\"5\" y1=\"19\" y2=\"21\"/>", "microscope": "<path d=\"M6 18h8\"/><path d=\"M3 22h18\"/><path d=\"M14 22a7 7 0 1 0 0-14h-1\"/><path d=\"M9 14h2\"/><path d=\"M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z\"/><path d=\"M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3\"/>", "chart-spline": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M7 16c.5-2 1.5-7 4-7 2 0 2 3 4 3 2.5 0 4.5-5 5-7\"/>", "book-marked": "<path d=\"M10 2v8l3-3 3 3V2\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>", "puzzle": "<path d=\"M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z\"/>", "database": "<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/>", "radio": "<path d=\"M16.247 7.761a6 6 0 0 1 0 8.478\"/><path d=\"M19.075 4.933a10 10 0 0 1 0 14.134\"/><path d=\"M4.925 19.067a10 10 0 0 1 0-14.134\"/><path d=\"M7.753 16.239a6 6 0 0 1 0-8.478\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "search": "<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>", "chevron-left": "<path d=\"m15 18-6-6 6-6\"/>", "chevron-right": "<path d=\"m9 18 6-6-6-6\"/>", "panel-left": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>", "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", "ellipsis": "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>", "arrow-left-right": "<path d=\"M8 3 4 7l4 4\"/><path d=\"M4 7h16\"/><path d=\"m16 21 4-4-4-4\"/><path d=\"M20 17H4\"/>", "chevron-down": "<path d=\"m6 9 6 6 6-6\"/>", "plus": "<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>", "x": "<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>", "refresh-cw": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\"/><path d=\"M8 16H3v5\"/>", "upload": "<path d=\"M12 3v12\"/><path d=\"m17 8-5-5-5 5\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>", "command": "<path d=\"M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3\"/>", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>", "circle-play": "<path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>", "compass": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "trending-down": "<path d=\"M16 17h6v-6\"/><path d=\"m22 17-8.5-8.5-5 5L2 7\"/>", "target": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/>", "download": "<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "circle-dot": "<circle cx=\"12\" cy=\"12\" r=\"10\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "zap": "<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/>"};const F={"alapin": "r4rk1/pp1q1ppp/1nn1pb1B/1B6/3P2Q1/2N5/PP3PPP/R4RK1", "caro": "r2q1rk1/pp1n1ppp/4p3/2b1Pb2/8/4NN2/PP2BPPP/2RQ1RK1", "ruy": "r4rk1/2qbbppp/2np1n2/1p2p3/p2PP3/4BN1P/PPBN1PP1/R2QR1K1", "french": "r3r1k1/ppqn1ppp/2pb1n2/3p2Bb/3P4/2PB1N1P/PPQN1PP1/R3R1K1", "italian": "r2q2k1/bpp2pp1/p1n1rn1p/3pp3/P3P3/2PP1NNP/1P3PP1/R1BQR1K1", "najdorf": "r2qnrk1/3nbppp/3pb3/p3p1P1/1p2PP2/1N2B3/PPPQN2P/2KR1B1R", "qgd": "r1b2rk1/pp1nqppp/2p5/4p3/2BP4/2R1PN2/PP3PPP/3Q1RK1", "london": "r2q1rk1/pb2nppp/1p1bpn2/2ppN3/3P1P2/2PBP1B1/PP1N2PP/R2QK2R", "rep": "rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R"};
+const P = "pieces/";
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR";
+const ic = (n, s = 16) => `<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${s <= 12 ? 2.25 : s <= 14 ? 2 : 1.75}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+const sqi = (s) => (8 - +s[1]) * 8 + (s.charCodeAt(0) - 97);
+
+/* opponents and the clocks each one accepts (from Chaturanga's presets) */
+// Every part of Home that only shows when it has something to show, and the presets that set them.
+const CONDS = [
+  ["game", "Game in progress"], ["challenge", "Challenge waiting"], ["job", "Review running"],
+  ["due", "Repertoire due"], ["puzzle", "Puzzle of the day"], ["learn", "Opening to learn"],
+  ["notifs", "Unread notifications"], ["sync", "First sync running"], ["games", "Has games"], ["ratings", "Ratings"], ["finds", "Findings"], ["live", "Live broadcasts"], ["news", "News"],
+];
+const PRESETS = {
+  busy: CONDS.map((c) => c[0]),
+  quiet: ["due", "puzzle", "learn", "games", "ratings", "finds", "live", "news"],
+  first: ["puzzle", "live", "news"],
+  sync: ["puzzle", "live", "news", "sync"],
+};
+const st = { on: new Set(PRESETS.busy), coach: false, conds: false };
+const on = (k) => st.on.has(k);
+
+const D = {
+  busy: {
+    now: [
+      { id: "live", kind: "live", title: "Your move · vs rao_k", sub: "Lichess · 10+0 rated · move 23", fen: F.najdorf, flip: true, act: "Rejoin", top: ["rao_k", "1702", "4:12", false], bot: ["You", "1548", "6:40", true], cap: "Live game · you are Black, your move" },
+      { id: "ch", kind: "ch", title: "mehta_s challenges you", sub: "1712 · 5+3 casual · as Black", fen: START, flip: true, top: ["mehta_s", "1712", "5:00", false], bot: ["You", "1548", "5:00", false], cap: "Challenge · you would play Black" },
+    ],
+    today: [
+      { id: "rep", icon: "book-marked", title: "Sicilian · White", sub: "Repertoire · 4 positions due", act: "Review", fen: F.rep, cap: "Due · after 5…a6, what do you play?" },
+      { id: "puz", icon: "puzzle", title: "Puzzle of the day", sub: "White to move · rating 1487", act: "Solve", fen: "2r3k1/p4ppp/1p2p3/8/3P4/1Q3N2/P4PPP/3R2K1", cap: "Puzzle of the day · White to move" },
+    ],
+    ratings: [["Bullet", 1480, 12], ["Blitz", 1548, -8], ["Rapid", 1712, 21], ["Classical", null, 0]],
+    learn: { id: "learn", title: "Caro-Kann, Advance", sub: "You met it in 3 games this month", act: "Learn", fen: F.caro },
+    news: [
+      { id: "n1", title: "London Chess Classic, round 6 report", sub: "Lichess blog · 2 h ago" },
+      { id: "n2", title: "World Rapid Championship: day 2 in review", sub: "Lichess blog · 5 h ago" },
+      { id: "n3", title: "Endgame study of the week: the Saavedra position", sub: "Lichess blog · Yesterday" },
+    ],
+    games: [
+      { id: "g1", res: "won", me: "w", opp: "knightowl_22", r: "1712", op: "Sicilian, Alapin", d: "10+0 · Today", rev: [91, 1], fen: F.alapin, arrow: ["h6", "g7"], cap: ["Move 19 · your one error, Bxg7?! (−0.9).", "Better was Qh4."] },
+      { id: "g2", res: "drawn", me: "b", opp: "Maia 1600", r: "", op: "Caro-Kann, Advance", d: "15+10 · Today", rev: "ing", fen: F.caro, cap: ["Reviewing · 12 of 40 moves done"] },
+      { id: "g3", res: "lost", me: "w", opp: "pawnstorm", r: "1630", op: "Ruy Lopez, Chigorin", d: "5+3 · Yesterday", rev: [64, 5], fen: F.ruy, arrow: ["d4", "e5"], cap: ["Move 17 · your worst move, d4xe5?? (−3.2).", "Better was d5."] },
+      { id: "g4", res: "lost", me: "b", opp: "lucasfisch", r: "1588", op: "French, Exchange", d: "3+0 · Yesterday", rev: null, fen: F.french, cap: ["Final position · you lost on time"] },
+      { id: "g5", res: "won", me: "w", opp: "bishop_pair", r: "1540", op: "Italian, Giuoco Pianissimo", d: "10+5 · 18 Dec", rev: [87, 3], fen: F.italian, arrow: ["f3", "h4"], cap: ["Move 21 · your worst move, Nh4? (−1.4).", "Better was d4."] },
+      { id: "g6", res: "lost", me: "b", opp: "tal_fan", r: "1655", op: "Sicilian, Najdorf", d: "3+2 · 17 Dec", rev: null, fen: F.najdorf, cap: ["Final position · you resigned"] },
+    ],
+    finds: [
+      { id: "f1", icon: "target", text: "You forgot 4…Nc6 in the Alapin in 3 games this month.", act: "Practise", fen: F.alapin, cap: "Your repertoire move here is 4…Nc6" },
+      { id: "f2", icon: "trending-down", text: "Hanging pieces cost you 4 of your last 10 reviewed games.", act: "Solve puzzles", fen: F.ruy, cap: "Example · move 17 against pawnstorm" },
+    ],
+    live: [
+      { id: "l1", tile: "LC", title: "London Chess Classic 2026", sub: "Round 6 · Classical · 5 games live", fen: F.qgd, cap: "Live · Firouzja – Caruana, move 24" },
+      { id: "l2", tile: "WR", title: "World Rapid Championship", sub: "Round 11 · Rapid · 64 games live", fen: F.london, cap: "Live · Carlsen – Nakamura, move 31" },
+    ],
+  },
+};
+
+/* ---------- board ---------- */
+function boardHTML(fen, flip, arrow) {
+  const cells = [];
+  fen.split(" ")[0].split("/").forEach((row, r) => {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) for (let k = 0; k < +ch; k++) cells.push([r, f++, null]);
+      else cells.push([r, f++, ch]);
+    }
+  });
+  const hl = arrow ? [sqi(arrow[0]), sqi(arrow[1])] : [];
+  let order = cells.map((c, i) => [...c, i]);
+  if (flip) order = order.reverse();
+  const sq = order.map(([r, f, p, idx]) => `<i class="${(r + f) % 2 ? "d" : "l"}${hl.includes(idx) ? " hl" : ""}">${p ? `<img src="${P}${p === p.toUpperCase() ? "w" : "b"}${p.toUpperCase()}.svg" alt="">` : ""}</i>`).join("");
+  let svg = "";
+  if (arrow) {
+    let [a, b] = arrow.map((s) => [s.charCodeAt(0) - 97 + 0.5, 8 - +s[1] + 0.5]);
+    if (flip) { a = [8 - a[0], 8 - a[1]]; b = [8 - b[0], 8 - b[1]]; }
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    const e = [b[0] - ux * 0.32, b[1] - uy * 0.32];
+    svg = `<svg class="arrows" viewBox="0 0 8 8"><defs><marker id="ah" markerWidth="3" markerHeight="3" refX="1.4" refY="1.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L3,1.5 L0,3z" fill="oklch(0.62 0.17 150 / .9)"/></marker></defs><line x1="${a[0]}" y1="${a[1]}" x2="${e[0]}" y2="${e[1]}" stroke="oklch(0.62 0.17 150 / .9)" stroke-width="0.16" stroke-linecap="round" marker-end="url(#ah)"/></svg>`;
+  }
+  return `<div class="sq">${sq}</div>${svg}`;
+}
+
+
+/* ---------- rows ---------- */
+const mini = (fen, flip, arrow) => `<span class="mb" aria-hidden="true">${boardHTML(fen, flip, arrow)}</span>`;
+const row = (id, lead, mid, tail) => `<div class="row" data-row="${id}">${lead}${mid}${tail}</div>`;
+const txt = (b, s) => `<span class="txt"><b>${b}</b><span>${s}</span></span>`;
+// a row whose whole body does one thing: a link (or a button when the screen isn't built yet)
+const linkTxt = (href, b, s) => `<a class="txt rmain" href="${href}"><b>${b}</b><span>${s}</span></a>`;
+const soonTxt = (what, b, s) => `<button type="button" class="txt rmain" data-soon="${what}"><b>${b}</b><span>${s}</span></button>`;
+// buttons that repeat from row to row carry the row in their name ("More: vs knightowl_22")
+const btn = (label, ctx, cls = "btn", extra = "") => `<button type="button" class="${cls}" aria-label="${label}: ${ctx}"${extra}>${label}</button>`;
+const more = (ctx) => `<button type="button" class="ib more" aria-label="More: ${ctx}" data-soon="The game menu">${ic("ellipsis")}</button>`;
+const RES = { won: "Won", lost: "Lost", drawn: "Draw" };
+const SIDE = { w: "White", b: "Black" };
+
+function revCell(g, ctx) {
+  if (g.rev === "ing") return `<span class="rv"><b class="ing">12/40</b><span>reviewing</span></span>`;
+  if (!g.rev) return `<span class="rv">${btn("Review", ctx)}</span>`;
+  const errs = g.rev[1] ? g.rev[1] + (g.rev[1] > 1 ? " errors" : " error") : "clean";
+  return `<button type="button" class="rv${g.rev[0] < 70 ? " low" : ""}" aria-label="${g.rev[0]}% ${errs}: open the review of ${ctx}" title="Open review"><b>${g.rev[0]}%</b><span>${errs}</span></button>`;
+}
+
+const head = (t, right = "") => `<div class="sh"><h2>${t}</h2><span class="grow"></span>${right}</div>`;
+const seeAll = (what, go) => go ? `<a class="lnk" href="${go}">See all<span class="sr"> ${what}</span> ${ic("chevron-right", 14)}</a>`
+  : `<button type="button" class="lnk" data-soon="${what[0].toUpperCase() + what.slice(1)}">See all<span class="sr"> ${what}</span> ${ic("chevron-right", 14)}</button>`;
+
+function secs() {
+  const d = D.busy, s = {};
+  const now = d.now.filter((n) => on(n.kind === "live" ? "game" : "challenge"));
+  s.now = !now.length ? "" : `<section class="sec now">${head("Waiting on you")}` + now.map((n) => n.kind === "live"
+    ? row(n.id, mini(n.fen, n.flip), txt(n.title, n.sub), btn("Rejoin", "vs rao_k", "btn pri"))
+    : row(n.id, `<span class="lead">${ic("zap")}</span>`, txt(n.title, n.sub), btn("Decline", n.title, "btn ghost", ' data-decline') + btn("Accept", n.title))).join("") + `</section>`;
+  const today = [...d.today.filter((t) => on(t.id === "rep" ? "due" : "puzzle")), ...(on("learn") && on("games") ? [d.learn] : [])];
+  s.today = !today.length ? "" : `<section class="sec">${head("Today")}` + today.map((t) => row(t.id, mini(t.fen, false), txt(t.title, t.sub), btn(t.act, t.title, "btn", t.id === "puz" ? ' data-soon="Puzzles"' : ""))).join("") + `</section>`;
+  const games = on("games") ? d.games.map((g) => (g.rev === "ing" && !on("job") ? { ...g, rev: [78, 4] } : g)) : [];
+  s.games = `<section class="sec">${head("Last games", games.length ? seeAll("games", "../review/") : "")}` + (games.length
+    ? games.map((g) => { const ctx = `vs ${g.opp}`; return row(g.id, mini(g.fen, g.me === "b"),
+        linkTxt("../analysis/", `<i class="sd ${g.me}" aria-hidden="true"></i><span class="sr">As ${SIDE[g.me]}, </span>vs ${g.opp}${g.r ? ` <span class="rt-n">${g.r}</span>` : ""}`, g.op),
+        `<span class="meta">${g.d}</span><span class="res ${g.res}">${RES[g.res]}</span>${revCell(g, ctx)}${more(ctx)}`); }).join("")
+    : on("sync") ? `<div class="fr" data-pattern="backdrop"><div class="card sync" role="status"><span data-loader="knight" data-key="first-sync" aria-hidden="true"></span><h3>Opening your games</h3><p>Importing 120 of 412 games from Lichess. They show up here as they arrive.</p></div></div>`
+    : `<div class="fr" data-pattern="backdrop"><div class="card"><h3>No games yet</h3><p>Your games show up here, newest first, with a review of each.</p><div class="acts"><button type="button" class="btn pri" data-connect="Lichess">Connect Lichess</button><button type="button" class="btn" data-connect="Chess.com">Connect Chess.com</button><button type="button" class="btn ghost" data-soon="Import PGN">Import PGN</button></div></div></div>`) + `</section>`;
+  s.ratings = !on("ratings") ? "" : `<section class="sec">${head("Ratings", `<span class="src">Lichess</span>`)}<dl class="rts">` + d.ratings.map(([k, r, dv]) =>
+    `<div><dt>${k}</dt><dd>${r ? `<b>${r}</b><span class="${dv > 0 ? "up" : "down"}">${dv > 0 ? "+" : "−"}${Math.abs(dv)}<span class="sr"> this month</span></span>` : `<b class="none">${ic("circle-help", 20)}<span class="sr">No rating yet</span></b>`}</dd></div>`).join("") + `</dl></section>`;
+  s.finds = !on("finds") || !on("games") ? "" : `<section class="sec">${head("From your games")}` + d.finds.map((f) => row(f.id, `<span class="lead">${ic(f.icon)}</span>`, `<span class="txt"><p>${f.text}</p></span>`, `<button type="button" class="btn">${f.act}</button>`)).join("") + `</section>`;
+  s.live = !on("live") ? "" : `<section class="sec">${head("Live now", seeAll("broadcasts"))}` + d.live.map((l) => row(l.id, mini(l.fen, false), soonTxt("Broadcasts", l.title, l.sub), `<span class="ib dim" aria-hidden="true">${ic("chevron-right", 14)}</span>`)).join("") + `</section>`;
+  s.news = !on("news") ? "" : `<section class="sec">${head("News", seeAll("news"))}` + d.news.map((n) => row(n.id, "", soonTxt("News", n.title, n.sub), "")).join("") + `</section>`;
+  return s;
+}
+
+// Feed + rail. Every section is conditional: it is left out when it has nothing to show.
+const greeting = () => (on("games") ? "Good evening, Ayush." : "Welcome, Ayush.");
+let greeted = greeting();
+// The coach's first message says what Home says: nothing it can't see, nothing that isn't there.
+const opener = () => !on("games") && on("sync")
+  ? { text: "Your games are coming in from Lichess. Once a few are here I'll show you what keeps happening in them.", acts: ["What can you do?"] }
+  : !on("games")
+  ? { text: "Hi, I'm Tusky. Connect Lichess or Chess.com and I'll go through your games with you. Or drop a board image here and ask about the position.", acts: ["Connect Lichess", "What can you do?"] }
+  : on("game") ? { text: "Your game against rao_k is waiting at move 23. Want a hand after it's done?", acts: ["Review my last game", "What can you do?"] }
+  : on("due") ? { text: "Four repertoire positions are due, and your last game turned on move 17. Where do you want to start?", acts: ["Drill 4 positions", "Review move 17"] }
+  : { text: "Your last game turned on move 17. Want to go through it?", acts: ["Review move 17", "Solve today's puzzle"] };
+let opened = "", notesKey = "";
+function paint() {
+  const s = secs(), H = document.querySelector(".feed-host"), home = document.querySelector(".home"), y = home.scrollTop;
+  H.innerHTML = `<div class="feed"><div class="cols"><div class="colA">${s.now}${s.games}</div><div class="colB">${s.today}${s.ratings}${s.finds}${s.live}${s.news}</div></div></div>`;
+  home.scrollTop = y;
+  // the banner keeps its quick game; only a first run changes its greeting
+  if (greeting() !== greeted) {
+    const b = document.querySelector(".home .banner");
+    b.querySelectorAll(".hero,.qg-sr").forEach((x) => x.remove());
+    b.insertAdjacentHTML("beforeend", `<div class="hero" data-greeting="${greeting()}"></div>`);
+    window.mountQuickGame(b.querySelector(".hero"));
+  }
+  greeted = greeting();
+  const op = opener(), chat = document.querySelector(".coachcol [data-chat]");
+  if (chat.setOpener && op.text !== opened) { chat.setOpener(op); opened = op.text; }
+  // sidebar counts follow what is waiting: Play counts the game and the challenge, Repertoire the positions due
+  // (SHELL.badge keeps the number for the session, so every screen shows the same one)
+  SHELL.badge("Play", +on("game") + +on("challenge"));
+  SHELL.badge("Repertoire", on("due") ? 4 : 0);
+  // the top bar's background job: the review, or the first sync's import (a dot bar with its count)
+  const job = document.querySelector(".tb .job"), jobOn = on("job") || (on("sync") && !on("games"));
+  job.hidden = !jobOn;
+  if (jobOn) {
+    const [v, m, t, go] = on("sync") && !on("games") ? [120, 412, "Importing 120 of 412 games", "Home"] : [2, 5, "Reviewing 2 of 5 games", "Games"];
+    const ld = job.querySelector("[data-loader]");
+    if (ld.dataset.value !== String(v)) Object.assign(ld.dataset, { value: v, max: m });
+    job.querySelector(".jobt").textContent = t;
+    job.setAttribute("aria-label", `${t}, open ${go}`);
+  }
+  // the bell: unread ones only when switched on; a first run has nothing at all yet
+  const nset = !on("games") ? [] : on("notifs") ? SHELL.notes.samples : SHELL.notes.samples.map((n) => ({ ...n, read: true }));
+  const nkey = nset.map((n) => n.id + n.read).join();
+  if (nkey !== notesKey) { SHELL.notes.set(nset); notesKey = nkey; }
+  const preset = Object.keys(PRESETS).find((k) => PRESETS[k].length === st.on.size && PRESETS[k].every(on));
+  document.querySelectorAll("[data-data]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.data === preset));
+  const cp = document.querySelector(".conds");
+  cp.hidden = !st.conds;
+  document.querySelector("[data-act=conds]").setAttribute("aria-expanded", st.conds);
+  cp.innerHTML = CONDS.map(([k, t]) => `<label><input type="checkbox" data-cond="${k}"${on(k) ? " checked" : ""}> ${t}</label>`).join("");
+}
+/* ---------- events ---------- */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("[data-act],[data-data]");
+  if (!a) return;
+  if (a.dataset.data) { st.on = new Set(PRESETS[a.dataset.data]); return paint(); }
+  if (a.dataset.act === "conds") { st.conds = !st.conds; return paint(); }
+});
+document.addEventListener("change", (e) => {
+  const k = e.target.dataset.cond;
+  if (!k) return;
+  e.target.checked ? st.on.add(k) : st.on.delete(k);
+  paint();
+  document.querySelector(`[data-cond=${k}]`).focus();
+});
+/* Home's actions lead into the other screens (by row and button label) */
+const GO = {
+  live: { Rejoin: "../play/?state=game&opp=pool" },
+  ch: { Accept: "../play/?state=game&opp=friend&color=black" },
+  rep: { Review: "../repertoire/?view=practice&mode=review" },
+  learn: { Learn: "../repertoire/?view=practice&mode=learn" },
+  f1: { Practise: "../repertoire/?view=practice&mode=weak" },
+  f2: { "Solve puzzles": "../insights/?find=hanging" },
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"), r = b?.closest("[data-row]");
+  if (!b || !r) return;
+  const id = r.dataset.row, label = b.textContent.trim();
+  const to = GO[id]?.[label] || (b.closest(".rv") || b.classList.contains("rv") ? (label === "Review" ? "../review/?state=pick" : "../review/?state=done") : null);
+  if (to) { e.stopPropagation(); location.href = to; }
+}, true);
+/* what isn't built yet says so; declining a challenge takes it off the list */
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-soon]");
+  if (s) return SHELL.soon(s.dataset.soon);
+  // connecting an account starts the first sync (the prototype shows it; nothing is fetched)
+  const c = e.target.closest("[data-connect]");
+  if (c) { st.on.add("sync"); paint(); SHELL.say(`Connected ${c.dataset.connect}. Opening your games.`); document.querySelector(".fr .card.sync")?.focus?.(); return; }
+  if (e.target.closest("[data-decline]")) {
+    st.on.delete("challenge"); paint();
+    SHELL.say("Declined mehta_s's challenge");
+    document.querySelector(".feed .rmain, .feed button, .feed a")?.focus();
+  }
+});
+/* ↑/↓ move between rows (to the row's own link, or its first button) */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const rows = [...document.querySelectorAll("[data-row]")], i = rows.indexOf(document.activeElement?.closest("[data-row]"));
+  if (i < 0) return;
+  const n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+  e.preventDefault();
+  (n.querySelector(".rmain") || n.querySelector("button, a"))?.focus();
+  n.scrollIntoView({ block: "nearest" });
+});
+paint();
+animateScene(document.querySelector(".home .banner canvas"), SCENES.lake);
+})();
+</script></body></html>

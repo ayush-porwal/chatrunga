@@ -1,0 +1,56 @@
+<!doctype html><meta charset="utf-8"><title>Patterns</title>
+<link rel="stylesheet" href="../shell/patterns.css">
+<style>
+/*TOKENS*/:root{--color-canvas:oklch(0.17 0.005 277);--color-line:oklch(0.395 0.01 277);--color-fg:oklch(0.965 0.004 277);--color-fg-muted:oklch(0.78 0.009 277);--color-surface:oklch(0.2 0.006 277);--color-surface-sunken:oklch(0.17 0.005 277);--color-surface-raised:oklch(0.235 0.007 277);--color-control:oklch(0.27 0.008 277);--color-line-subtle:oklch(0.335 0.009 277);--color-fg-secondary:oklch(0.89 0.006 277);--color-fg-subtle:oklch(0.68 0.011 277);--color-accent:oklch(0.79 0.103 277);--color-accent-solid:oklch(0.68 0.164 277);--color-solid-fg:oklch(0.17 0.005 277);--color-mark-blunder:oklch(0.72 0.105 25);--color-mark-great:oklch(0.81 0.105 160);--radius-sm:4px;--radius-md:6px;--radius-lg:8px;--radius-xl:12px;--spacing-4:4px;--spacing-8:8px;--spacing-12:12px;--spacing-16:16px;--spacing-24:24px;--spacing-32:32px;--spacing-48:48px;--spacing-64:64px;--spacing-control:32px;--font-sans:"Geist", sans-serif;--font-mono:"Geist Mono", monospace;--font-weight-regular:400;--font-weight-medium:500;--font-weight-semibold:600;--text-2xs:11px;--text-xs:12px;--text-sm:13px;--text-base:14px;--text-lg:15px;--text-3xl:32px;--leading-2xs:16px;--leading-xs:16px;--leading-sm:20px;--leading-base:20px;--leading-lg:24px;--leading-3xl:40px;--tracking-2xs:0.01em;--tracking-base:-0.005em;--tracking-lg:-0.01em;--tracking-3xl:-0.025em}/*/TOKENS*/
+*,*::before,*::after{margin:0;box-sizing:border-box}
+body{font-family:var(--font-sans);background:var(--color-canvas);color:var(--color-fg);-webkit-font-smoothing:antialiased;padding:var(--spacing-48) var(--spacing-64);font-variant-numeric:tabular-nums;width:1280px}
+h1{font-size:var(--text-3xl);line-height:var(--leading-3xl);letter-spacing:var(--tracking-3xl);font-weight:var(--font-weight-semibold)}
+.note{font-size:var(--text-sm);line-height:var(--leading-sm);color:var(--color-fg-muted);margin-top:var(--spacing-4);max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--spacing-16);margin-top:var(--spacing-32)}
+.card{background:var(--color-surface);border:1px solid var(--color-line-subtle);border-radius:var(--radius-lg);padding:var(--spacing-16);display:flex;flex-direction:column;min-width:0}
+.card.wide{grid-column:1/-1}
+.ct{font-size:var(--text-sm);line-height:var(--leading-sm);font-weight:var(--font-weight-semibold)}
+.cd{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted);margin-top:var(--spacing-4)}
+.stage{margin-top:var(--spacing-12);border-radius:var(--radius-md);background:var(--color-surface-sunken);height:240px;display:flex;align-items:center;justify-content:center;gap:var(--spacing-32);position:relative;overflow:hidden}
+.stage.tall{height:320px}
+.fig{display:flex;flex-direction:column;align-items:center;gap:var(--spacing-8)}
+.cap{font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-secondary);text-align:center}
+.sub{font-size:var(--text-2xs);line-height:var(--leading-2xs);letter-spacing:var(--tracking-2xs);color:var(--color-fg-subtle);text-align:center}
+canvas{display:block}
+.over{position:relative;z-index:1;width:320px;background:var(--color-surface);border:1px solid var(--color-line-subtle);border-radius:var(--radius-xl);padding:var(--spacing-24);display:flex;flex-direction:column;gap:var(--spacing-12)}
+.over h2{font-size:var(--text-lg);line-height:var(--leading-lg);letter-spacing:var(--tracking-lg);font-weight:var(--font-weight-semibold)}
+.over p{font-size:var(--text-sm);line-height:var(--leading-sm);color:var(--color-fg-muted)}
+.btn{height:var(--spacing-control);border-radius:var(--radius-md);background:var(--color-accent-solid);color:var(--color-solid-fg);font:inherit;font-size:var(--text-sm);line-height:var(--leading-sm);font-weight:var(--font-weight-medium);border:0;display:flex;align-items:center;justify-content:center}
+#contourBg{position:absolute;inset:0}
+.grain{position:relative;width:176px;height:144px;border-radius:var(--radius-lg);border:1px solid var(--color-line-subtle);background:var(--color-surface);overflow:hidden}
+.grain canvas{position:absolute;inset:0;mix-blend-mode:overlay}
+.grain span{position:absolute;left:var(--spacing-12);bottom:var(--spacing-8);font-size:var(--text-xs);line-height:var(--leading-xs);color:var(--color-fg-muted)}
+</style>
+<body>
+<h1>Patterns</h1>
+<p class="note">Print-born textures beside the halftone knight. Everything here is drawn from real data or the logo, at real size, by the screens' own renderer (shell/patterns.js).</p>
+<div class="grid">
+ <div class="card wide"><div class="ct">Ordered dither</div><div class="cd">An eval graph. The area between the curve and zero is filled with a 4 × 4 Bayer dither, densest near the curve. White's side above, Black's below.</div>
+  <div class="stage"><div data-pattern="dither" data-evals="-0.25,0.13,-0.06,-0.32,-0.12,-0.09,-0.24,-0.01,0.22,0.26,0.42,0.54,0.83,0.6,0.48,0.67,0.85,0.45,0.61,0.58,0.96,1.24,-1.7,-1.69,-1.31,-1.14,-1.01,-0.94,-0.57,-0.2,1.49,1.34,1.64,1.49,1.18,1,0.93,0.75,1.14,1.19,1.4,1.74,1.34,1.14,1.19,1.38,1.49,1.39,1.94,1.72,1.78,1.82,2.15,2.71,2.9,2.78,2.88,2.86,2.92,3.03" data-cursor="22" data-marks="22:blunder,30:great" style="width:960px;height:160px"></div></div></div>
+ <div class="card"><div class="ct">Engraving</div><div class="cd">The knight in horizontal lines that thicken toward the shadow, like a banknote or an old chess book plate.</div>
+  <div class="stage"><div data-pattern="engraving"></div></div></div>
+ <div class="card"><div class="ct">Game fingerprints</div><div class="cd">Each square's dot grows with how often a move landed on it or left it. The loader replays the games one move at a time.</div>
+  <div class="stage">
+   <div class="fig"><div data-pattern="fingerprint" data-board data-moves="e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7 f1e1 b7b5 a4b3 d7d6 c2c3 e8g8 h2h3 c6a5 b3c2 c7c5 d2d4 d8c7 b1d2 c5d4 c3d4 a5c6 d2b3 a6a5 c1e3 a5a4 b3d2 c8d7 a1c1" style="width:96px;height:96px"></div><div class="cap">Ruy Lopez, Chigorin</div><div class="sub">17 moves</div></div>
+   <div class="fig"><div data-pattern="fingerprint" data-board data-moves="e2e4 e7e5 g1f3 d7d6 d2d4 c8g4 d4e5 g4f3 d1f3 d6e5 f1c4 g8f6 f3b3 d8e7 b1c3 c7c6 c1g5 b7b5 c3b5 c6b5 c4b5 b8d7 e1c1 a8d8 d1d7 d8d7 h1d1 e7e6 b5d7 f6d7 b3b8 d7b8 d1d8" style="width:96px;height:96px"></div><div class="cap">The Opera Game</div><div class="sub">1-0, 17 moves</div></div>
+   <div class="fig"><span data-loader="fingerprint" data-label="Reading your games"></span></div>
+  </div></div>
+ <div class="card wide"><div class="ct">Contour lines</div><div class="cd">One game's eval as terrain: left to right is the move number, height is the advantage. Peaks are White's best stretch, troughs Black's.</div>
+  <div class="stage"><div data-pattern="contours" data-evals="-0.25,-0.3,-0.47,-0.88,-0.55,-0.63,-0.62,-0.65,-0.67,-0.87,-1.12,-0.93,-1.25,-1.36,-1.28,-0.99,-1.09,-1.47,-1.72,-1.51,-1.43,-1.38,-4,-4,-4,-3.73,-4,-4,-3.93,-3.74,-2.38,-2.48,-2.13,-2.11,-2.48,-2.38,-1.96,-2.13,-1.76,-2.2,-2,-1.72,-1.32,-1.51,-1.81,-1.36,-0.78,-0.39,0.24,0.69,0.81,0.77,1.05,0.8,1.39,1.87,1.91,2.43,2.16,2.49" style="width:960px;height:192px"></div></div></div>
+ <div class="card wide"><div class="ct">Moving contours</div><div class="cd">A slow topographic map behind sign-in and empty screens. Every fourth line is stronger, like index contours on a map. Content sits on a card above it.</div>
+  <div class="stage tall" data-pattern="backdrop"><div class="over"><h2>Welcome back</h2><p>Sign in to pick up your games and repertoires.</p><button class="btn">Sign in</button></div></div></div>
+ <div class="card wide"><div class="ct">Fine grain</div><div class="cd">Grey noise blended over the surface. Three strengths to choose from; the last panel is 14% enlarged four times.</div>
+  <div class="stage"><div class="grain"><span>Plain</span></div><div class="grain" data-a="0.08"><span>8%</span></div><div class="grain" data-a="0.14"><span>14%</span></div><div class="grain" data-a="0.20"><span>20%</span></div><div class="grain" data-a="0.14" data-z="4"><span>14%, 4×</span></div></div></div>
+</div>
+<script>
+// fine grain only: it is not used on screens, so it isn't in shell/patterns.js
+function rnd(s){return ()=>{s=(s*16807)%2147483647;return s/2147483647}}
+for(const el of document.querySelectorAll(".grain[data-a]")){const a=+el.dataset.a,z=+(el.dataset.z||1),cv=document.createElement("canvas"),w=176,h=144;cv.width=Math.ceil(w/z);cv.height=Math.ceil(h/z);cv.style.width=w+"px";cv.style.height=h+"px";cv.style.imageRendering="pixelated";
+ const c=cv.getContext("2d"),img=c.createImageData(cv.width,cv.height),r=rnd(97);for(let i=0;i<img.data.length;i+=4){const v=r()*255|0;img.data[i]=img.data[i+1]=img.data[i+2]=v;img.data[i+3]=Math.round(a*255)}
+ c.putImageData(img,0,0);el.prepend(cv)}
+</script><script src="../shell/patterns.js"></script></body>
