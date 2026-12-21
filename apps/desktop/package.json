@@ -122,9 +122,22 @@
       "icon": "build/app-icon.png",
       "category": "Game",
       "synopsis": "Chess game review with engine analysis and an AI coach",
+      "maintainer": "Ayush Porwal",
       "target": [
         {
           "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "rpm",
           "arch": [
             "x64"
           ]

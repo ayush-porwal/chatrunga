@@ -33,12 +33,14 @@ import {
   isDeveloperIdSigned,
   macUpdateZip,
   manualDownloadUrl,
+  parseLinuxPackageType,
   parseAppUpdateConfig,
   readableUpdateError,
   reduceUpdateStatus,
   resolveUpdateMode,
   shouldAllowPrerelease,
   type UpdateEvent,
+  type LinuxPackageType,
   type UpdateFeedConfig,
   type UpdateInfoLike
 } from "./updater-state";
@@ -66,6 +68,8 @@ class UpdateService extends EventEmitter<UpdaterEvents> {
   private availableInfo: UpdateInfoLike | null = null;
   private feed: UpdateFeedConfig | null = null;
   private feedOverride: string | null = null;
+  /** Set when this Linux build was installed from a .deb or .rpm, so updates offer the same. */
+  private linuxPackage: LinuxPackageType | null = null;
   /** Resolves false to call the install off (the user kept the app open to save their game). */
   private prepareForInstall: () => void | boolean | Promise<void | boolean> = () => {
     // Nothing to prepare until start() supplies the app's hook.
@@ -252,6 +256,7 @@ class UpdateService extends EventEmitter<UpdaterEvents> {
       macBundleReplaceable: mac && !macSigned ? await canReplaceBundle(bundlePath) : false
     });
     this.state = { ...this.state, mode, modeReason: reason };
+    this.linuxPackage = await readLinuxPackageType();
     logger.info(
       "updater",
       `mode ${mode} (version ${this.state.currentVersion}, ${process.platform}-${process.arch})`
@@ -334,7 +339,12 @@ class UpdateService extends EventEmitter<UpdaterEvents> {
     updater.on("update-available", (info: UpdateInfo) => {
       const manualUrl =
         this.state.mode === "manual" && this.feed
-          ? manualDownloadUrl(this.feed, info, downloadTarget(), this.feedOverride)
+          ? manualDownloadUrl(
+              this.feed,
+              info,
+              { ...downloadTarget(), linuxPackage: this.linuxPackage },
+              this.feedOverride
+            )
           : null;
       logger.info(
         "updater",
@@ -391,6 +401,15 @@ async function loadAutoUpdater(): Promise<AppUpdater> {
   const updater = module.autoUpdater ?? module.default?.autoUpdater;
   if (!updater) throw new Error("electron-updater did not load");
   return updater;
+}
+
+/** How this Linux build was installed (.deb or .rpm); null for an AppImage or another system. */
+async function readLinuxPackageType(): Promise<LinuxPackageType | null> {
+  if (process.platform !== "linux" || process.env.APPIMAGE) return null;
+  const text = await readFile(join(process.resourcesPath, "package-type"), "utf8").catch(
+    () => null
+  );
+  return parseLinuxPackageType(text);
 }
 
 /** Platform + CPU to pick an installer for; an x64 build under Rosetta gets the native arm64 one. */

@@ -123,23 +123,37 @@ export function releasePageUrl(feed: UpdateFeedConfig, version: string): string 
 
 export type UpdateFile = { url: string; size?: number; sha512?: string };
 
+/** How a Linux build was installed when not run as an AppImage: from the .deb or the .rpm. */
+export type LinuxPackageType = "deb" | "rpm";
+
+/**
+ * Reads `resources/package-type`, which electron-builder writes into .deb and .rpm builds (and
+ * electron-updater reads the same way). Anything else, including a missing file, is null.
+ */
+export function parseLinuxPackageType(text: string | null): LinuxPackageType | null {
+  const value = text?.trim();
+  return value === "deb" || value === "rpm" ? value : null;
+}
+
 /**
  * The installer a person should download by hand for this platform and CPU: the DMG (else ZIP) for
- * macOS, the AppImage for Linux, matched to the architecture by file name. Only links that
+ * macOS, the AppImage for Linux (the .deb or .rpm when installed from one), matched to the
+ * architecture by file name. Only links that
  * `openDownload()` will actually open (isAllowedDownloadUrl) are offered; otherwise — no matching
  * file, or an installer hosted elsewhere — it falls back to the release page, which is always allowed.
  */
 export function manualDownloadUrl(
   feed: UpdateFeedConfig,
   update: { version: string; files: UpdateFile[] },
-  target: { platform: NodeJS.Platform; arch: string },
+  target: { platform: NodeJS.Platform; arch: string; linuxPackage?: LinuxPackageType | null },
   feedOverride: string | null = null
 ): string {
   const extensions =
     target.platform === "darwin"
       ? [".dmg", ".zip"]
       : target.platform === "linux"
-        ? [".AppImage"]
+        ? // A .deb or .rpm install gets its own package, or the release page; never the AppImage.
+          [target.linuxPackage ? `.${target.linuxPackage}` : ".AppImage"]
         : [".exe"];
   for (const extension of extensions) {
     const file = update.files.find(

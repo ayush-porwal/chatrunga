@@ -24,6 +24,7 @@ import {
   macUpdateZip,
   manualDownloadUrl,
   parseAppUpdateConfig,
+  parseLinuxPackageType,
   readableUpdateError,
   reduceUpdateStatus,
   releaseNotesToText,
@@ -203,6 +204,35 @@ describe("manualDownloadUrl", () => {
     expect(manualDownloadUrl(github, linux, { platform: "linux", arch: "x64" })).toMatch(
       /linux-x86_64\.AppImage$/
     );
+  });
+
+  it("offers a .deb or .rpm install its own package, else the release page, never the AppImage", () => {
+    const linux = {
+      version: "0.2.0",
+      files: [
+        { url: "Chaturanga-0.2.0-linux-x86_64.AppImage", size: 1 },
+        { url: "Chaturanga-0.2.0-linux-amd64.deb", size: 1 },
+        { url: "Chaturanga-0.2.0-linux-x86_64.rpm", size: 1 }
+      ]
+    };
+    const target = { platform: "linux" as const, arch: "x64" };
+    expect(manualDownloadUrl(github, linux, { ...target, linuxPackage: "deb" })).toMatch(
+      /linux-amd64\.deb$/
+    );
+    expect(manualDownloadUrl(github, linux, { ...target, linuxPackage: "rpm" })).toMatch(
+      /linux-x86_64\.rpm$/
+    );
+    const appImageOnly = { version: "0.2.0", files: linux.files.slice(0, 1) };
+    expect(manualDownloadUrl(github, appImageOnly, { ...target, linuxPackage: "deb" })).toBe(
+      "https://github.com/ayush-porwal/chatrunga/releases/tag/v0.2.0"
+    );
+  });
+
+  it("reads the package type electron-builder writes into .deb and .rpm builds", () => {
+    expect(parseLinuxPackageType("deb\n")).toBe("deb");
+    expect(parseLinuxPackageType("rpm")).toBe("rpm");
+    expect(parseLinuxPackageType("pacman")).toBeNull();
+    expect(parseLinuxPackageType(null)).toBeNull();
   });
 
   it("resolves files against a generic (test override) feed", () => {

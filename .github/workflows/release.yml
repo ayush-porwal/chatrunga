@@ -164,6 +164,11 @@ jobs:
           # Marks a nightly build as one (its analytics channel); unset for a release.
           MAIN_VITE_RELEASE_CHANNEL: ${{ env.CHANNEL == 'nightly' && 'nightly' || '' }}
 
+      # electron-builder's .rpm target calls rpmbuild, which the Ubuntu runner doesn't ship.
+      - name: Install rpmbuild
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
       - name: Package installers
         working-directory: apps/desktop
         shell: bash
@@ -191,6 +196,8 @@ jobs:
             apps/desktop/dist/*.zip
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.AppImage
+            apps/desktop/dist/*.deb
+            apps/desktop/dist/*.rpm
             apps/desktop/dist/*.blockmap
             apps/desktop/dist/latest*.yml
           if-no-files-found: error
@@ -235,7 +242,7 @@ jobs:
             printf '\n### Install\n\n'
             printf -- '- **macOS:** `.dmg` (Apple silicon: arm64, Intel: x64). Builds are not notarized yet: right-click the app → Open on first launch.\n'
             printf -- '- **Windows:** `-setup.exe` installer (x64). SmartScreen may warn about an unsigned app: More info → Run anyway.\n'
-            printf -- '- **Linux:** `.AppImage` (x64): `chmod +x` it and run.\n'
+            printf -- '- **Linux:** `.AppImage` (x64): `chmod +x` it and run. Or `.deb` (Debian, Ubuntu) / `.rpm` (Fedora, openSUSE); only the AppImage updates itself.\n'
             printf -- '- Verify downloads with `SHA256SUMS.txt`.\n'
           } > notes.md
           gh release create "$TAG" release/* \
