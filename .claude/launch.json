@@ -2,14 +2,6 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "marketing",
-      "runtimeExecutable": "pnpm",
-      "runtimeArgs": [
-        "dev:marketing"
-      ],
-      "port": 5180
-    },
-    {
       "name": "desktop-renderer",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [
@@ -39,6 +31,46 @@
         "devtools:pieces"
       ],
       "port": 5210
+    },
+    {
+      "name": "theme-lab",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5231",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "design/prototypes"
+      ],
+      "port": 5231
+    },
+    {
+      "name": "background-lab",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5232",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "design/prototypes"
+      ],
+      "port": 5232
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@chaturanga/site",
+        "dev",
+        "--port",
+        "5240"
+      ],
+      "port": 5240
     }
   ]
 }
