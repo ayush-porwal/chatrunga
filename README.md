@@ -4,7 +4,7 @@ A desktop chess app for studying your own games. It reviews every move with Stoc
 players at your rating would likely have played (Maia 3), and explains the key moments in plain
 language.
 
-![Game review](apps/marketing/public/shots/hero-review-1200.jpg)
+![Game review](docs/images/game-review.jpg)
 
 - **Game review:** accuracy, move grades, eval graph, and a coach that explains each move
 - **Maia 3:** CSSLab's human-move model, one download of about 46 MB for every rating from 600 to 2600. In Game review it reads each side at its rating: the moves players at that rating would

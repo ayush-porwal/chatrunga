@@ -78,8 +78,8 @@ export const read = () => readFileSync("x");
 `
   },
   {
-    name: "the marketing page can't import Node built-ins",
-    file: "apps/marketing/src/page.ts",
+    name: "the website's pages can't import Node built-ins",
+    file: "apps/site/src/page.ts",
     rules: [RESTRICTED],
     lines: [1, 2],
     code: `import { readFileSync } from "node:fs";

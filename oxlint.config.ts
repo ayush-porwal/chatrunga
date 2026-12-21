@@ -230,7 +230,7 @@ export default defineConfig({
     // Node, no Electron main APIs, only the preload bridge), main has no DOM. (Undefined globals are
     // the type checker's job: tsconfig.renderer.json has no Node types, tsconfig.main.json no DOM.)
     {
-      files: ["apps/desktop/src/renderer/src/**/*.{ts,tsx}", "apps/marketing/src/**/*.ts"],
+      files: ["apps/desktop/src/renderer/src/**/*.{ts,tsx}", "apps/site/src/**/*.{ts,tsx}"],
       env: { browser: true },
       rules: {
         "no-restricted-imports": [
@@ -299,10 +299,7 @@ export default defineConfig({
     },
     // Unit tests run in Node (vitest), so renderer tests may use it.
     {
-      files: [
-        "apps/desktop/src/renderer/src/**/*.test.{ts,tsx}",
-        "apps/marketing/src/**/*.test.ts"
-      ],
+      files: ["apps/desktop/src/renderer/src/**/*.test.{ts,tsx}"],
       env: { browser: true, node: true },
       rules: { "no-restricted-imports": "off" }
     },
@@ -339,11 +336,7 @@ export default defineConfig({
     },
     // Vitest's unit tests (not the repo scripts' node:test files, nor Playwright's e2e specs).
     {
-      files: [
-        "apps/desktop/src/**/*.test.{ts,tsx}",
-        "apps/marketing/src/**/*.test.ts",
-        "packages/shared/src/**/*.test.ts"
-      ],
+      files: ["apps/desktop/src/**/*.test.{ts,tsx}", "packages/shared/src/**/*.test.ts"],
       plugins: ["vitest"],
       rules: {
         // A test states one case: no branching inside it, every test under a describe, hooks in

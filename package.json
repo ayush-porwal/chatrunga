@@ -11,10 +11,8 @@
   "scripts": {
     "dev": "pnpm --filter @chaturanga/desktop dev",
     "dev:desktop": "pnpm --filter @chaturanga/desktop dev",
-    "dev:marketing": "pnpm --filter @chaturanga/marketing dev",
     "build": "pnpm -r build",
     "build:desktop": "pnpm --filter @chaturanga/desktop build",
-    "build:marketing": "pnpm --filter @chaturanga/marketing build",
     "preview": "pnpm --filter @chaturanga/desktop preview",
     "test": "pnpm -r test",
     "test:coverage": "pnpm --filter @chaturanga/shared test:coverage && pnpm --filter @chaturanga/desktop test:coverage",

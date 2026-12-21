@@ -1,0 +1,268 @@
+/*
+ * The hero. One length drives it: --s, the square, which is --square shrunk to fit the window.
+ * The board, its pieces, the grid, the halftone field, the glow, the clock rows and the copy's room
+ * are all multiples of it, so they stay aligned at every size.
+ */
+.hero {
+  /* Light squares, the halftone dots and the pieces' rim, all from the board's white. */
+  --board-light: color-mix(in oklch, var(--color-board-white) 5%, transparent);
+  position: relative;
+  container-type: inline-size;
+  overflow: clip;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+}
+
+.hero__stage {
+  /*
+   * The page never scrolls, so the square fits both ways: the copy needs 380px beside the board
+   * (plus a 60px gap) and the board keeps one square on its right; the board's ten rows (with the
+   * clocks) fit under the 80px nav with 20px to spare.
+   */
+  --s: round(
+    down,
+    max(40px, min(var(--square), (100cqw - var(--page-x) - 440px) / 9, (100dvh - 100px) / 10)),
+    1px
+  );
+  --copy-w: min(540px, 100cqw - 9 * var(--s) - var(--page-x) - 60px);
+  /* Room left over when the width, not the height, sets the square: the board is centred in it. */
+  --lift: max(0px, (100dvh - 100px - 10 * var(--s)) / 2);
+  position: relative;
+  height: calc(100dvh - 80px);
+}
+
+/* The board with a clock row above and below it: 8 squares wide, 10 tall. */
+.hero__play {
+  position: absolute;
+  top: var(--lift);
+  right: var(--s);
+  width: calc(8 * var(--s));
+  height: calc(10 * var(--s));
+}
+
+/* A faint indigo glow behind the board. */
+.hero__glow {
+  position: absolute;
+  left: calc(1.25 * var(--s));
+  top: calc(-0.25 * var(--s));
+  width: calc(9.5 * var(--s));
+  height: calc(9.5 * var(--s));
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--color-accent-solid) 16%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* The board's squares: they stop at its left edge (where the halftone takes over), fade out to the
+   right and into the clock rows above and below. The tile starts one square above a8. */
+.hero__grid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(8.75 * var(--s));
+  height: calc(9.75 * var(--s));
+  background-image: repeating-conic-gradient(var(--board-light) 0 25%, transparent 0 50%);
+  background-size: calc(2 * var(--s)) calc(2 * var(--s));
+  mask-image:
+    linear-gradient(90deg, #000 calc(8 * var(--s)), transparent calc(8.75 * var(--s))),
+    linear-gradient(
+      180deg,
+      transparent calc(0.375 * var(--s)),
+      #000 var(--s),
+      #000 calc(9 * var(--s)),
+      transparent calc(9.75 * var(--s))
+    );
+  mask-composite: intersect;
+}
+
+/* The halftone field: five squares left of the board (see halftone.ts). */
+.hero__dots {
+  position: absolute;
+  left: calc(-5 * var(--s));
+  top: 0;
+  width: calc(5 * var(--s));
+  height: calc(9.75 * var(--s));
+  color: var(--color-board-white);
+  opacity: 0.05;
+  pointer-events: none;
+}
+
+.hero__board {
+  position: absolute;
+  left: 0;
+  top: var(--s);
+  width: calc(8 * var(--s));
+  height: calc(8 * var(--s));
+}
+
+.hero__pc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--s);
+  height: var(--s);
+  padding: calc(var(--s) / 16);
+  transform: translate(calc(var(--x) * var(--s)), calc(var(--y) * var(--s))) scale(var(--k, 1));
+  filter: drop-shadow(0 0 1px color-mix(in oklch, var(--color-board-white) 55%, transparent));
+}
+
+/* Only a piece the game is moving glides, never one following a new square size. */
+.hero__pc.is-moving {
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1),
+    opacity 0.3s;
+}
+
+.hero__piece {
+  width: 100%;
+  height: 100%;
+  background: center / contain no-repeat;
+}
+
+.hero__player {
+  position: absolute;
+  left: 0;
+  width: calc(8 * var(--s));
+  height: var(--s);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.hero__player--black {
+  top: 0;
+}
+
+.hero__player--white {
+  top: calc(9 * var(--s));
+}
+
+.hero__clock {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-line);
+  color: var(--color-fg-muted);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.hero__player.is-on .hero__clock {
+  background: var(--color-fg);
+  border-color: var(--color-fg);
+  color: var(--color-canvas);
+}
+
+/* The side to move, marked with an indigo dot. */
+.hero__player.is-on .hero__clock::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--color-accent-solid);
+  vertical-align: 2px;
+}
+
+/* The copy, centred a little above the board's middle. */
+.hero__copy {
+  position: absolute;
+  left: var(--page-x);
+  top: calc(var(--lift) + var(--s));
+  width: var(--copy-w);
+  height: calc(8 * var(--s));
+  padding-bottom: var(--s);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: clamp(40px, calc(var(--copy-w) * 0.172), 92px);
+  line-height: 0.98;
+  letter-spacing: var(--display-tracking);
+}
+
+.hero__lede {
+  margin: 28px 0 0;
+  max-width: 440px;
+  font-size: clamp(17px, calc(var(--copy-w) * 0.037), 20px);
+  line-height: 1.55;
+  color: var(--color-fg-muted);
+}
+
+.hero__actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 44px;
+}
+
+/* White's winning chance, along the bottom. */
+.hero__eval {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: var(--color-control);
+  overflow: hidden;
+}
+
+.hero__eval i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--color-fg);
+  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Narrow windows: the copy above, the board below it, as large as fits. */
+@container (max-width: 959px) {
+  .hero__stage {
+    --s: round(down, min(var(--square), (100cqw - 32px) / 8), 1px);
+    --copy-w: calc(100cqw - 2 * var(--page-x));
+    --lift: 0px;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 56px 0 calc(var(--s) / 2);
+  }
+
+  .hero__copy {
+    position: static;
+    order: -1;
+    align-self: stretch;
+    width: auto;
+    height: auto;
+    padding: 0 var(--page-x);
+  }
+
+  .hero__play {
+    position: relative;
+    right: auto;
+    flex-shrink: 0;
+    margin-top: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__pc.is-moving,
+  .hero__clock,
+  .hero__eval i {
+    transition: none;
+  }
+}

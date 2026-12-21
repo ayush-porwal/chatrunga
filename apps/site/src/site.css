@@ -1,0 +1,172 @@
+/* Geist for headings and text, as in the app (design/type-and-layout.md). */
+:root {
+  --font-display: "Geist Variable", sans-serif;
+  --font-body: "Geist Variable", sans-serif;
+  --display-weight: 800;
+  --display-tracking: -0.045em;
+}
+
+/* Site-wide type and spacing (colours come only from @chaturanga/tokens). */
+:root {
+  --text-sm: 15px;
+  --text-base: 17px;
+  --radius-full: 999px;
+  /* The page's side margin: 120px on a wide window, shrinking with it. */
+  --page-x: clamp(20px, 8.34vw, 120px);
+
+  /* Rspress's default theme, on our tokens. */
+  --rp-font-family-base: var(--font-body);
+  --rp-c-brand: var(--color-accent);
+  --rp-c-brand-light: var(--color-accent);
+  --rp-c-brand-lighter: var(--color-accent-fg);
+  --rp-c-brand-dark: var(--color-accent-solid);
+  --rp-c-brand-darker: var(--color-accent-solid);
+  --rp-c-brand-tint: var(--color-accent-soft);
+  --rp-c-bg: var(--color-canvas);
+  --rp-c-bg-soft: var(--color-surface);
+  --rp-c-bg-mute: var(--color-control);
+  --rp-c-bg-alt: var(--color-surface-sunken);
+  --rp-c-divider: var(--color-line);
+  --rp-c-divider-light: var(--color-line-subtle);
+  --rp-c-text-0: var(--color-fg);
+  --rp-c-text-1: var(--color-fg);
+  --rp-c-text-2: var(--color-fg-muted);
+  --rp-c-text-3: var(--color-fg-subtle);
+  --rp-c-text-4: var(--color-line-strong);
+  --rp-c-link: var(--color-accent);
+  --rp-c-text-code: var(--color-accent-fg);
+  --rp-c-text-code-bg: var(--color-surface);
+  --rp-c-text-code-border: var(--color-line-subtle);
+  --rp-code-title-bg: var(--color-surface);
+  --rp-nav-height: 80px;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Rspress's own navbar (docs pages), see-through like ours. */
+.rp-nav {
+  background: color-mix(in oklch, var(--color-canvas) 72%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom-color: var(--color-line-subtle);
+}
+
+/* SiteNav, and the brand in Rspress's navbar. */
+.site-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 80px;
+  padding: 0 var(--page-x);
+  font-family: var(--font-body);
+  background: color-mix(in oklch, var(--color-canvas) 72%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border-bottom: 1px solid var(--color-line-subtle);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-fg);
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* Sized so the knight's head and base reach just past the wordmark's capitals and baseline, which
+   centres it on the word (at 34px it towered over the 22px text and read as sitting low). */
+.brand__mark {
+  display: block;
+  width: 24px;
+  height: 28px;
+  background: currentColor;
+  mask: url("../pages/public/knight-mark.svg") center / contain no-repeat;
+}
+
+.site-nav__links {
+  display: flex;
+  gap: 40px;
+}
+
+.site-nav__link {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-fg-muted);
+  text-decoration: none;
+}
+
+.site-nav__link:hover {
+  color: var(--color-fg);
+}
+
+.site-nav__link[aria-current="page"] {
+  color: var(--color-accent);
+}
+
+@media (max-width: 560px) {
+  .site-nav {
+    gap: 16px;
+  }
+
+  .site-nav__links {
+    gap: 16px;
+  }
+
+  .brand {
+    font-size: 18px;
+    gap: 8px;
+  }
+}
+
+/* Button */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 28px;
+  border-radius: var(--radius-full);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.btn--primary {
+  background: var(--color-accent-solid);
+  color: var(--color-solid-fg);
+  border: 1px solid var(--color-accent-solid);
+}
+
+.btn--primary:hover {
+  background: var(--color-accent-solid-hover);
+}
+
+/* Docs pages scroll their text with no page scrollbar drawn; wheel, keys and trackpads still work. */
+html:has(.rp-doc-layout__container) {
+  scrollbar-width: none;
+}
+
+html:has(.rp-doc-layout__container)::-webkit-scrollbar {
+  display: none;
+}

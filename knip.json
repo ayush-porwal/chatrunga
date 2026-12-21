@@ -46,8 +46,12 @@
       // it), but its own unused exports are upstream's, not issues to fix here.
       "ignore": ["vendor/**"]
     },
-    "apps/marketing": {
-      "project": ["src/**/*.ts"]
+    // Rspress: every file under pages/ is a route, theme/index.tsx overrides its default theme.
+    "apps/site": {
+      "entry": ["rspress.config.ts", "pages/**/*.{tsx,md}", "theme/index.tsx"],
+      "project": ["*.ts", "{pages,src,theme}/**/*.{ts,tsx}"],
+      // Rspress renders the pages with the site's own react-dom (resolved from the site, not imported).
+      "ignoreDependencies": ["react-dom"]
     },
     // CSS and JSON only (theme.css, tokens.css, doop.json, tokens.json): nothing for knip to trace.
     "packages/tokens": {},

@@ -1,0 +1,25 @@
+{
+  "name": "@chaturanga/site",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "rspress dev",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "pnpm run typecheck && rspress build",
+    "preview": "rspress preview"
+  },
+  "dependencies": {
+    "@chaturanga/tokens": "workspace:*",
+    "@fontsource-variable/geist": "5.3.0",
+    "@rspress/core": "2.1.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.2",
+    "@types/react": "19.3.3",
+    "typescript": "^6.0.3"
+  }
+}
