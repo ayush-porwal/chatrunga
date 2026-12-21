@@ -1,0 +1,130 @@
+[
+  {
+    "id": "ashwamat-dark",
+    "name": "Ashwamat Dark",
+    "mode": "dark",
+    "group": "Ashwamat",
+    "source": null,
+    "licence": "GPL-3.0-or-later"
+  },
+  {
+    "id": "ashwamat-light",
+    "name": "Ashwamat Light",
+    "mode": "light",
+    "group": "Ashwamat",
+    "source": null,
+    "licence": "GPL-3.0-or-later"
+  },
+  {
+    "id": "everforest-dark",
+    "name": "Everforest Dark",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/sainnhe/everforest",
+    "licence": "MIT"
+  },
+  {
+    "id": "everforest-light",
+    "name": "Everforest Light",
+    "mode": "light",
+    "group": "Community",
+    "source": "https://github.com/sainnhe/everforest",
+    "licence": "MIT"
+  },
+  {
+    "id": "gruvbox-dark",
+    "name": "Gruvbox Dark",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/morhetz/gruvbox",
+    "licence": "MIT/X11"
+  },
+  {
+    "id": "gruvbox-light",
+    "name": "Gruvbox Light",
+    "mode": "light",
+    "group": "Community",
+    "source": "https://github.com/morhetz/gruvbox",
+    "licence": "MIT/X11"
+  },
+  {
+    "id": "catppuccin-mocha",
+    "name": "Catppuccin Mocha",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/catppuccin/palette",
+    "licence": "MIT"
+  },
+  {
+    "id": "catppuccin-latte",
+    "name": "Catppuccin Latte",
+    "mode": "light",
+    "group": "Community",
+    "source": "https://github.com/catppuccin/palette",
+    "licence": "MIT"
+  },
+  {
+    "id": "nord",
+    "name": "Nord",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/nordtheme/nord",
+    "licence": "MIT"
+  },
+  {
+    "id": "tokyo-night",
+    "name": "Tokyo Night",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/enkia/tokyo-night-vscode-theme",
+    "licence": "MIT"
+  },
+  {
+    "id": "tokyo-night-light",
+    "name": "Tokyo Night Light",
+    "mode": "light",
+    "group": "Community",
+    "source": "https://github.com/enkia/tokyo-night-vscode-theme",
+    "licence": "MIT"
+  },
+  {
+    "id": "rose-pine",
+    "name": "Rosé Pine",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/rose-pine/palette",
+    "licence": "MIT"
+  },
+  {
+    "id": "rose-pine-dawn",
+    "name": "Rosé Pine Dawn",
+    "mode": "light",
+    "group": "Community",
+    "source": "https://github.com/rose-pine/palette",
+    "licence": "MIT"
+  },
+  {
+    "id": "dracula",
+    "name": "Dracula",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/dracula/dracula-theme",
+    "licence": "MIT"
+  },
+  {
+    "id": "solarized-dark",
+    "name": "Solarized Dark",
+    "mode": "dark",
+    "group": "Community",
+    "source": "https://github.com/altercation/solarized",
+    "licence": "MIT"
+  },
+  {
+    "id": "solarized-light",
+    "name": "Solarized Light",
+    "mode": "light",
+    "group": "Community",
+    "source": "https://github.com/altercation/solarized",
+    "licence": "MIT"
+  }
+]

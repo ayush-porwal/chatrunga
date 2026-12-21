@@ -1,0 +1,374 @@
+[
+  {
+    "name": "--color-canvas",
+    "type": "color",
+    "value": "oklch(0.17 0.005 277)",
+    "description": "Page background: the inset content panel every view sits in."
+  },
+  {
+    "name": "--color-surface-sunken",
+    "type": "color",
+    "value": "oklch(0.17 0.005 277)",
+    "description": "Inputs, wells, code blocks, scroll lists inside a card."
+  },
+  {
+    "name": "--color-surface",
+    "type": "color",
+    "value": "oklch(0.2 0.006 277)",
+    "description": "Cards, panels, list rows."
+  },
+  {
+    "name": "--color-surface-raised",
+    "type": "color",
+    "value": "oklch(0.235 0.007 277)",
+    "description": "Modals, popovers, menus, tooltips (light mode adds a shadow)."
+  },
+  {
+    "name": "--color-chrome",
+    "type": "color",
+    "value": "oklch(0.2 0.006 277)",
+    "description": "Window chrome: the titlebar and the sidebar."
+  },
+  {
+    "name": "--color-control",
+    "type": "color",
+    "value": "oklch(0.27 0.008 277)",
+    "description": "Neutral filled control: default button, neutral selected row, tab or chip."
+  },
+  {
+    "name": "--color-control-hover",
+    "type": "color",
+    "value": "oklch(0.3 0.008 277)",
+    "description": "Hover of neutral filled controls."
+  },
+  {
+    "name": "--color-line-subtle",
+    "type": "color",
+    "value": "oklch(0.335 0.009 277)",
+    "description": "Dividers inside a card, table rows; hairlines between sections."
+  },
+  {
+    "name": "--color-line",
+    "type": "color",
+    "value": "oklch(0.395 0.01 277)",
+    "description": "Decorative border: cards, buttons, panels (not a control's only edge)."
+  },
+  {
+    "name": "--color-line-strong",
+    "type": "color",
+    "value": "oklch(0.54 0.011 277)",
+    "description": "The only edge of a control (inputs, checkboxes, switch off): 3:1 on canvas to control."
+  },
+  {
+    "name": "--color-fg",
+    "type": "color",
+    "value": "oklch(0.965 0.004 277)",
+    "description": "Primary text, headings, values."
+  },
+  {
+    "name": "--color-fg-secondary",
+    "type": "color",
+    "value": "oklch(0.89 0.006 277)",
+    "description": "Body text in panels, list-row titles."
+  },
+  {
+    "name": "--color-fg-muted",
+    "type": "color",
+    "value": "oklch(0.78 0.009 277)",
+    "description": "Descriptions, metadata."
+  },
+  {
+    "name": "--color-fg-subtle",
+    "type": "color",
+    "value": "oklch(0.68 0.011 277)",
+    "description": "Captions, eyebrows, placeholders, disabled (captions only, not body copy)."
+  },
+  {
+    "name": "--color-solid-fg",
+    "type": "color",
+    "value": "oklch(0.17 0.005 277)",
+    "description": "Label or glyph on any solid fill: accent-, success-, warn-, danger-solid and the move marks."
+  },
+  {
+    "name": "--color-accent",
+    "type": "color",
+    "value": "oklch(0.79 0.103 277)",
+    "description": "Accent text and icons, focus ring, selected border, links, the coach's square references."
+  },
+  {
+    "name": "--color-accent-solid",
+    "type": "color",
+    "value": "oklch(0.68 0.164 277)",
+    "description": "Primary button, selected move, switch on, progress, active dot (label: solid-fg)."
+  },
+  {
+    "name": "--color-accent-solid-hover",
+    "type": "color",
+    "value": "oklch(0.73 0.135 277)",
+    "description": "Hover of accent-solid."
+  },
+  {
+    "name": "--color-accent-soft",
+    "type": "color",
+    "value": "oklch(0.285 0.05 277)",
+    "description": "Tinted fill: selected tile or row, quiet primary button."
+  },
+  {
+    "name": "--color-accent-soft-hover",
+    "type": "color",
+    "value": "oklch(0.325 0.062 277)",
+    "description": "Hover of accent-soft."
+  },
+  {
+    "name": "--color-accent-line",
+    "type": "color",
+    "value": "oklch(0.48 0.1 277)",
+    "description": "Border of accent-tinted components."
+  },
+  {
+    "name": "--color-accent-fg",
+    "type": "color",
+    "value": "oklch(0.92 0.037 277)",
+    "description": "Text and icons on accent-soft."
+  },
+  {
+    "name": "--color-info",
+    "type": "color",
+    "value": "oklch(0.79 0.103 277)",
+    "description": "Informational text and icons."
+  },
+  {
+    "name": "--color-info-soft",
+    "type": "color",
+    "value": "oklch(0.285 0.05 277)",
+    "description": "Informational notice background."
+  },
+  {
+    "name": "--color-info-line",
+    "type": "color",
+    "value": "oklch(0.48 0.1 277)",
+    "description": "Informational notice border."
+  },
+  {
+    "name": "--color-success",
+    "type": "color",
+    "value": "oklch(0.81 0.105 160)",
+    "description": "Success text and icons."
+  },
+  {
+    "name": "--color-success-soft",
+    "type": "color",
+    "value": "oklch(0.285 0.05 160)",
+    "description": "Success badge background."
+  },
+  {
+    "name": "--color-success-line",
+    "type": "color",
+    "value": "oklch(0.48 0.1 160)",
+    "description": "Success notice border."
+  },
+  {
+    "name": "--color-success-solid",
+    "type": "color",
+    "value": "oklch(0.73 0.135 160)",
+    "description": "Solid success fill: win bar, 'stayed in book' segment, done step (label: solid-fg)."
+  },
+  {
+    "name": "--color-warn",
+    "type": "color",
+    "value": "oklch(0.88 0.105 80)",
+    "description": "Warning text and icons: unsaved, unprepared, engine disagrees."
+  },
+  {
+    "name": "--color-warn-soft",
+    "type": "color",
+    "value": "oklch(0.285 0.05 80)",
+    "description": "Warning badge background."
+  },
+  {
+    "name": "--color-warn-line",
+    "type": "color",
+    "value": "oklch(0.48 0.095 80)",
+    "description": "Warning notice border."
+  },
+  {
+    "name": "--color-warn-solid",
+    "type": "color",
+    "value": "oklch(0.8 0.135 80)",
+    "description": "Solid warning fill: dots, bars (label: solid-fg)."
+  },
+  {
+    "name": "--color-danger",
+    "type": "color",
+    "value": "oklch(0.72 0.105 25)",
+    "description": "Error text and icons, destructive button text."
+  },
+  {
+    "name": "--color-danger-soft",
+    "type": "color",
+    "value": "oklch(0.285 0.05 25)",
+    "description": "Error badge background, destructive hover tint."
+  },
+  {
+    "name": "--color-danger-line",
+    "type": "color",
+    "value": "oklch(0.48 0.1 25)",
+    "description": "Error notice border."
+  },
+  {
+    "name": "--color-danger-solid",
+    "type": "color",
+    "value": "oklch(0.61 0.15 25)",
+    "description": "Solid danger fill: low-clock box, error dot (label: solid-fg, semibold)."
+  },
+  {
+    "name": "--color-mark-good",
+    "type": "color",
+    "value": "oklch(0.73 0.135 160)",
+    "description": "Quality +1 fill: good, excellent."
+  },
+  {
+    "name": "--color-mark-good-text",
+    "type": "color",
+    "value": "oklch(0.81 0.105 160)",
+    "description": "Quality +1 as text."
+  },
+  {
+    "name": "--color-mark-dubious",
+    "type": "color",
+    "value": "oklch(0.8 0.135 80)",
+    "description": "Quality -1 fill: inaccuracy."
+  },
+  {
+    "name": "--color-mark-dubious-text",
+    "type": "color",
+    "value": "oklch(0.88 0.105 80)",
+    "description": "Quality -1 as text."
+  },
+  {
+    "name": "--color-mark-poor",
+    "type": "color",
+    "value": "oklch(0.67 0.135 52)",
+    "description": "Quality -2 fill: mistake (and a miss of that severity)."
+  },
+  {
+    "name": "--color-mark-poor-text",
+    "type": "color",
+    "value": "oklch(0.77 0.105 52)",
+    "description": "Quality -2 as text."
+  },
+  {
+    "name": "--color-mark-bad",
+    "type": "color",
+    "value": "oklch(0.61 0.15 25)",
+    "description": "Quality -3 fill: blunder, miss."
+  },
+  {
+    "name": "--color-mark-bad-text",
+    "type": "color",
+    "value": "oklch(0.72 0.105 25)",
+    "description": "Quality -3 as text."
+  },
+  {
+    "name": "--color-mark-special",
+    "type": "color",
+    "value": "oklch(0.77 0.12 215)",
+    "description": "Special lane A fill: brilliant, great."
+  },
+  {
+    "name": "--color-mark-special-text",
+    "type": "color",
+    "value": "oklch(0.84 0.105 215)",
+    "description": "Special lane A as text."
+  },
+  {
+    "name": "--color-mark-special-2",
+    "type": "color",
+    "value": "oklch(0.61 0.135 325)",
+    "description": "Special lane B fill: reserved (novelty)."
+  },
+  {
+    "name": "--color-mark-special-2-text",
+    "type": "color",
+    "value": "oklch(0.72 0.105 325)",
+    "description": "Special lane B as text."
+  },
+  {
+    "name": "--color-mark-neutral",
+    "type": "color",
+    "value": "oklch(0.395 0.01 277)",
+    "description": "Neutral lane fill: book. Its glyph uses fg, not solid-fg."
+  },
+  {
+    "name": "--color-mark-neutral-text",
+    "type": "color",
+    "value": "oklch(0.78 0.009 277)",
+    "description": "Neutral lane as text."
+  },
+  {
+    "name": "--color-side-white",
+    "type": "color",
+    "value": "oklch(0.965 0.004 277)",
+    "description": "White: clock box, eval bar and chart share, side dot (needs a 1px line ring on light canvases)."
+  },
+  {
+    "name": "--color-side-white-fg",
+    "type": "color",
+    "value": "oklch(0.17 0.005 277)",
+    "description": "Text on White's box."
+  },
+  {
+    "name": "--color-side-black",
+    "type": "color",
+    "value": "oklch(0.3 0.008 277)",
+    "description": "Black: clock box, eval bar and chart share, side dot (needs a 1px line ring on dark canvases)."
+  },
+  {
+    "name": "--color-side-black-fg",
+    "type": "color",
+    "value": "oklch(0.965 0.004 277)",
+    "description": "Text on Black's box."
+  },
+  {
+    "name": "--color-board-ink",
+    "type": "color",
+    "value": "oklch(0.17 0.005 277)",
+    "description": "Dark tone of a two-tone board mark: legal-move dot core, badge ring, inset rings."
+  },
+  {
+    "name": "--color-board-white",
+    "type": "color",
+    "value": "oklch(0.965 0.004 277)",
+    "description": "Light tone of a two-tone board mark: dot rim, arrow casing, badge hairline."
+  },
+  {
+    "name": "--color-board-check",
+    "type": "color",
+    "value": "oklch(0.6 0.22 27)",
+    "description": "Core of the check glow."
+  },
+  {
+    "name": "--color-arrow-good",
+    "type": "color",
+    "value": "oklch(0.3591 0.0782 159.71)",
+    "description": "Best or good move arrow."
+  },
+  {
+    "name": "--color-arrow-bad",
+    "type": "color",
+    "value": "oklch(0.3909 0.1522 24.89)",
+    "description": "Bad move arrow."
+  },
+  {
+    "name": "--color-arrow-accent",
+    "type": "color",
+    "value": "oklch(0.3846 0.1702 276.81)",
+    "description": "Plan or user arrow in the brand colour."
+  },
+  {
+    "name": "--color-arrow-note",
+    "type": "color",
+    "value": "oklch(0.3712 0.0736 80.43)",
+    "description": "Note or alternative arrow."
+  }
+]

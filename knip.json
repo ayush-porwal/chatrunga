@@ -49,6 +49,8 @@
     "apps/marketing": {
       "project": ["src/**/*.ts"]
     },
+    // CSS and JSON only (theme.css, tokens.css, doop.json, tokens.json): nothing for knip to trace.
+    "packages/tokens": {},
     "packages/shared": {
       "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]

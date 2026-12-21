@@ -1,0 +1,14 @@
+{
+  "name": "@chaturanga/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    "./theme.css": "./theme.css",
+    "./tokens.css": "./tokens.css",
+    "./themes.json": "./themes.json",
+    "./doop.json": "./doop.json",
+    "./tokens.json": "./tokens.json"
+  }
+}
